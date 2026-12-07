@@ -110,6 +110,7 @@ function O.Build()
     Checkbox(root, "compass", "enabled", "Compass", "A strip that turns with you, with your quests and party.")
     Checkbox(root, "cast", "enabled", "Cast bar", "Your casts as a line with the spell's icon in a diamond.")
     Checkbox(root, "plates", "enabled", "Nameplates", "Calm while walking, detailed in a fight.")
+    Checkbox(root, "target", "enabled", "Target frame", "Your target's health, power, cast, buffs and debuffs.")
     Checkbox(root, "sidebar", "enabled", "Sidebar", "Your quests and the world tooltip as cards, anywhere on screen.")
     Header(rootLayout, "/imf unlock: drag pieces with the touchpad. /imf color: any colour. /imf reset all.")
 
@@ -181,12 +182,60 @@ function O.Build()
     Checkbox(cat, "plates", "classColors", "Class colours for players")
     Checkbox(cat, "plates", "friendlyBars", "Health line on friendly NPCs too")
 
+    -- Target frame
+    cat, layout = Settings.RegisterVerticalLayoutSubcategory(root, "Target frame")
+    Dropdown(cat, "target", "showFor", "Show for", { { "all", "Every target" }, { "enemies", "Enemies only" } })
+    Checkbox(cat, "target", "hideGame", "Hide the game's target frame", "Only while ours shows.")
+    Header(layout, "What it shows")
+    Checkbox(cat, "target", "portrait", "Portrait and level")
+    Checkbox(cat, "target", "healthNumbers", "Health numbers")
+    Checkbox(cat, "target", "healthPercent", "Health percent")
+    Checkbox(cat, "target", "showPower", "Mana / rage / energy bar")
+    Checkbox(cat, "target", "powerNumbers", "Power numbers")
+    Checkbox(cat, "target", "showCast", "Cast bar")
+    Checkbox(cat, "target", "showToT", "Who it's targeting")
+    Checkbox(cat, "target", "showThreat", "Threat (edge colour and words)")
+    Header(layout, "Buffs and debuffs")
+    Checkbox(cat, "target", "debuffs", "Debuffs")
+    Checkbox(cat, "target", "debuffsMineOnly", "Only my debuffs")
+    Slider(cat, "target", "debuffSize", "Debuff size", 14, 40, 1)
+    Checkbox(cat, "target", "buffs", "Buffs")
+    Slider(cat, "target", "buffSize", "Buff size", 12, 36, 1)
+    Slider(cat, "target", "auraMax", "Most icons per row", 4, 16, 1)
+    Header(layout, "Look")
+    Slider(cat, "target", "width", "Width", 180, 500, 10)
+    Dropdown(cat, "target", "font", "Font", function()
+        local list = {}
+        for _, f in ipairs(IMF.FONTS) do list[#list + 1] = { f.key, f.name } end
+        return list
+    end)
+    Dropdown(cat, "target", "outline", "Outline", { { "", "None (shadow only)" }, { "OUTLINE", "Thin" },
+        { "THICKOUTLINE", "Thick" } })
+    Slider(cat, "target", "nameSize", "Name size", 10, 24, 1)
+    Position(cat, layout, "target")
+
     -- Sidebar
     cat, layout = Settings.RegisterVerticalLayoutSubcategory(root, "Sidebar")
     Header(layout, "How it grows")
     Dropdown(cat, "sidebar", "grow", "Grows", { { "up", "Up (from the bottom)" }, { "down", "Down (from the top)" } })
     Dropdown(cat, "sidebar", "align", "Lined up on the", { { "right", "Right" }, { "left", "Left" } })
     Slider(cat, "sidebar", "gap", "Space between cards", 0, 60, 2)
+    Dropdown(cat, "sidebar", "tooltipAt", "Tooltip card", { { "top", "At the top of the stack" },
+        { "bottom", "At the bottom of the stack" } })
+    Header(layout, "Cards")
+    Dropdown(cat, "sidebar", "deco", "Picture and line", { { "left", "On the left" }, { "right", "On the right" },
+        { "none", "None (words only)" } })
+    Slider(cat, "sidebar", "minWidth", "Least width", 0, 400, 10, "Every card at least this wide, so the stack lines up.")
+    Header(layout, "Collapsing")
+    Dropdown(cat, "sidebar", "toggleChord", "Controller buttons", function()
+        local list = {}
+        for _, c in ipairs(IMF.Sidebar.CHORDS) do list[#list + 1] = { c.key, c.name } end
+        return list
+    end, "Hold these together to collapse or expand. A keyboard key: Options > Key Bindings > AddOns.")
+    Checkbox(cat, "sidebar", "showTab", "Show the tab to click", "A small tab at the stack's start: click it to collapse or expand.")
+    Checkbox(cat, "sidebar", "tabOnlyCollapsed", "Tab only while collapsed")
+    Checkbox(cat, "sidebar", "tooltipWhenCollapsed", "Keep the tooltip while collapsed")
+    Checkbox(cat, "sidebar", "collapseInCombat", "Collapse in a fight")
     Header(layout, "Quests")
     Checkbox(cat, "sidebar", "quests", "Show quests")
     Checkbox(cat, "sidebar", "allObjectives", "All objectives of the focused quest", "Off: only the next one.")

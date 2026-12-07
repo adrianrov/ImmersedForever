@@ -1,0 +1,5 @@
+<Bindings>
+    <Binding name="IMMERSEDFOREVER_TOGGLESIDEBAR" header="IMMERSEDFOREVER" category="ADDONS">
+        if ImmersedForever and ImmersedForever.Sidebar then ImmersedForever.Sidebar.Toggle() end
+    </Binding>
+</Bindings>

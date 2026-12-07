@@ -1,8 +1,8 @@
 ## Interface: 16001, 16002, 16003, 16100, 16101, 16200
 ## Title: Immersed Forever
-## Notes: An immersive HUD for WoW Forever, built for the controller: a quest arrow, a compass with your quests and party, a cast bar placed for the gamepad layout, nameplates that turn detailed in combat, and a movable sidebar with your quests and the world tooltip.
+## Notes: An immersive HUD for WoW Forever, built for the controller: a quest arrow, a compass with your quests and party, a cast bar placed for the gamepad layout, nameplates that turn detailed in combat, a target frame with everything readable, and a movable sidebar with your quests and the world tooltip.
 ## Author: adrianrov
-## Version: 0.2.0
+## Version: 0.3.0
 ## SavedVariables: ImmersedForeverDB
 ## X-License: MIT
 ## X-Website: https://github.com/adrianrov/ImmersedForever
@@ -14,6 +14,7 @@ QuestArrow.lua
 Compass.lua
 CastBar.lua
 Nameplates.lua
+TargetFrame.lua
 Card.lua
 Sidebar.lua
 Options.lua

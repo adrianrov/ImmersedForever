@@ -32,7 +32,44 @@ IMF.Movable(anchor, "sidebar", "Sidebar")
 local focusCard = Card.New("ImmersedForeverQuestCard", { seamless = true })
 local groupCard = Card.New("ImmersedForeverQuestGroup", { seamless = true })
 local tipCard = Card.New("ImmersedForeverTooltip", { seamless = true, grace = 0.15 })
-local stack = { focusCard, groupCard, tipCard }
+local cards = { focusCard, groupCard, tipCard }
+
+---------------------------------------------------------------------------
+-- Collapsing: a small tab at the anchor (click it), a button chord on the
+-- controller (watched with IsKeyDown, never taken from the game), or a key
+-- binding (Options > Key Bindings > AddOns). The chords offered avoid the
+-- game's own and Improved Forever's: it takes D-pad Up / Down, the touchpad,
+-- L2+L3, R2+R3, L1+R3, R1+R3, L1+R1+D-pad Up, and Easy Controller RB+D-pad Down.
+---------------------------------------------------------------------------
+S.CHORDS = {
+    { key = "lr_left", name = "L1 + R1 + D-pad Left", keys = { "PADLSHOULDER", "PADRSHOULDER", "PADDLEFT" } },
+    { key = "lr_right", name = "L1 + R1 + D-pad Right", keys = { "PADLSHOULDER", "PADRSHOULDER", "PADDRIGHT" } },
+    { key = "sticks", name = "L3 + R3 (both sticks)", keys = { "PADLSTICK", "PADRSTICK" } },
+    { key = "none", name = "None (tab or key binding only)", keys = {} },
+}
+
+local tab = CreateFrame("Button", "ImmersedForeverSidebarTab", UIParent)
+tab:SetSize(120, 22)
+tab:SetFrameStrata("LOW")
+tab:RegisterForClicks("LeftButtonUp")
+local tabBg = tab:CreateTexture(nil, "BACKGROUND")
+tabBg:SetAllPoints()
+tabBg:SetColorTexture(0, 0, 0, 0.55)
+local tabHi = tab:CreateTexture(nil, "HIGHLIGHT")
+tabHi:SetAllPoints()
+tabHi:SetColorTexture(1, 0.82, 0, 0.15)
+local tabGem = tab:CreateTexture(nil, "ARTWORK")
+tabGem:SetTexture(IMF.WHITE)
+tabGem:SetSize(7, 7)
+tabGem:SetRotation(math.rad(45))
+tabGem:SetVertexColor(GOLD[1], GOLD[2], GOLD[3])
+local tabText = IMF.Text(tab, IMF.FONT_PLAIN, 11)
+tabText:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+
+function S.Toggle()
+    local s = IMF.DB("sidebar")
+    s.collapsed = not s.collapsed
+end
 
 ---------------------------------------------------------------------------
 -- Quests
@@ -274,8 +311,8 @@ local function FadeGameTip(on)
     IMF.Fade(GameTooltip, on)
 end
 
-local function TipContent(s)
-    local lines = s.tooltip and WorldTip() and TipLines() or nil
+local function TipContent(s, off)
+    local lines = not off and s.tooltip and WorldTip() and TipLines() or nil
     FadeGameTip(lines ~= nil)
     if not lines then return nil end
     local level = TipLevel(TipUnit())
@@ -304,16 +341,30 @@ end
 ---------------------------------------------------------------------------
 -- The stack: each showing card after the one before, from the anchor
 ---------------------------------------------------------------------------
+-- The cards from the anchor outward: the tooltip at the top or the bottom of
+-- the stack as you see it, whichever way it grows
+local function Order(s)
+    local up = s.grow ~= "down"
+    local tipFirst = (s.tooltipAt == "bottom") == up
+    if tipFirst then return { tipCard, focusCard, groupCard } end
+    return { focusCard, groupCard, tipCard }
+end
+
 local stackKey
 local function Dock(s)
     local right = s.align ~= "left"
     local up = s.grow ~= "down"
-    local key = (right and "r" or "l") .. (up and "u" or "d") .. s.gap .. s.scale
-    for _, c in ipairs(stack) do key = key .. (c:Active() and 1 or 0) end
+    local stack = Order(s)
+    local key = (right and "r" or "l") .. (up and "u" or "d") .. s.gap .. s.scale .. tostring(s.tooltipAt)
+        .. (tab:IsShown() and "t" or "")
+    for _, c in ipairs(stack) do key = key .. tostring(c) .. (c:Active() and 1 or 0) end
     if key == stackKey then return end
     stackKey = key
     local side = right and "RIGHT" or "LEFT"
-    local prev
+    -- (the tab sits at the anchor, the cards start past it)
+    tab:ClearAllPoints()
+    tab:SetPoint((up and "BOTTOM" or "TOP") .. side, anchor, (up and "BOTTOM" or "TOP") .. side, 0, 0)
+    local prev = tab:IsShown() and tab or nil
     for _, c in ipairs(stack) do
         local p = c.panel
         p:SetScale(math.max(0.5, math.min(2, s.scale or 1)))
@@ -343,6 +394,56 @@ local function Demo()
     }
 end
 
+-- The tab: "+ Quests (n)" while collapsed, a small "-" while open (or hidden
+-- in its settings while open)
+local function Tab(s, hidden)
+    local want = s.showTab and (hidden or not s.tabOnlyCollapsed) and true or false
+    if IMF.unlocked then want = false end
+    if tab:IsShown() ~= want then tab:SetShown(want) end
+    if not want then return end
+    local count = (focusContent and 1 or 0)
+    local n = C_QuestLog and C_QuestLog.GetNumQuestWatches and C_QuestLog.GetNumQuestWatches()
+    if IMF.Number(n) and n > count then count = n end
+    local text = hidden and (("+  Quests (%d)"):format(count)) or "-"
+    if tabText:GetText() ~= text then
+        tabText:SetText(text)
+        local w = (tabText:GetStringWidth() or 40) + 28
+        tab:SetWidth(hidden and math.max(70, w) or 28)
+    end
+    local right = s.align ~= "left"
+    tabGem:ClearAllPoints()
+    tabText:ClearAllPoints()
+    tabGem:SetPoint("LEFT", tab, "LEFT", 9, 0)
+    tabText:SetPoint("LEFT", tabGem, "RIGHT", 6, 0)
+    tabGem:SetShown(hidden)
+    if not hidden then
+        tabText:ClearAllPoints()
+        tabText:SetPoint("CENTER")
+    end
+end
+
+-- The controller's chord: all its buttons held, once per press
+local chordDown = false
+local function Chord(s)
+    local keys
+    for _, c in ipairs(S.CHORDS) do
+        if c.key == s.toggleChord then keys = c.keys end
+    end
+    if not (keys and #keys > 0 and IsKeyDown) then
+        chordDown = false
+        return
+    end
+    local down = true
+    for _, k in ipairs(keys) do
+        if not IsKeyDown(k) then
+            down = false
+            break
+        end
+    end
+    if down and not chordDown then S.Toggle() end
+    chordDown = down
+end
+
 local since = QUEST_STEP
 local guard = IMF.Guard("The sidebar")
 
@@ -358,16 +459,26 @@ local function Tick(elapsed)
             focusContent, groupContent = d[1], d[2]
         end
     end
+    Chord(s)
     local fonts = { IMF.FontFile(s.titleFont), s.titleSize or 20, IMF.FontFile(s.textFont), s.textSize or 13 }
-    for _, c in ipairs(stack) do c:Fonts(fonts[1], fonts[2], fonts[3], fonts[4]) end
-    focusCard:Update(elapsed, focusContent)
-    groupCard:Update(elapsed, groupContent)
-    tipCard:Update(elapsed, TipContent(s))
+    for _, c in ipairs(cards) do
+        c:Fonts(fonts[1], fonts[2], fonts[3], fonts[4])
+        c:SetSide(s.deco)
+        c:SetMinWidth(s.minWidth)
+    end
+    local hidden = s.collapsed or (s.collapseInCombat and IMF.InCombat())
+    hidden = hidden and not IMF.unlocked
+    local tip = TipContent(s, hidden and not s.tooltipWhenCollapsed)
+    focusCard:Update(elapsed, not hidden and focusContent or nil)
+    groupCard:Update(elapsed, not hidden and groupContent or nil)
+    tipCard:Update(elapsed, tip)
     FadeGameTracker(s.quests and s.hideGameTracker and true or false)
+    Tab(s, hidden)
     Dock(s)
 end
 
 anchor:SetScript("OnUpdate", function(_, elapsed) guard(Tick, elapsed) end)
+tab:SetScript("OnClick", function() S.Toggle() end)
 
 -- The default place: the screen's bottom right corner, over the chat's height
 local function DefaultPlace(s)
@@ -388,11 +499,12 @@ function S.Apply()
     local on = s.enabled and true or false
     anchor:SetShown(on)
     if not on then
-        for _, c in ipairs(stack) do
+        for _, c in ipairs(cards) do
             c.panel:Hide()
             c.T, c.sig, c.key, c.dir, c.pending = 0, nil, nil, 0, nil
         end
         FadeGameTip(false)
         FadeGameTracker(false)
+        tab:Hide()
     end
 end

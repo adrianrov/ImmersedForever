@@ -11,7 +11,7 @@ local ADDON = ...
 local IMF = {}
 _G.ImmersedForever = IMF
 IMF.name = ADDON or "ImmersedForever"
-IMF.version = "0.2.0"
+IMF.version = "0.3.0"
 
 ---------------------------------------------------------------------------
 -- Settings
@@ -43,9 +43,18 @@ IMF.DEFAULTS = {
         classColors = true, friendlyBars = false,
         font = "friz", outline = "OUTLINE",
     },
+    target = {
+        enabled = true, x = 330, y = 210, scale = 1.0, width = 300, showFor = "all", hideGame = true,
+        portrait = true, font = "friz", outline = "", nameSize = 15,
+        healthNumbers = true, healthPercent = true, showPower = true, powerNumbers = true, showCast = true,
+        showToT = true, showThreat = true,
+        debuffs = true, debuffsMineOnly = false, debuffSize = 26, buffs = true, buffSize = 20, auraMax = 10,
+    },
     sidebar = {
         enabled = true, x = 0, y = 0, placed = false, scale = 1.0,
-        align = "right", grow = "up", gap = 14,
+        align = "right", grow = "up", gap = 14, deco = "left", minWidth = 240, tooltipAt = "top",
+        collapsed = false, showTab = true, tabOnlyCollapsed = false, toggleChord = "lr_left",
+        collapseInCombat = false, tooltipWhenCollapsed = true,
         quests = true, allObjectives = true, showDistance = true, maxLines = 16, hideGameTracker = true,
         tooltip = true,
         titleFont = "morpheus", titleSize = 20, textFont = "friz", textSize = 13,
@@ -180,6 +189,51 @@ function IMF.ClassColor(unit)
         or (RAID_CLASS_COLORS and RAID_CLASS_COLORS[class])
     if not c then return nil end
     return c.r, c.g, c.b
+end
+
+---------------------------------------------------------------------------
+-- Auras (shared by the nameplates and the target frame)
+---------------------------------------------------------------------------
+local function StyleAura(size)
+    return function(b)
+        b:SetSize(size, size)
+        local icon = b:CreateTexture(nil, "ARTWORK")
+        icon:SetAllPoints()
+        icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        local count = b:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+        count:SetPoint("BOTTOMRIGHT", 2, -1)
+        local time = b:CreateFontString(nil, "OVERLAY")
+        time:SetFont(STANDARD_TEXT_FONT, math.max(8, math.floor(size * 0.5)), "OUTLINE")
+        time:SetPoint("CENTER", b, "CENTER", 0, 0)
+        pcall(b.SetIcon, b, icon)
+        pcall(b.SetApplicationCount, b, count)
+        pcall(b.SetDurationText, b, time)
+        local styles = Enum and Enum.CustomAuraButtonDispelTypeTextureStyle
+        local border = b:CreateTexture(nil, "OVERLAY")
+        border:SetPoint("CENTER")
+        border:SetSize(size * 1.15, size * 1.15)
+        pcall(b.AddDispelTypeTexture, b, border, {
+            style = styles and styles.Border or 0,
+            showWhenHarmful = true, showWithoutDispelType = true,
+        })
+    end
+end
+
+-- One aura row: the game's own aura container (it fills itself, secrets and
+-- all), or nil when this client has none
+function IMF.AuraRow(p, filter, size, max)
+    if not (AuraContainerSortMethod and AuraContainerSortDirection) then return nil end
+    local ok, c = pcall(CreateFrame, "AuraContainer", nil, p, "CustomAuraContainerTemplate")
+    if not (ok and c) then return nil end
+    pcall(c.AddAuraGroup, c, "auras", filter, {
+        maxFrameCount = max,
+        sortMethod = AuraContainerSortMethod.Expiration,
+        sortDirection = AuraContainerSortDirection.Reverse,
+        layout = { elementSpacing = 2, groupSpacing = 0, elementWidth = size, elementHeight = size },
+        initializeFrame = StyleAura(size),
+    })
+    c:Hide()
+    return c
 end
 
 ---------------------------------------------------------------------------
@@ -328,6 +382,9 @@ local COLOR_SETTINGS = {
     ["cast.castColor"] = true, ["cast.channelColor"] = true, ["cast.textColor"] = true,
 }
 
+BINDING_HEADER_IMMERSEDFOREVER = "Immersed Forever"
+BINDING_NAME_IMMERSEDFOREVER_TOGGLESIDEBAR = "Collapse / expand the sidebar"
+
 SLASH_IMMERSEDFOREVER1 = "/imf"
 SLASH_IMMERSEDFOREVER2 = "/immersed"
 SlashCmdList.IMMERSEDFOREVER = function(msg)
@@ -344,7 +401,7 @@ SlashCmdList.IMMERSEDFOREVER = function(msg)
         elseif ResetSection(rest) then
             IMF.Print(rest .. " reset.")
         else
-            IMF.Print("Usage: /imf reset arrow | compass | cast | plates | sidebar | all")
+            IMF.Print("Usage: /imf reset arrow | compass | cast | plates | target | sidebar | all")
             return
         end
         IMF.ApplyAll()
@@ -364,6 +421,8 @@ SlashCmdList.IMMERSEDFOREVER = function(msg)
         IMF.DB(section)[field] = "custom:" .. key
         IMF.ApplyAll()
         IMF.Print(key .. " set to #" .. hex .. ".")
+    elseif cmd == "sidebar" or cmd == "toggle" then
+        if IMF.Sidebar and IMF.Sidebar.Toggle then IMF.Sidebar.Toggle() end
     elseif cmd == "test" then
         if IMF.CastBar and IMF.CastBar.Demo then IMF.CastBar.Demo() end
         if IMF.Nameplates and IMF.Nameplates.Demo then IMF.Nameplates.Demo() end
@@ -374,8 +433,9 @@ SlashCmdList.IMMERSEDFOREVER = function(msg)
         if IMF.Options and IMF.Options.Open and IMF.Options.Open() then return end
         IMF.Print("Settings: Options > AddOns > Immersed Forever.")
         IMF.Print("/imf unlock | lock - move the pieces with the touchpad")
-        IMF.Print("/imf reset <arrow|compass|cast|plates|sidebar|all>")
+        IMF.Print("/imf reset <arrow|compass|cast|plates|target|sidebar|all>")
         IMF.Print("/imf color <setting> <rrggbb> - any colour you like")
+        IMF.Print("/imf sidebar - collapse / expand the sidebar")
         IMF.Print("/imf test - a test cast on the cast bar")
         IMF.Print("/imf arrow - where the arrow points and why")
     end

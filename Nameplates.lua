@@ -62,45 +62,8 @@ local function Bar(parent, layer)
     return b
 end
 
-local function StyleAura(size)
-    return function(b)
-        b:SetSize(size, size)
-        local icon = b:CreateTexture(nil, "ARTWORK")
-        icon:SetAllPoints()
-        icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-        local count = b:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
-        count:SetPoint("BOTTOMRIGHT", 2, -1)
-        local time = b:CreateFontString(nil, "OVERLAY")
-        time:SetFont(STANDARD_TEXT_FONT, math.max(8, math.floor(size * 0.5)), "OUTLINE")
-        time:SetPoint("CENTER", b, "CENTER", 0, 0)
-        pcall(b.SetIcon, b, icon)
-        pcall(b.SetApplicationCount, b, count)
-        pcall(b.SetDurationText, b, time)
-        local styles = Enum and Enum.CustomAuraButtonDispelTypeTextureStyle
-        local border = b:CreateTexture(nil, "OVERLAY")
-        border:SetPoint("CENTER")
-        border:SetSize(size * 1.15, size * 1.15)
-        pcall(b.AddDispelTypeTexture, b, border, {
-            style = styles and styles.Border or 0,
-            showWhenHarmful = true, showWithoutDispelType = true,
-        })
-    end
-end
-
--- One aura row (the game's container), or nil when this client has none
 local function AuraRow(p, filter, size, max)
-    if not (AuraContainerSortMethod and AuraContainerSortDirection) then return nil end
-    local ok, c = pcall(CreateFrame, "AuraContainer", nil, p, "CustomAuraContainerTemplate")
-    if not (ok and c) then return nil end
-    pcall(c.AddAuraGroup, c, "auras", filter, {
-        maxFrameCount = max,
-        sortMethod = AuraContainerSortMethod.Expiration,
-        sortDirection = AuraContainerSortDirection.Reverse,
-        layout = { elementSpacing = 2, groupSpacing = 0, elementWidth = size, elementHeight = size },
-        initializeFrame = StyleAura(size),
-    })
-    c:Hide()
-    return c
+    return IMF.AuraRow(p, filter, size, max)
 end
 
 local function Build()

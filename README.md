@@ -17,10 +17,13 @@ Inspired by (and partly adapted from) [Improved Forever: Immersion](https://gith
   with health %, mana/rage/energy, a cast bar with icon, your debuffs over the name and the
   enemy's buffs at the side.
 
+- **Target frame**: everything about your target, readable: health numbers and %, power, the cast
+  bar with an interrupt shield, debuffs and buffs, who it's targeting, threat, elite / rare, level.
 - **Sidebar**: Immersion's quest cards and world tooltip in one stack you can place anywhere. It
   shows your focused quest (yards, objectives, level), your other tracked quests, and the unit or
   object under the cursor. It grows up or down from its anchor, lined up left or right. Default:
-  bottom right, growing up.
+  bottom right, growing up. Collapse it by clicking its tab, with **L1 + R1 + D-pad Left** on the
+  controller (changeable in its settings), or with a key binding.
 
 Every piece can be turned off, recoloured, resized and moved anywhere.
 
@@ -54,7 +57,8 @@ Nameplates). If EllesmereUI draws nameplates or a quest tracker too, keep only o
 - **Options > AddOns > Immersed Forever** (works with the controller): a page per piece.
 - `/imf unlock`: blue boxes appear; drag them with the touchpad. `/imf lock` when done.
 - `/imf color <setting> <rrggbb>`: any colour you like, e.g. `/imf color compass.questColor 33ccff`.
-- `/imf reset <arrow|compass|cast|plates|sidebar|all>`
+- `/imf reset <arrow|compass|cast|plates|target|sidebar|all>`
+- `/imf sidebar`: collapse / expand the sidebar.
 - `/imf test`: a test cast on the cast bar and nameplates.
 - `/imf arrow`: prints what the arrow points at and why (handy for bug reports).
 

@@ -18,6 +18,7 @@ local IN_TIME, OUT_TIME, SWAP_TIME = 0.6, 0.3, 0.2
 local ROW_SLIDE = 12
 local PAD_Y = 6
 local MAX_W = 360
+local GAP = 10            -- (between the diamond and the words)
 local TILE = 24
 local BADGE = 18
 local GOLD = { 1, 0.82, 0 }
@@ -124,12 +125,11 @@ function Card.New(name, opts)
     panel:Hide()
     self.panel = panel
     local tile = Tile(panel, TILE)
-    self.tile, self.across, self.textX = tile, tile.across, tile.across + 10
-    tile:SetPoint("CENTER", panel, "TOPLEFT", tile.across / 2, -tile.across / 2)
+    self.tile, self.across, self.textX = tile, tile.across, tile.across + GAP
+    self.side, self.minWidth = "left", 0
     tile.icon:SetSize(tile.across * 0.72, tile.across * 0.72)
     local line = panel:CreateTexture(nil, "ARTWORK")
     line:SetWidth(1)
-    line:SetPoint("TOPLEFT", panel, "TOPLEFT", tile.across / 2, -(tile.across + 4))
     line:SetHeight(0.001)
     line:SetColorTexture(1, 1, 1, 1)
     self.line = line
@@ -150,6 +150,33 @@ function Card.New(name, opts)
     self.badge, self.level, self.skull = badge, level, skull
     self.rows, self.lineH, self.T, self.dir, self.width = {}, 0, 0, 0, 0
     return self
+end
+
+-- Where the diamond and the line go: "left", "right" or "none" (words only)
+function Card:SetSide(side)
+    if side ~= "right" and side ~= "none" then side = "left" end
+    if self.side == side then return end
+    self.side = side
+    local deco = side ~= "none"
+    self.tile:SetShown(deco)
+    self.line:SetShown(deco)
+    self.textX = side == "left" and (self.across + GAP) or 0
+    for _, r in ipairs(self.rows) do
+        r.left:SetJustifyH(side == "right" and "RIGHT" or "LEFT")
+    end
+end
+
+-- The least width of the words, so every card in a stack lines up
+function Card:SetMinWidth(w)
+    w = math.max(0, w or 0)
+    if self.minWidth == w then return end
+    self.minWidth = w
+    if self.shownContent then self:Layout(self.shownContent.lines) end
+end
+
+-- (the decoration's room beside the words)
+function Card:DecoWidth()
+    return self.side == "none" and 0 or (self.across + GAP)
 end
 
 function Card:SetTint(c)
@@ -193,7 +220,7 @@ function Card:Row(i)
     if r then return r end
     r = {}
     r.left = self.panel:CreateFontString(nil, "OVERLAY")
-    r.left:SetJustifyH("LEFT")
+    r.left:SetJustifyH(self.side == "right" and "RIGHT" or "LEFT")
     r.right = self.panel:CreateFontString(nil, "OVERLAY")
     r.right:SetJustifyH("RIGHT")
     for _, fs in ipairs({ r.left, r.right }) do
@@ -210,7 +237,7 @@ end
 -- are taken at once, while showing Draw eases to them
 function Card:Layout(lines)
     local snap = self.snap
-    local y, width = -(self.across / 2 - 10), 0
+    local y, width = self.side == "none" and -4 or -(self.across / 2 - 10), 0
     for i, l in ipairs(lines) do
         local r = self:Row(i)
         r.ty = y
@@ -232,24 +259,29 @@ function Card:Layout(lines)
         if snap then r.a = 0 end
     end
     self.count = #lines
-    self.tw = math.min(MAX_W, width)
-    self.th = math.max(-y + PAD_Y, self.across + 24)
+    self.tw = math.max(self.minWidth or 0, math.min(MAX_W, width))
+    self.th = math.max(-y + PAD_Y, self.side == "none" and 0 or (self.across + 24))
     if snap or not self.height then self.width, self.height = self.tw, self.th end
 end
 
 function Card:Draw(T)
     local k = 1 - math.exp(-(self.dt or 0) * 14)
     self.width, self.height = Toward(self.width, self.tw, k), Toward(self.height, self.th, k)
-    self.panel:SetSize(self.textX + self.width, self.height)
+    local deco = self:DecoWidth()
+    self.panel:SetSize(deco + self.width, self.height)
     self.lineH = self.height - (self.across + 4)
+    -- (the diamond's centre, and the line under it: at the left, or after the words)
+    local cx = self.side == "right" and (self.width + GAP + self.across / 2) or self.across / 2
     self.band:SetAlpha(Ease(T, 0, 0.5))
     local pop = Ease(T, 0, 0.4)
     local scale = math.max(0.01, 0.5 + 0.5 * Pop(pop))
     local tile, across = self.tile, self.across
     tile:SetScale(scale)
     tile:ClearAllPoints()
-    tile:SetPoint("CENTER", self.panel, "TOPLEFT", across / 2 / scale, -across / 2 / scale)
+    tile:SetPoint("CENTER", self.panel, "TOPLEFT", cx / scale, -across / 2 / scale)
     tile:SetAlpha(pop)
+    self.line:ClearAllPoints()
+    self.line:SetPoint("TOPLEFT", self.panel, "TOPLEFT", cx, -(across + 4))
     self.line:SetHeight(math.max(0.001, self.lineH * Ease(T, 0.2, 0.75)))
     local beat = math.min(0.07, 0.3 / math.max(1, (self.count or 1) - 1))
     for i, r in ipairs(self.rows) do
@@ -257,11 +289,19 @@ function Card:Draw(T)
         r.y = Toward(r.y or 0, r.ty or 0, k)
         r.a = Toward(r.a or 0, r.has and 1 or 0, k)
         local e = Ease(T, from, from + 0.4) * r.a
-        local x = self.textX - ROW_SLIDE * (1 - Ease(T, from, from + 0.4))
+        local slide = ROW_SLIDE * (1 - Ease(T, from, from + 0.4))
         r.left:ClearAllPoints()
-        r.left:SetPoint("TOPLEFT", self.panel, "TOPLEFT", x, r.y or 0)
         r.right:ClearAllPoints()
-        r.right:SetPoint("TOPRIGHT", self.panel, "TOPLEFT", x + self.width, r.y or 0)
+        if self.side == "right" then
+            -- (the words lean on the diamond at their right, sliding in from it)
+            local x = self.width + slide
+            r.left:SetPoint("TOPRIGHT", self.panel, "TOPLEFT", x, r.y or 0)
+            r.right:SetPoint("TOPLEFT", self.panel, "TOPLEFT", slide, r.y or 0)
+        else
+            local x = self.textX - slide
+            r.left:SetPoint("TOPLEFT", self.panel, "TOPLEFT", x, r.y or 0)
+            r.right:SetPoint("TOPRIGHT", self.panel, "TOPLEFT", x + self.width, r.y or 0)
+        end
         r.left:SetAlpha(e)
         r.right:SetAlpha(e)
         r.left:SetShown(e > 0.01)
