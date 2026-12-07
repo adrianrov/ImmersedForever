@@ -110,6 +110,7 @@ function O.Build()
     Checkbox(root, "compass", "enabled", "Compass", "A strip that turns with you, with your quests and party.")
     Checkbox(root, "cast", "enabled", "Cast bar", "Your casts as a line with the spell's icon in a diamond.")
     Checkbox(root, "plates", "enabled", "Nameplates", "Calm while walking, detailed in a fight.")
+    Checkbox(root, "sidebar", "enabled", "Sidebar", "Your quests and the world tooltip as cards, anywhere on screen.")
     Header(rootLayout, "/imf unlock: drag pieces with the touchpad. /imf color: any colour. /imf reset all.")
 
     -- Quest arrow
@@ -167,11 +168,44 @@ function O.Build()
     Checkbox(cat, "plates", "debuffsMineOnly", "Only my debuffs")
     Checkbox(cat, "plates", "buffs", "Buffs")
     Header(layout, "Look")
+    Dropdown(cat, "plates", "font", "Name font", function()
+        local list = {}
+        for _, f in ipairs(IMF.FONTS) do list[#list + 1] = { f.key, f.name } end
+        return list
+    end)
+    Dropdown(cat, "plates", "outline", "Name outline", {
+        { "", "None (shadow only)" }, { "OUTLINE", "Thin" }, { "THICKOUTLINE", "Thick" } })
     Slider(cat, "plates", "width", "Width", 80, 250, 5)
     Slider(cat, "plates", "scale", "Size", 0.5, 2, 0.05, nil, 2)
     Slider(cat, "plates", "nameSize", "Name size", 8, 24, 1)
     Checkbox(cat, "plates", "classColors", "Class colours for players")
     Checkbox(cat, "plates", "friendlyBars", "Health line on friendly NPCs too")
+
+    -- Sidebar
+    cat, layout = Settings.RegisterVerticalLayoutSubcategory(root, "Sidebar")
+    Header(layout, "How it grows")
+    Dropdown(cat, "sidebar", "grow", "Grows", { { "up", "Up (from the bottom)" }, { "down", "Down (from the top)" } })
+    Dropdown(cat, "sidebar", "align", "Lined up on the", { { "right", "Right" }, { "left", "Left" } })
+    Slider(cat, "sidebar", "gap", "Space between cards", 0, 60, 2)
+    Header(layout, "Quests")
+    Checkbox(cat, "sidebar", "quests", "Show quests")
+    Checkbox(cat, "sidebar", "allObjectives", "All objectives of the focused quest", "Off: only the next one.")
+    Checkbox(cat, "sidebar", "showDistance", "Yards to the focused quest")
+    Slider(cat, "sidebar", "maxLines", "Lines for the other quests", 4, 40, 1)
+    Checkbox(cat, "sidebar", "hideGameTracker", "Hide the game's quest tracker")
+    Header(layout, "Tooltip")
+    Checkbox(cat, "sidebar", "tooltip", "Show the world tooltip here", "The unit or object under the cursor, in place of the game's.")
+    Header(layout, "Text")
+    local fonts = function()
+        local list = {}
+        for _, f in ipairs(IMF.FONTS) do list[#list + 1] = { f.key, f.name } end
+        return list
+    end
+    Dropdown(cat, "sidebar", "titleFont", "Title font", fonts)
+    Slider(cat, "sidebar", "titleSize", "Title size", 12, 28, 1)
+    Dropdown(cat, "sidebar", "textFont", "Text font", fonts)
+    Slider(cat, "sidebar", "textSize", "Text size", 9, 20, 1)
+    Position(cat, layout, "sidebar")
 
     Settings.RegisterAddOnCategory(root)
 end

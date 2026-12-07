@@ -1,0 +1,398 @@
+-- The sidebar: Immersion's quest cards and world tooltip as one stack you can
+-- put anywhere. From its anchor the cards stack one after another, growing up
+-- or down, lined up on the left or the right:
+-- * the focused quest: its title, the yards to it, the waypoint's words, its
+--   objectives (done ones greyed, "Ready to turn in" in green), its level;
+-- * your other tracked quests together: each title and its next objective,
+--   "+N more" when they don't fit;
+-- * the world tooltip (the unit or object under the cursor or your soft
+--   target), with its portrait and level, in place of the game's.
+-- By default: bottom right, growing up. Built on Improved Forever's
+-- Immersion sidebar (QuestPeek.lua, Tooltip.lua; MIT, markgravity).
+local IMF = ImmersedForever
+local Card, Geo = IMF.Card, IMF.Geo
+local Secret = IMF.Secret
+
+local S = IMF.Module("Sidebar")
+
+local WRAP = 46
+local GOLD, DONE, GREY, WHITE = Card.GOLD, { 0.35, 0.9, 0.35 }, { 0.6, 0.6, 0.6 }, { 1, 1, 1 }
+local CREAM, DIST = { 1, 0.95, 0.8 }, { 0.45, 0.9, 0.8 }
+local ICON = "Interface\\GossipFrame\\ActiveQuestIcon"
+local BLANK = " "
+local QUEST_STEP = 0.25
+local TIP_LINES = 9
+
+-- The anchor: where the stack starts (moved with /imf unlock or the sliders)
+local anchor = CreateFrame("Frame", "ImmersedForeverSidebar", UIParent)
+anchor:SetSize(300, 16)
+anchor:EnableMouse(false)
+IMF.Movable(anchor, "sidebar", "Sidebar")
+
+local focusCard = Card.New("ImmersedForeverQuestCard", { seamless = true })
+local groupCard = Card.New("ImmersedForeverQuestGroup", { seamless = true })
+local tipCard = Card.New("ImmersedForeverTooltip", { seamless = true, grace = 0.15 })
+local stack = { focusCard, groupCard, tipCard }
+
+---------------------------------------------------------------------------
+-- Quests
+---------------------------------------------------------------------------
+local function Wrap(text, out, c)
+    local line = ""
+    for word in text:gmatch("%S+") do
+        if line ~= "" and #line + #word + 1 > WRAP then
+            out[#out + 1] = { lt = line, lr = c[1], lg = c[2], lb = c[3] }
+            line = word
+        else
+            line = line == "" and word or (line .. " " .. word)
+        end
+    end
+    if line ~= "" then out[#out + 1] = { lt = line, lr = c[1], lg = c[2], lb = c[3] } end
+end
+
+local function Title(id)
+    local index = C_QuestLog.GetLogIndexForQuestID and C_QuestLog.GetLogIndexForQuestID(id)
+    local info = index and C_QuestLog.GetInfo(index)
+    local name = info and info.title or (C_QuestLog.GetTitleForQuestID and C_QuestLog.GetTitleForQuestID(id)) or ""
+    if Secret(name) then name = "" end
+    return name, info
+end
+
+-- Its objectives as lines: every one (done ones grey), or only the next open one
+local function Objectives(id, all, sig)
+    local out = {}
+    if C_QuestLog.IsComplete and C_QuestLog.IsComplete(id) then
+        out[1] = { lt = _G.QUEST_WATCH_QUEST_READY or "Ready to turn in", lr = DONE[1], lg = DONE[2], lb = DONE[3] }
+        sig[#sig + 1] = "done"
+        if not all then return out end
+    end
+    local ok, list = pcall(C_QuestLog.GetQuestObjectives, id)
+    for _, o in ipairs(ok and type(list) == "table" and list or {}) do
+        if type(o.text) == "string" and o.text ~= "" and not Secret(o.text) and (all or not o.finished) then
+            Wrap(o.text, out, o.finished and GREY or WHITE)
+            sig[#sig + 1] = o.text
+            if not all then
+                while #out > 1 do out[#out] = nil end
+                return out
+            end
+        end
+    end
+    return out
+end
+
+local function LevelOf(info)
+    if not (info and IMF.Number(info.level)) then return nil end
+    local c = GetQuestDifficultyColor and GetQuestDifficultyColor(info.level)
+    local r, g, b = GOLD[1], GOLD[2], GOLD[3]
+    if c then r, g, b = c.r or r, c.g or g, c.b or b end
+    return { text = tostring(info.level), color = { r, g, b } }
+end
+
+local function QuestPortrait(icon, tile)
+    Card.Icon(icon, ICON)
+    icon:SetTexCoord(0, 1, 0, 1)
+end
+
+-- The yards to the focused quest and its waypoint's words, when known
+local function Way(id)
+    if not Geo.Update() then return nil end
+    local t = Geo.Quests()
+    if not (t and t.quest == id) then return nil end
+    local east, north = Geo.FromMe(t.continent, t.wx, t.wy)
+    if not east then return nil end
+    local yd = math.floor(math.sqrt(east * east + north * north) / 5 + 0.5) * 5
+    return { yards = yd < 1000 and tostring(yd) or ("%.1fk"):format(yd / 1000), words = t.text }
+end
+
+local function BuildFocus(id, s)
+    local name, info = Title(id)
+    local sig = { id }
+    local lines = { { lt = name, lr = GOLD[1], lg = GOLD[2], lb = GOLD[3] } }
+    local way = s.showDistance and Way(id)
+    if way then
+        lines[#lines + 1] = { lt = way.yards .. " yds", lr = DIST[1], lg = DIST[2], lb = DIST[3] }
+        sig[#sig + 1] = way.yards
+        if way.words then
+            Wrap(way.words, lines, GOLD)
+            sig[#sig + 1] = way.words
+        end
+    end
+    for _, l in ipairs(Objectives(id, s.allObjectives, sig)) do lines[#lines + 1] = l end
+    local level = LevelOf(info)
+    return { key = "q" .. id, sig = table.concat(sig, "|") .. "|" .. tostring(level and level.text), lines = lines,
+        tint = GOLD, level = level, portrait = QuestPortrait }
+end
+
+local function BuildGroup(ids, s)
+    local lines, sig = {}, { "group" }
+    local shown = 0
+    local budget = math.max(4, s.maxLines or 16)
+    for i, id in ipairs(ids) do
+        local name = Title(id)
+        local goal = Objectives(id, false, sig)
+        local need = 1 + #goal + (shown > 0 and 1 or 0)
+        if #lines + need > budget - 2 and i < #ids then break end
+        if shown > 0 then lines[#lines + 1] = { lt = BLANK } end
+        lines[#lines + 1] = { lt = name, lr = CREAM[1], lg = CREAM[2], lb = CREAM[3] }
+        sig[#sig + 1] = id
+        for _, l in ipairs(goal) do lines[#lines + 1] = l end
+        shown = shown + 1
+    end
+    if shown < #ids then
+        lines[#lines + 1] = { lt = BLANK }
+        lines[#lines + 1] = { lt = ("+%d more"):format(#ids - shown), lr = GREY[1], lg = GREY[2], lb = GREY[3] }
+        sig[#sig + 1] = "more" .. (#ids - shown)
+    end
+    if shown == 0 then return nil end
+    return { key = "group", sig = table.concat(sig, "|"), lines = lines, tint = GOLD,
+        level = { text = tostring(#ids), color = { 1, 1, 1 } }, portrait = QuestPortrait }
+end
+
+local focusContent, groupContent
+
+local function BuildQuests(s)
+    focusContent, groupContent = nil, nil
+    if not (s.quests and C_QuestLog) then return end
+    local focus = C_SuperTrack and C_SuperTrack.GetSuperTrackedQuestID and C_SuperTrack.GetSuperTrackedQuestID()
+    if not IMF.Number(focus) or focus == 0 or not (C_QuestLog.GetLogIndexForQuestID
+        and C_QuestLog.GetLogIndexForQuestID(focus)) then focus = nil end
+    local others = {}
+    local n = C_QuestLog.GetNumQuestWatches and C_QuestLog.GetNumQuestWatches() or 0
+    for i = 1, n do
+        local id = C_QuestLog.GetQuestIDForQuestWatchIndex(i)
+        if IMF.Number(id) and id ~= focus then
+            if not focus then focus = id else others[#others + 1] = id end
+        end
+    end
+    if focus then focusContent = BuildFocus(focus, s) end
+    if #others > 0 then groupContent = BuildGroup(others, s) end
+end
+
+---------------------------------------------------------------------------
+-- The world tooltip
+---------------------------------------------------------------------------
+local function Yes(fn, unit)
+    local ok, v = pcall(fn, unit)
+    return ok and not Secret(v) and v and true or false
+end
+
+local function TipUnit()
+    local ok, _, unit = pcall(GameTooltip.GetUnit, GameTooltip)
+    if ok and type(unit) == "string" and not Secret(unit) and Yes(UnitExists, unit) then return unit end
+end
+
+local function TipPortrait(icon, tile)
+    local unit = TipUnit()
+    for _, token in pairs({ unit, "mouseover", "softinteract" }) do
+        if UnitIsGameObject and Yes(UnitIsGameObject, token) and SetUnitCursorTexture then
+            local drawn, done = pcall(SetUnitCursorTexture, icon, token, nil, nil, false)
+            if drawn and done and not Secret(done) then return end
+        end
+    end
+    if unit then
+        SetPortraitTexture(icon, unit)
+        icon:SetTexCoord(0, 1, 0, 1)
+    else
+        Card.Icon(icon, nil)
+    end
+end
+
+local function TipLevel(unit)
+    if not unit then return nil end
+    local ok, v = pcall(UnitLevel, unit)
+    if not ok or Secret(v) or type(v) ~= "number" then return nil end
+    if v <= 0 then return { color = { 1, 0, 0 } } end
+    local c = GetCreatureDifficultyColor and UnitCanAttack("player", unit) and GetCreatureDifficultyColor(v)
+    return { text = tostring(v), color = c and { c.r, c.g, c.b } or { 1, 0.82, 0 } }
+end
+
+local function WithoutLevel(lines)
+    local word = _G.LEVEL
+    if type(word) ~= "string" then return lines end
+    local out = {}
+    for _, l in ipairs(lines) do
+        local text = l.lt
+        if text and text:find("^" .. word .. "%s+[%d%?]") then
+            text = text:gsub("^" .. word .. "%s+[%d%?]+%s*", ""):gsub("^%?%?%s*", "")
+        end
+        if text ~= "" or l.rt then
+            local copy = {}
+            for k, v in pairs(l) do copy[k] = v end
+            copy.lt = text ~= "" and text or nil
+            out[#out + 1] = copy
+        end
+    end
+    return #out > 0 and out or lines
+end
+
+local function ReadLine(fs)
+    if not fs then return nil end
+    local ok, text, r, g, b = pcall(function()
+        local t = fs:GetText()
+        local cr, cg, cb = fs:GetTextColor()
+        return t, cr, cg, cb
+    end)
+    if not ok or Secret(text) or type(text) ~= "string" or text == "" then return nil end
+    if Secret(r) or Secret(g) or Secret(b) or type(r) ~= "number" then r, g, b = 1, 1, 1 end
+    return text, r, g, b
+end
+
+local function TipLines()
+    local ok, n = pcall(GameTooltip.NumLines, GameTooltip)
+    if not ok or Secret(n) or type(n) ~= "number" then return nil end
+    local out = {}
+    for i = 1, n do
+        local lt, lr, lg, lb = ReadLine(_G["GameTooltipTextLeft" .. i])
+        local rt, rr, rg, rb = ReadLine(_G["GameTooltipTextRight" .. i])
+        if lt or rt then
+            out[#out + 1] = { lt = lt, lr = lr, lg = lg, lb = lb, rt = rt, rr = rr, rg = rg, rb = rb }
+        end
+    end
+    for i = #out, TIP_LINES + 1, -1 do out[i] = nil end
+    return #out > 0 and out or nil
+end
+
+local function Signature(lines)
+    local parts = {}
+    for i, l in ipairs(lines) do
+        parts[i] = (l.lt or "") .. "|" .. (l.rt or "") .. ("|%.2f%.2f%.2f"):format(l.lr or 0, l.lg or 0, l.lb or 0)
+    end
+    return table.concat(parts, "\n")
+end
+
+-- (the game's tooltip is the world one: shown, owned by the screen)
+local function WorldTip()
+    if not (GameTooltip and GameTooltip:IsShown()) then return false end
+    local ok, owner = pcall(GameTooltip.GetOwner, GameTooltip)
+    return ok and owner == UIParent
+end
+
+local tipFaded = false
+local function FadeGameTip(on)
+    if on == tipFaded then return end
+    tipFaded = on
+    IMF.Fade(GameTooltip, on)
+end
+
+local function TipContent(s)
+    local lines = s.tooltip and WorldTip() and TipLines() or nil
+    FadeGameTip(lines ~= nil)
+    if not lines then return nil end
+    local level = TipLevel(TipUnit())
+    if level then lines = WithoutLevel(lines) end
+    return { key = lines[1].lt or "", sig = Signature(lines) .. "#" .. (level and level.text or ""),
+        lines = lines, portrait = TipPortrait, level = level }
+end
+
+---------------------------------------------------------------------------
+-- The game's quest tracker, drawn at 0 while ours shows
+---------------------------------------------------------------------------
+local trackerFaded = false
+local function FadeGameTracker(on)
+    if on == trackerFaded then return end
+    trackerFaded = on
+    local native = _G.ObjectiveTrackerFrame
+    if native then
+        local parts = { native.Header, native.NineSlice }
+        for _, module in ipairs(native.modules or {}) do parts[#parts + 1] = module end
+        for _, part in pairs(parts) do IMF.Fade(part, on) end
+    elseif _G.QuestWatchFrame then
+        IMF.Fade(_G.QuestWatchFrame, on)
+    end
+end
+
+---------------------------------------------------------------------------
+-- The stack: each showing card after the one before, from the anchor
+---------------------------------------------------------------------------
+local stackKey
+local function Dock(s)
+    local right = s.align ~= "left"
+    local up = s.grow ~= "down"
+    local key = (right and "r" or "l") .. (up and "u" or "d") .. s.gap .. s.scale
+    for _, c in ipairs(stack) do key = key .. (c:Active() and 1 or 0) end
+    if key == stackKey then return end
+    stackKey = key
+    local side = right and "RIGHT" or "LEFT"
+    local prev
+    for _, c in ipairs(stack) do
+        local p = c.panel
+        p:SetScale(math.max(0.5, math.min(2, s.scale or 1)))
+        p:ClearAllPoints()
+        if up then
+            if prev then p:SetPoint("BOTTOM" .. side, prev, "TOP" .. side, 0, s.gap)
+            else p:SetPoint("BOTTOM" .. side, anchor, "BOTTOM" .. side, 0, 0) end
+        else
+            if prev then p:SetPoint("TOP" .. side, prev, "BOTTOM" .. side, 0, -s.gap)
+            else p:SetPoint("TOP" .. side, anchor, "TOP" .. side, 0, 0) end
+        end
+        if c:Active() then prev = p end
+    end
+end
+
+local function Demo()
+    return {
+        { key = "demo", sig = "demo", tint = GOLD, level = { text = "12", color = { 1, 1, 0 } },
+            portrait = QuestPortrait, lines = {
+                { lt = "Your focused quest", lr = GOLD[1], lg = GOLD[2], lb = GOLD[3] },
+                { lt = "135 yds", lr = DIST[1], lg = DIST[2], lb = DIST[3] },
+                { lt = "Kobold Vermin slain: 4/10" } } },
+        { key = "demog", sig = "demog", tint = GOLD, level = { text = "2", color = { 1, 1, 1 } },
+            portrait = QuestPortrait, lines = {
+                { lt = "Another tracked quest", lr = CREAM[1], lg = CREAM[2], lb = CREAM[3] },
+                { lt = "Gold Dust: 3/10" } } },
+    }
+end
+
+local since = QUEST_STEP
+local guard = IMF.Guard("The sidebar")
+
+local function Tick(elapsed)
+    local s = IMF.DB("sidebar")
+    if not s.enabled then return end
+    since = since + elapsed
+    if since >= QUEST_STEP then
+        since = 0
+        BuildQuests(s)
+        if IMF.unlocked and not focusContent then
+            local d = Demo()
+            focusContent, groupContent = d[1], d[2]
+        end
+    end
+    local fonts = { IMF.FontFile(s.titleFont), s.titleSize or 20, IMF.FontFile(s.textFont), s.textSize or 13 }
+    for _, c in ipairs(stack) do c:Fonts(fonts[1], fonts[2], fonts[3], fonts[4]) end
+    focusCard:Update(elapsed, focusContent)
+    groupCard:Update(elapsed, groupContent)
+    tipCard:Update(elapsed, TipContent(s))
+    FadeGameTracker(s.quests and s.hideGameTracker and true or false)
+    Dock(s)
+end
+
+anchor:SetScript("OnUpdate", function(_, elapsed) guard(Tick, elapsed) end)
+
+-- The default place: the screen's bottom right corner, over the chat's height
+local function DefaultPlace(s)
+    local w, h = UIParent:GetWidth(), UIParent:GetHeight()
+    s.x = math.floor(w / 2 - 40 - anchor:GetWidth() / 2)
+    s.y = math.floor(-h / 2 + 200)
+    s.placed = true
+end
+
+function S.Apply()
+    local s = IMF.DB("sidebar")
+    if not s.placed then DefaultPlace(s) end
+    anchor:ClearAllPoints()
+    anchor:SetPoint("CENTER", UIParent, "CENTER", s.x or 0, s.y or 0)
+    anchor:SetScale(1)
+    stackKey = nil
+    since = QUEST_STEP
+    local on = s.enabled and true or false
+    anchor:SetShown(on)
+    if not on then
+        for _, c in ipairs(stack) do
+            c.panel:Hide()
+            c.T, c.sig, c.key, c.dir, c.pending = 0, nil, nil, 0, nil
+        end
+        FadeGameTip(false)
+        FadeGameTracker(false)
+    end
+end

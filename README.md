@@ -3,7 +3,7 @@
 An immersive HUD for **WoW Forever**, built for playing on the **Steam Deck** with a controller.
 Inspired by (and partly adapted from) [Improved Forever: Immersion](https://github.com/markgravity/ImprovedForever).
 
-## What's in v0.1
+## What's in it
 
 - **Quest arrow**: a gem that turns to point the way to your focused quest (or your first tracked
   quest when none is focused). It shows the quest's name and the yards left, goes green when you're
@@ -16,6 +16,11 @@ Inspired by (and partly adapted from) [Improved Forever: Immersion](https://gith
 - **Nameplates**: calm and pretty while you walk around; **in a fight** they switch to a detailed look
   with health %, mana/rage/energy, a cast bar with icon, your debuffs over the name and the
   enemy's buffs at the side.
+
+- **Sidebar**: Immersion's quest cards and world tooltip in one stack you can place anywhere. It
+  shows your focused quest (yards, objectives, level), your other tracked quests, and the unit or
+  object under the cursor. It grows up or down from its anchor, lined up left or right. Default:
+  bottom right, growing up.
 
 Every piece can be turned off, recoloured, resized and moved anywhere.
 
@@ -41,15 +46,15 @@ Or download the ZIP from GitHub, extract it into AddOns and rename `ImmersedFore
 ## Avoid doubles
 
 Turn off the same pieces in **Improved Forever: Immersion**: its quest arrow (Body > Sidebar >
-Quests), its cast bar and its nameplates (Header > Nameplates). If EllesmereUI draws nameplates
-too, keep only one set of them.
+Quests), its quest cards and tooltips (Body > Sidebar), its cast bar and its nameplates (Header >
+Nameplates). If EllesmereUI draws nameplates or a quest tracker too, keep only one of each.
 
 ## Settings
 
 - **Options > AddOns > Immersed Forever** (works with the controller): a page per piece.
 - `/imf unlock`: blue boxes appear; drag them with the touchpad. `/imf lock` when done.
 - `/imf color <setting> <rrggbb>`: any colour you like, e.g. `/imf color compass.questColor 33ccff`.
-- `/imf reset <arrow|compass|cast|plates|all>`
+- `/imf reset <arrow|compass|cast|plates|sidebar|all>`
 - `/imf test`: a test cast on the cast bar and nameplates.
 - `/imf arrow`: prints what the arrow points at and why (handy for bug reports).
 

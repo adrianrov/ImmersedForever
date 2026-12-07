@@ -11,7 +11,7 @@ local ADDON = ...
 local IMF = {}
 _G.ImmersedForever = IMF
 IMF.name = ADDON or "ImmersedForever"
-IMF.version = "0.1.0"
+IMF.version = "0.2.0"
 
 ---------------------------------------------------------------------------
 -- Settings
@@ -41,6 +41,14 @@ IMF.DEFAULTS = {
         healthText = true, power = true, cast = true,
         debuffs = true, debuffsMineOnly = true, buffs = true,
         classColors = true, friendlyBars = false,
+        font = "friz", outline = "OUTLINE",
+    },
+    sidebar = {
+        enabled = true, x = 0, y = 0, placed = false, scale = 1.0,
+        align = "right", grow = "up", gap = 14,
+        quests = true, allObjectives = true, showDistance = true, maxLines = 16, hideGameTracker = true,
+        tooltip = true,
+        titleFont = "morpheus", titleSize = 20, textFont = "friz", textSize = 13,
     },
     custom = {},   -- custom colours set with /imf color: key -> { r, g, b }
 }
@@ -102,6 +110,29 @@ IMF.FONT = LATIN and "Fonts\\MORPHEUS.TTF" or STANDARD_TEXT_FONT
 IMF.FONT_PLAIN = STANDARD_TEXT_FONT
 IMF.WHITE = "Interface\\Buttons\\WHITE8x8"
 
+-- Fonts to choose from (the game's own files)
+IMF.FONTS = {
+    { key = "friz", name = "Friz Quadrata (the game's)", file = "Fonts\\FRIZQT__.TTF" },
+    { key = "arial", name = "Arial Narrow", file = "Fonts\\ARIALN.TTF" },
+    { key = "morpheus", name = "Morpheus (quest titles)", file = "Fonts\\MORPHEUS.TTF" },
+    { key = "skurri", name = "Skurri", file = "Fonts\\skurri.ttf" },
+}
+function IMF.FontFile(key)
+    for _, f in ipairs(IMF.FONTS) do
+        if f.key == key then
+            -- (Morpheus has Latin letters only)
+            if key == "morpheus" and not LATIN then return STANDARD_TEXT_FONT end
+            return f.file
+        end
+    end
+    return STANDARD_TEXT_FONT
+end
+
+-- A font set on a string, the game's standard one if the file can't be used
+function IMF.SetFont(fs, file, size, flags)
+    if not (file and fs:SetFont(file, size, flags or "")) then fs:SetFont(STANDARD_TEXT_FONT, size, flags or "") end
+end
+
 function IMF.Text(parent, font, size, flags, layer)
     local s = parent:CreateFontString(nil, layer or "OVERLAY")
     if not (font and s:SetFont(font, size, flags or "")) then s:SetFont(STANDARD_TEXT_FONT, size, flags or "") end
@@ -157,7 +188,7 @@ end
 local fader = CreateFrame("Frame")
 local fades = {}
 function IMF.Fade(region, hide)
-    if not (region and region.GetObjectType) then return end
+    if type(region) ~= "table" or not region.GetObjectType then return end
     local group = fades[region]
     if not group then
         if not hide then return end
@@ -227,9 +258,11 @@ IMF.movers = {}
 
 function IMF.Place(frame, section)
     local s = IMF.DB(section)
+    local scale = math.max(0.3, math.min(3, s.scale or 1))
+    frame:SetScale(scale)
     frame:ClearAllPoints()
-    frame:SetPoint("CENTER", UIParent, "CENTER", s.x or 0, s.y or 0)
-    frame:SetScale(math.max(0.3, math.min(3, s.scale or 1)))
+    -- (offsets are in the frame's own scale: x, y are kept in the screen's)
+    frame:SetPoint("CENTER", UIParent, "CENTER", (s.x or 0) / scale, (s.y or 0) / scale)
 end
 
 function IMF.Movable(frame, section, label)
@@ -311,7 +344,7 @@ SlashCmdList.IMMERSEDFOREVER = function(msg)
         elseif ResetSection(rest) then
             IMF.Print(rest .. " reset.")
         else
-            IMF.Print("Usage: /imf reset arrow | compass | cast | plates | all")
+            IMF.Print("Usage: /imf reset arrow | compass | cast | plates | sidebar | all")
             return
         end
         IMF.ApplyAll()
@@ -341,7 +374,7 @@ SlashCmdList.IMMERSEDFOREVER = function(msg)
         if IMF.Options and IMF.Options.Open and IMF.Options.Open() then return end
         IMF.Print("Settings: Options > AddOns > Immersed Forever.")
         IMF.Print("/imf unlock | lock - move the pieces with the touchpad")
-        IMF.Print("/imf reset <arrow|compass|cast|plates|all>")
+        IMF.Print("/imf reset <arrow|compass|cast|plates|sidebar|all>")
         IMF.Print("/imf color <setting> <rrggbb> - any colour you like")
         IMF.Print("/imf test - a test cast on the cast bar")
         IMF.Print("/imf arrow - where the arrow points and why")

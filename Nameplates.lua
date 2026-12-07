@@ -223,7 +223,7 @@ end
 local function Layout(p, combat, showBar, hasTitle, castShown)
     local s = IMF.DB("plates")
     local key = (combat and "c" or "k") .. (showBar and 1 or 0) .. (hasTitle and 1 or 0) .. (castShown and 1 or 0)
-        .. s.width .. s.nameSize .. (s.power and 1 or 0)
+        .. s.width .. s.nameSize .. (s.power and 1 or 0) .. tostring(s.font) .. tostring(s.outline)
     if p.layoutKey == key then return end
     p.layoutKey = key
     local W = math.max(60, math.min(300, s.width))
@@ -231,7 +231,9 @@ local function Layout(p, combat, showBar, hasTitle, castShown)
     p:SetSize(W, lineH)
     p.health:SetHeight(lineH)
     local size = combat and math.max(8, s.nameSize - 3) or s.nameSize
-    if not p.name:SetFont(IMF.FONT, size, "") then p.name:SetFont(STANDARD_TEXT_FONT, size, "") end
+    local file, outline = IMF.FontFile(s.font), s.outline or ""
+    IMF.SetFont(p.name, file, size, outline)
+    IMF.SetFont(p.title, file, math.max(8, math.floor(size * 0.72 + 0.5)), outline)
     p.name:SetWidth(W * 2.2)
     p.title:SetWidth(W * 2.2)
     p.name:ClearAllPoints()

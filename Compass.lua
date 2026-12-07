@@ -138,6 +138,7 @@ end
 -- Reading and drawing
 ---------------------------------------------------------------------------
 local since = POLL
+local shownFacing   -- (the facing drawn: eased toward the game's, Facing below)
 local alpha = 0
 local ready = false
 local items = {}   -- this tick's markers: { kind, east, north, yards, name, unit, dead }
@@ -151,6 +152,7 @@ end
 local function Read(s)
     for i = #items, 1, -1 do items[i] = nil end
     ready = Geo.Update()
+    if not ready then shownFacing = nil end
     if IMF.unlocked and not ready then
         ready = true
         Geo.me.facing = Geo.me.facing or 0
@@ -167,7 +169,7 @@ local function Read(s)
         local east, north = Geo.FromMe(t.continent, t.wx, t.wy)
         if east then
             local it = extra or {}
-            it.kind, it.east, it.north = kind, east, north
+            it.kind, it.east, it.north, it.quest = kind, east, north, t.quest
             it.yards = math.sqrt(east * east + north * north)
             items[#items + 1] = it
         end
@@ -227,13 +229,26 @@ local function Draw(s)
     local qr, qg, qb = IMF.Color(s.questColor, "gold")
     local orr, og, ob = IMF.Color(s.otherQuestColor, "white")
     local n = 0
+    local k = math.min(1, (frame.dt or 0.016) * 16)
     for _, it in ipairs(items) do
         n = n + 1
         local m = Marker(n)
         local x, edge = X(Geo.Turn(it.east, it.north))
         local a = edge and 0.55 or 1
-        m:ClearAllPoints()
-        m:SetPoint("CENTER", frame, "CENTER", x, 0)
+        -- (eased toward its spot: the positions come a few times a second; a new
+        -- target for this marker jumps straight there)
+        local key = it.kind .. (it.unit or it.quest or "")
+        if m.key ~= key or not m.x or math.abs(x - m.x) > W / 2 then
+            m.key, m.x = key, x
+        else
+            m.x = m.x + (x - m.x) * k
+        end
+        x = m.x
+        if m.px == nil or math.abs(m.px - x) > 0.05 then
+            m.px = x
+            m:ClearAllPoints()
+            m:SetPoint("CENTER", frame, "CENTER", x, 0)
+        end
         m.over:SetText("")
         m.under:SetText("")
         if it.kind == "focus" then
@@ -261,7 +276,26 @@ local function Draw(s)
         end
         m:Show()
     end
-    for i = n + 1, #markers do markers[i]:Hide() end
+    for i = n + 1, #markers do
+        markers[i]:Hide()
+        markers[i].key = nil
+    end
+end
+
+-- Where you face, read every frame (the positions only change a few times a
+-- second, the facing every frame: reading it with them made the strip step)
+-- and eased a touch so a quick turn of the stick glides instead of snapping
+local SMOOTH_TURN = 22
+local function Facing(elapsed)
+    local raw = GetPlayerFacing and GetPlayerFacing()
+    if not IMF.Number(raw) then return end
+    if not shownFacing then
+        shownFacing = raw
+    else
+        local d = (raw - shownFacing + math.pi) % (2 * math.pi) - math.pi
+        shownFacing = shownFacing + d * math.min(1, elapsed * SMOOTH_TURN)
+    end
+    Geo.me.facing = shownFacing
 end
 
 local function Tick(elapsed)
@@ -271,10 +305,12 @@ local function Tick(elapsed)
         since = 0
         Read(s)
     end
+    if ready then Facing(elapsed) end
     local want = ready and not (s.hideInCombat and IMF.InCombat() and not IMF.unlocked)
         and not (IMF.Flag(UnitOnTaxi, "player") and not IMF.unlocked)
     alpha = alpha + ((want and 1 or 0) - alpha) * math.min(1, elapsed * FADE)
     frame:SetAlpha(alpha)
+    frame.dt = elapsed
     if ready and alpha > 0.01 then Draw(s) end
 end
 
