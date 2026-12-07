@@ -11,7 +11,7 @@ local ADDON = ...
 local IMF = {}
 _G.ImmersedForever = IMF
 IMF.name = ADDON or "ImmersedForever"
-IMF.version = "0.4.0"
+IMF.version = "0.5.0"
 
 ---------------------------------------------------------------------------
 -- Settings
@@ -31,7 +31,7 @@ IMF.DEFAULTS = {
         hideInCombat = false,
     },
     cast = {
-        enabled = true, x = 0, y = -150, width = 440, scale = 1.0,
+        enabled = true, x = 0, y = -150, width = 340, scale = 1.0, matchTarget = true,
         castColor = "gold", channelColor = "green", textColor = "gold",
         showName = true, showTimer = true, hideGame = true,
     },
@@ -48,12 +48,18 @@ IMF.DEFAULTS = {
         font = "friz", outline = "", nameSize = 15, lineHeight = 5, compactInCombat = true,
         healthNumbers = true, healthPercent = true, showPower = true, powerNumbers = true, showCast = true,
         showToT = true, showThreat = true,
-        debuffs = true, debuffsMineOnly = false, debuffSize = 22, buffs = true, buffSize = 18, auraMax = 8,
+        debuffs = true, debuffsMineOnly = false, buffs = true, auraSize = 22, auraMax = 8,
+    },
+    player = {
+        enabled = true, x = 0, y = 0, placed = false, scale = 1.0, width = 300, align = "auto", hideGame = true,
+        font = "friz", outline = "", showName = false, healthNumbers = true, healthPercent = true,
+        showPower = true, powerNumbers = true, showXP = true, showPet = true,
+        debuffs = true, buffs = false, auraSize = 22, auraMax = 8,
     },
     sidebar = {
         enabled = true, x = 0, y = 0, placed = false, scale = 1.0,
         align = "right", grow = "up", gap = 14, deco = "left", minWidth = 240, tooltipAt = "top",
-        collapsed = false, showTab = true, tabOnlyCollapsed = false, toggleChord = "view_double", maxWidth = 360, overflow = "wrap",
+        collapsed = false, showTab = true, tabOnlyCollapsed = false, toggleChord = "view_double", maxWidth = 360, overflow = "wrap", sameWidth = true,
         collapseInCombat = false, tooltipWhenCollapsed = true,
         quests = true, allObjectives = true, showDistance = true, maxLines = 16, hideGameTracker = true,
         tooltip = true,
@@ -194,33 +200,52 @@ end
 ---------------------------------------------------------------------------
 -- Auras (shared by the nameplates and the target frame)
 ---------------------------------------------------------------------------
-local function StyleAura(size)
+-- (the debuff border's art has empty padding round it: drawn at 40/30 of the
+-- icon its inner edge meets the icon's, as Improved Forever sizes it)
+local BORDER_OUT = 40 / 30
+local function StyleAura(size, harmful)
     return function(b)
         b:SetSize(size, size)
+        local back = b:CreateTexture(nil, "BACKGROUND")
+        back:SetAllPoints()
+        back:SetColorTexture(0, 0, 0, 0.9)
         local icon = b:CreateTexture(nil, "ARTWORK")
-        icon:SetAllPoints()
+        icon:SetPoint("TOPLEFT", 1, -1)
+        icon:SetPoint("BOTTOMRIGHT", -1, 1)
         icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
         local count = b:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
         count:SetPoint("BOTTOMRIGHT", 2, -1)
         local time = b:CreateFontString(nil, "OVERLAY")
-        time:SetFont(STANDARD_TEXT_FONT, math.max(8, math.floor(size * 0.5)), "OUTLINE")
+        time:SetFont(STANDARD_TEXT_FONT, math.max(8, math.floor(size * 0.45)), "OUTLINE")
         time:SetPoint("CENTER", b, "CENTER", 0, 0)
+        -- (the time left as a dark sweep, as the game's own buttons show it)
+        pcall(function()
+            local sweep = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate")
+            sweep:SetPoint("TOPLEFT", 1, -1)
+            sweep:SetPoint("BOTTOMRIGHT", -1, 1)
+            sweep:SetHideCountdownNumbers(true)
+            sweep:SetDrawEdge(false)
+            sweep:SetDrawBling(false)
+            sweep:SetReverse(true)
+            sweep:SetSwipeColor(0, 0, 0, 0.5)
+            b:SetDurationCooldown(sweep)
+        end)
         pcall(b.SetIcon, b, icon)
         pcall(b.SetApplicationCount, b, count)
         pcall(b.SetDurationText, b, time)
-        local styles = Enum and Enum.CustomAuraButtonDispelTypeTextureStyle
-        local border = b:CreateTexture(nil, "OVERLAY")
-        border:SetPoint("CENTER")
-        border:SetSize(size * 1.15, size * 1.15)
-        pcall(b.AddDispelTypeTexture, b, border, {
-            style = styles and styles.Border or 0,
-            showWhenHarmful = true, showWithoutDispelType = true,
-        })
+        if harmful then
+            local styles = Enum and Enum.CustomAuraButtonDispelTypeTextureStyle
+            local border = b:CreateTexture(nil, "OVERLAY")
+            border:SetPoint("CENTER")
+            border:SetSize(size * BORDER_OUT, size * BORDER_OUT)
+            pcall(b.AddDispelTypeTexture, b, border, {
+                style = styles and styles.Border or 0,
+                showWhenHarmful = true, showWithoutDispelType = true,
+            })
+        end
     end
 end
 
--- One aura row: the game's own aura container (it fills itself, secrets and
--- all), or nil when this client has none
 function IMF.AuraRow(p, filter, size, max)
     if not (AuraContainerSortMethod and AuraContainerSortDirection) then return nil end
     local ok, c = pcall(CreateFrame, "AuraContainer", nil, p, "CustomAuraContainerTemplate")
@@ -230,10 +255,29 @@ function IMF.AuraRow(p, filter, size, max)
         sortMethod = AuraContainerSortMethod.Expiration,
         sortDirection = AuraContainerSortDirection.Reverse,
         layout = { elementSpacing = 2, groupSpacing = 0, elementWidth = size, elementHeight = size },
-        initializeFrame = StyleAura(size),
+        initializeFrame = StyleAura(size, filter:find("HARMFUL") ~= nil),
     })
     c:Hide()
     return c
+end
+
+-- A row shown for `unit` or hidden (unit nil). `fresh`: the token now names
+-- someone else (a new target): the row is emptied and filled again, or the
+-- old auras would stay alongside the new ones.
+function IMF.AuraShow(c, unit, fresh)
+    if not c then return end
+    local on = unit and true or false
+    if on and (fresh or c.unit ~= unit) then
+        if c.unit then pcall(c.SetUnit, c, nil) end
+        pcall(c.SetEnabled, c, false)
+        pcall(c.SetUnit, c, unit)
+        c.unit = unit
+    end
+    if c:IsShown() ~= on or fresh then
+        c:SetShown(on)
+        pcall(c.SetEnabled, c, on)
+    end
+    if not on then c.unit = nil end
 end
 
 ---------------------------------------------------------------------------
@@ -401,7 +445,7 @@ SlashCmdList.IMMERSEDFOREVER = function(msg)
         elseif ResetSection(rest) then
             IMF.Print(rest .. " reset.")
         else
-            IMF.Print("Usage: /imf reset arrow | compass | cast | plates | target | sidebar | all")
+            IMF.Print("Usage: /imf reset arrow | compass | cast | plates | target | player | sidebar | all")
             return
         end
         IMF.ApplyAll()
@@ -433,7 +477,7 @@ SlashCmdList.IMMERSEDFOREVER = function(msg)
         if IMF.Options and IMF.Options.Open and IMF.Options.Open() then return end
         IMF.Print("Settings: Options > AddOns > Immersed Forever.")
         IMF.Print("/imf unlock | lock - move the pieces with the touchpad")
-        IMF.Print("/imf reset <arrow|compass|cast|plates|target|sidebar|all>")
+        IMF.Print("/imf reset <arrow|compass|cast|plates|target|player|sidebar|all>")
         IMF.Print("/imf color <setting> <rrggbb> - any colour you like")
         IMF.Print("/imf sidebar - collapse / expand the sidebar")
         IMF.Print("/imf test - a test cast on the cast bar")
@@ -452,6 +496,12 @@ boot:SetScript("OnEvent", function(self, event, name)
         _G.ImmersedForeverDB = _G.ImmersedForeverDB or {}
         Merge(_G.ImmersedForeverDB, IMF.DEFAULTS)
     elseif event == "PLAYER_LOGIN" then
+        -- (0.4's two aura sizes are one now: the debuffs' carries over)
+        local tg = _G.ImmersedForeverDB.target
+        if tg and tg.debuffSize then
+            tg.auraSize = tg.debuffSize
+            tg.debuffSize, tg.buffSize = nil, nil
+        end
         -- (0.3's chords are gone: their players move to the View double-tap)
         local sb = _G.ImmersedForeverDB.sidebar
         if sb and (sb.toggleChord == "lr_left" or sb.toggleChord == "lr_right" or sb.toggleChord == "sticks") then

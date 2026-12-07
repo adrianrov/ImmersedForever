@@ -171,13 +171,13 @@ local debuffs, buffs, debuffFilter, perHalf
 local function Layout()
     local s = IMF.DB("target")
     local key = table.concat({ s.width, tostring(s.font), tostring(s.outline), s.nameSize, s.lineHeight,
-        tostring(s.showPower), tostring(s.debuffs), tostring(s.buffs), s.debuffSize, s.buffSize,
+        tostring(s.showPower), tostring(s.debuffs), tostring(s.buffs), s.auraSize, s.auraSize,
         tostring(debuffs), tostring(buffs) }, "|")
     if frame.layoutKey == key then return end
     frame.layoutKey = key
     local W = math.max(200, math.min(600, s.width))
     local half = W / 2 - RADIUS
-    local auraH = math.max(s.debuffs and s.debuffSize or 0, s.buffs and s.buffSize or 0)
+    local auraH = math.max(s.debuffs and s.auraSize or 0, s.buffs and s.auraSize or 0)
     local top = auraH > 0 and (auraH + 6) or 4
     frame:SetWidth(W)
     axis:ClearAllPoints()
@@ -230,14 +230,14 @@ local function Layout()
     tot:SetPoint("TOPRIGHT", ppRight, "BOTTOMRIGHT", 0, -2)
     cast:SetWidth(W * 0.6)
     -- the auras over the line: debuffs from the left end, buffs from the diamond's right
-    perHalf = math.max(1, math.floor((half - 4) / (math.max(s.debuffSize, s.buffSize) + 2)))
+    perHalf = math.max(1, math.floor((half - 4) / (math.max(s.auraSize, s.auraSize) + 2)))
     if debuffs then
         debuffs:ClearAllPoints()
-        debuffs:SetPoint("TOPLEFT", axis, "CENTER", -W / 2, ACROSS / 2 + 2 + s.debuffSize)
+        debuffs:SetPoint("TOPLEFT", axis, "CENTER", -W / 2, ACROSS / 2 + 2 + s.auraSize)
     end
     if buffs then
         buffs:ClearAllPoints()
-        buffs:SetPoint("TOPLEFT", axis, "CENTER", RADIUS + 4, ACROSS / 2 + 2 + s.buffSize)
+        buffs:SetPoint("TOPLEFT", axis, "CENTER", RADIUS + 4, ACROSS / 2 + 2 + s.auraSize)
     end
     frame:SetHeight(top + ACROSS + 12 + s.nameSize + small + 4 + 24)
 end
@@ -452,37 +452,29 @@ end
 ---------------------------------------------------------------------------
 -- Auras
 ---------------------------------------------------------------------------
+local freshAuras = false
 local function Auras(unit)
     local s = IMF.DB("target")
     local filter = s.debuffsMineOnly and "HARMFUL|PLAYER" or "HARMFUL"
+    local size = s.auraSize
     local max = math.min(s.auraMax or 8, perHalf or 6)
-    if s.debuffs and (debuffs == nil or debuffFilter ~= filter or debuffs.size ~= s.debuffSize or debuffs.max ~= max) then
+    if s.debuffs and (debuffs == nil or debuffFilter ~= filter or debuffs.size ~= size or debuffs.max ~= max) then
         if debuffs then debuffs:Hide() end
-        debuffs = IMF.AuraRow(frame, filter, s.debuffSize, max) or false
-        if debuffs then debuffs.size, debuffs.max = s.debuffSize, max end
+        debuffs = IMF.AuraRow(frame, filter, size, max) or false
+        if debuffs then debuffs.size, debuffs.max = size, max end
         debuffFilter = filter
         frame.layoutKey = nil
     end
-    if s.buffs and (buffs == nil or buffs.size ~= s.buffSize or buffs.max ~= max) then
+    if s.buffs and (buffs == nil or buffs.size ~= size or buffs.max ~= max) then
         if buffs then buffs:Hide() end
-        buffs = IMF.AuraRow(frame, "HELPFUL", s.buffSize, max) or false
-        if buffs then buffs.size, buffs.max = s.buffSize, max end
+        buffs = IMF.AuraRow(frame, "HELPFUL", size, max) or false
+        if buffs then buffs.size, buffs.max = size, max end
         frame.layoutKey = nil
     end
-    for _, pair in ipairs({ { debuffs, s.debuffs }, { buffs, s.buffs } }) do
-        local c, on = pair[1], (unit and pair[2]) and true or false
-        if c then
-            if on and c.unit ~= unit then
-                pcall(c.SetUnit, c, unit)
-                c.unit = unit
-            end
-            if c:IsShown() ~= on then
-                c:SetShown(on)
-                pcall(c.SetEnabled, c, on)
-            end
-            if not on then c.unit = nil end
-        end
-    end
+    local fresh = freshAuras
+    freshAuras = false
+    IMF.AuraShow(debuffs or nil, s.debuffs and unit or nil, fresh)
+    IMF.AuraShow(buffs or nil, s.buffs and unit or nil, fresh)
 end
 
 ---------------------------------------------------------------------------
@@ -592,6 +584,7 @@ events:SetScript("OnEvent", function(_, event)
     if not IMF.DB("target").enabled then return end
     guard(function()
         if event == "PLAYER_TARGET_CHANGED" then
+            freshAuras = true   -- (same token, someone else: the rows start over)
             castState.hold = nil
             shownUnit = nil
             since = STEP

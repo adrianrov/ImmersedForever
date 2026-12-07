@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0
+- Fix: buffs and debuffs no longer pile up when you switch between targets. Switching keeps the same "target" token, so the rows are now emptied and filled again on every switch.
+- Fix: the debuff border no longer has the icon spilling out of it. The border is sized like Improved Forever's (40/30 of the icon) and the icon sits inside a dark frame. Buffs and debuffs also show the time left as a sweep.
+- Target frame: buffs and debuffs share one size setting.
+- Cast bar: "Same width as the target frame" (on by default). At the same size, the cast line and the target's health line are equally long.
+- New: Player and pet frame, in the target frame's look. Its shape follows where it sits: portrait at the left end on the left of the screen, mirrored on the right, lines out both ways in the middle (Auto, or pick one). It shows health numbers and %, power, XP (purple, blue while rested), a rim for your state (red in a fight, blue resting), your debuffs, and your pet underneath. It starts at the bottom left and hides the game's player and pet frames.
+- Sidebar: every card, the tooltip included, is as wide as the widest one, within the minimum and maximum width ("Every card the same width", on by default).
+- Sidebar: the tab now sits right against the cards.
+
 ## 0.4.0
 - Target frame rebuilt on Improved Forever's target header look: the portrait in a diamond on a health line that grows out from the middle, level under the diamond, the rank's dragon beside it, the name underneath, and no box. The extra details are fitted around it: health numbers and % at the line's ends, a thin power line with numbers, threat words, "Targeting: ..." at the right, debuffs left and buffs right above the line, and a thin cast line under the name. Its kind line hides in a fight (optional), and the health line's thickness can be set.
 - Sidebar: collapse with the View button: double-tap it (default), hold it, or press it with Menu. The 0.3 chords are gone (they clashed with the game's gamepad layout); if you used one, you're moved to the double-tap.

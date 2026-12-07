@@ -249,7 +249,8 @@ end
 
 function CB.Apply()
     local s = IMF.DB("cast")
-    frame:SetWidth(math.max(200, math.min(1200, s.width or 440)))
+    local w = s.matchTarget and IMF.DB("target").width or s.width
+    frame:SetWidth(math.max(200, math.min(1200, w or 340)))
     IMF.Place(frame, "cast")
     local r, g, b = IMF.Color(s.textColor, "gold")
     name:SetTextColor(r, g, b)

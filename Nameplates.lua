@@ -251,20 +251,8 @@ local function Auras(p, unit, combat)
         p.buffs = AuraRow(p, "HELPFUL", BUFF_SIZE, BUFF_MAX) or false
         p.layoutKey = nil
     end
-    for _, pair in ipairs({ { p.debuffs, wantDebuffs }, { p.buffs, wantBuffs } }) do
-        local c, on = pair[1], pair[2] and true or false
-        if c then
-            if on and c.unit ~= unit then
-                pcall(c.SetUnit, c, unit)
-                c.unit = unit
-            end
-            if c:IsShown() ~= on then
-                c:SetShown(on)
-                pcall(c.SetEnabled, c, on)
-            end
-            if not on then c.unit = nil end
-        end
-    end
+    IMF.AuraShow(p.debuffs or nil, wantDebuffs and unit or nil)
+    IMF.AuraShow(p.buffs or nil, wantBuffs and unit or nil)
 end
 
 ---------------------------------------------------------------------------

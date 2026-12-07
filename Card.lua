@@ -254,7 +254,9 @@ function Card:Layout(lines)
         width = math.max(width, (r.left:GetStringWidth() or 0) + r.rw)
         r.has, r.hasRight = true, l.rt ~= nil
     end
-    local tw = math.max(self.minWidth or 0, math.min(maxW, width))
+    -- (its own width: what the stack compares; the stack's: what it's drawn at)
+    self.natural = math.max(self.minWidth or 0, math.min(maxW, width))
+    local tw = math.max(self.natural, math.min(maxW, self.shared or 0))
     -- (then each line held to that width: too long, it wraps onto more lines
     -- or ends in "...", and the rows below make room)
     local y = self.side == "none" and -4 or -(self.across / 2 - 10)
@@ -278,6 +280,13 @@ function Card:Layout(lines)
     self.tw = tw
     self.th = math.max(-y + PAD_Y, self.side == "none" and 0 or (self.across + 24))
     if snap or not self.height then self.width, self.height = self.tw, self.th end
+end
+
+-- The stack's width: every card drawn as wide as the widest (nil: its own)
+function Card:SetShared(w)
+    if self.shared == w then return end
+    self.shared = w
+    if self.shownContent then self:Layout(self.shownContent.lines) end
 end
 
 -- The most width of the words, and what a longer line does: "wrap" onto more

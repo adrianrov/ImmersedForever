@@ -21,6 +21,7 @@ local ICON = "Interface\\GossipFrame\\ActiveQuestIcon"
 local BLANK = " "
 local QUEST_STEP = 0.25
 local TIP_LINES = 9
+local TAB_GAP = 2
 
 -- The anchor: where the stack starts (moved with /imf unlock or the sliders)
 local anchor = CreateFrame("Frame", "ImmersedForeverSidebar", UIParent)
@@ -360,11 +361,13 @@ local function Dock(s)
         local p = c.panel
         p:SetScale(math.max(0.5, math.min(2, s.scale or 1)))
         p:ClearAllPoints()
+        -- (right after the tab: a small gap; between cards: the setting's)
+        local gap = (prev == tab) and TAB_GAP or s.gap
         if up then
-            if prev then p:SetPoint("BOTTOM" .. side, prev, "TOP" .. side, 0, s.gap)
+            if prev then p:SetPoint("BOTTOM" .. side, prev, "TOP" .. side, 0, gap)
             else p:SetPoint("BOTTOM" .. side, anchor, "BOTTOM" .. side, 0, 0) end
         else
-            if prev then p:SetPoint("TOP" .. side, prev, "BOTTOM" .. side, 0, -s.gap)
+            if prev then p:SetPoint("TOP" .. side, prev, "BOTTOM" .. side, 0, -gap)
             else p:SetPoint("TOP" .. side, anchor, "TOP" .. side, 0, 0) end
         end
         if c:Active() then prev = p end
@@ -442,6 +445,18 @@ local function Chord(s)
     viewDown, menuDown = view, menu
 end
 
+-- One width for the whole stack: the widest card's (within the sidebar's
+-- least and most width), so the tooltip lines up with the quests
+local function Share(s)
+    local w
+    if s.sameWidth ~= false then
+        for _, c in ipairs(cards) do
+            if c:Active() and c.dir ~= -1 and c.natural then w = math.max(w or 0, c.natural) end
+        end
+    end
+    for _, c in ipairs(cards) do c:SetShared(w) end
+end
+
 local since = QUEST_STEP
 local guard = IMF.Guard("The sidebar")
 
@@ -472,6 +487,7 @@ local function Tick(elapsed)
     groupCard:Update(elapsed, not hidden and groupContent or nil)
     tipCard:Update(elapsed, tip)
     FadeGameTracker(s.quests and s.hideGameTracker and true or false)
+    Share(s)
     Tab(s, hidden)
     Dock(s)
 end

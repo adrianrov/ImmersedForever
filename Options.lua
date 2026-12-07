@@ -111,6 +111,7 @@ function O.Build()
     Checkbox(root, "cast", "enabled", "Cast bar", "Your casts as a line with the spell's icon in a diamond.")
     Checkbox(root, "plates", "enabled", "Nameplates", "Calm while walking, detailed in a fight.")
     Checkbox(root, "target", "enabled", "Target frame", "Your target's health, power, cast, buffs and debuffs.")
+    Checkbox(root, "player", "enabled", "Player and pet frame", "You and your pet in the target frame's look.")
     Checkbox(root, "sidebar", "enabled", "Sidebar", "Your quests and the world tooltip as cards, anywhere on screen.")
     Header(rootLayout, "/imf unlock: drag pieces with the touchpad. /imf color: any colour. /imf reset all.")
 
@@ -148,7 +149,9 @@ function O.Build()
 
     -- Cast bar
     cat, layout = Settings.RegisterVerticalLayoutSubcategory(root, "Cast bar")
-    Slider(cat, "cast", "width", "Width", 200, 1000, 10)
+    Checkbox(cat, "cast", "matchTarget", "Same width as the target frame",
+        "At the same size, the cast bar's line and the target's health line are equally long.")
+    Slider(cat, "cast", "width", "Width (when not matched)", 200, 1000, 10)
     Dropdown(cat, "cast", "castColor", "Casts", Colors("cast", "castColor"))
     Dropdown(cat, "cast", "channelColor", "Channels", Colors("cast", "channelColor"))
     Dropdown(cat, "cast", "textColor", "Text", Colors("cast", "textColor"))
@@ -198,9 +201,8 @@ function O.Build()
     Header(layout, "Buffs and debuffs")
     Checkbox(cat, "target", "debuffs", "Debuffs")
     Checkbox(cat, "target", "debuffsMineOnly", "Only my debuffs")
-    Slider(cat, "target", "debuffSize", "Debuff size", 14, 40, 1)
     Checkbox(cat, "target", "buffs", "Buffs")
-    Slider(cat, "target", "buffSize", "Buff size", 12, 36, 1)
+    Slider(cat, "target", "auraSize", "Buff and debuff size", 14, 40, 1)
     Slider(cat, "target", "auraMax", "Most icons per side", 2, 12, 1, "Debuffs left of the portrait, buffs right of it.")
     Header(layout, "Look")
     Slider(cat, "target", "width", "Width", 200, 600, 10)
@@ -215,6 +217,32 @@ function O.Build()
     Slider(cat, "target", "nameSize", "Name size", 10, 24, 1)
     Position(cat, layout, "target")
 
+    -- Player and pet
+    cat, layout = Settings.RegisterVerticalLayoutSubcategory(root, "Player and pet")
+    Dropdown(cat, "player", "align", "Shape", { { "auto", "Auto (from where it sits)" },
+        { "left", "For the left side (portrait at the left)" }, { "center", "For the middle (lines both ways)" },
+        { "right", "For the right side (portrait at the right)" } })
+    Checkbox(cat, "player", "hideGame", "Hide the game's player and pet frames")
+    Header(layout, "What it shows")
+    Checkbox(cat, "player", "showName", "Your name")
+    Checkbox(cat, "player", "healthNumbers", "Health numbers")
+    Checkbox(cat, "player", "healthPercent", "Health percent")
+    Checkbox(cat, "player", "showPower", "Mana / rage / energy line")
+    Checkbox(cat, "player", "powerNumbers", "Power numbers")
+    Checkbox(cat, "player", "showXP", "Experience line")
+    Checkbox(cat, "player", "showPet", "Your pet")
+    Checkbox(cat, "player", "debuffs", "Your debuffs")
+    Checkbox(cat, "player", "buffs", "Your buffs", "Off by default: the game shows them already.")
+    Slider(cat, "player", "auraSize", "Buff and debuff size", 14, 40, 1)
+    Header(layout, "Look")
+    Slider(cat, "player", "width", "Width", 160, 600, 10)
+    Dropdown(cat, "player", "font", "Font", function()
+        local list = {}
+        for _, f in ipairs(IMF.FONTS) do list[#list + 1] = { f.key, f.name } end
+        return list
+    end)
+    Position(cat, layout, "player")
+
     -- Sidebar
     cat, layout = Settings.RegisterVerticalLayoutSubcategory(root, "Sidebar")
     Header(layout, "How it grows")
@@ -224,7 +252,9 @@ function O.Build()
     Slider(cat, "sidebar", "gap", "Space between cards", 0, 60, 2)
     Dropdown(cat, "sidebar", "tooltipAt", "Tooltip card", { { "top", "At the top of the stack" },
         { "bottom", "At the bottom of the stack" } })
-    Header(layout, "Cards")
+    Header(layout, "Cards (the whole sidebar)")
+    Checkbox(cat, "sidebar", "sameWidth", "Every card the same width",
+        "The quests and the tooltip as wide as the widest of them, within the minimum and maximum width.")
     Dropdown(cat, "sidebar", "deco", "Icon and accent line", { { "left", "Left of the text" },
         { "right", "Right of the text" }, { "none", "None (text only)" } })
     Slider(cat, "sidebar", "minWidth", "Minimum width", 0, 400, 10, "Every card at least this wide, so the stack lines up.")
