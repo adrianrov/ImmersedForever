@@ -1,13 +1,18 @@
--- The target frame: everything about your target, laid out to be read at a
--- glance on the Deck's screen.
---   [portrait]  Name                       Elite
---   [ level ]   Beast              Targeting: YOU
---   [=========== 12.3k / 20k ========== 62% ====]   health
---   [======== 540 / 1000 ========]                  mana / rage / energy
---   [icon] Fireball ................... 1.4         cast (grey: can't interrupt)
---   [debuffs: mine first, borders by type]
---   [buffs]
--- Threat shows as a coloured edge and words ("Aggro", "High threat").
+-- The target, in Improved Forever's target header look (TargetHeader.lua,
+-- MIT, markgravity), with everything else you need to read added to it:
+--
+--   [ debuffs ...........]  [ buffs ............]
+--   ============== <portrait> ==============          health, out from the middle
+--   ------------------    (12)  ----------------          power, under it
+--   12.3K / 20K                            62%
+--   Aggro 100%                       540 / 1000
+--                  Name              Targeting: YOU   (rank's dragon by the diamond)
+--               Elite Beast
+--        [icon] ----- Fireball ----- 1.4               cast
+--
+-- No box: the line, the diamond and the words float like the header's. In a
+-- fight its kind line steps aside (only the fight's). The diamond's rim takes
+-- the threat's colour when you have it, else its rank's (elite gold, rare silver).
 -- Health, power and casts can be secret in a fight: they go to the bars and
 -- the text as they are (SetFormattedText), never compared or counted.
 local IMF = ImmersedForever
@@ -15,124 +20,233 @@ local Try, Flag, Secret, Number = IMF.Try, IMF.Flag, IMF.Secret, IMF.Number
 
 local T = IMF.Module("TargetFrame")
 
-local PORTRAIT = 46
+local TILE = 30
+local ACROSS = TILE * 1.2 * math.sqrt(2)
+local RADIUS = ACROSS / 2 * 0.9
 local GOLD = { 1, 0.82, 0.45 }
-local POWER_COLORS = { MANA = { 0.2, 0.5, 1 }, RAGE = { 1, 0.15, 0.15 }, ENERGY = { 1, 0.9, 0.25 },
+local TRACK = { 0, 0, 0, 0.55 }
+local POWER_COLORS = { MANA = { 0.25, 0.55, 1 }, RAGE = { 1, 0.2, 0.2 }, ENERGY = { 1, 0.9, 0.25 },
     FOCUS = { 1, 0.5, 0.25 }, RUNIC_POWER = { 0, 0.82, 1 } }
 local CAST_COLORS = { cast = { 1, 0.75, 0.2 }, channel = { 0.3, 0.9, 0.4 }, interrupted = { 1, 0.2, 0.2 } }
-local CLASSIFICATION = { elite = "Elite", rareelite = "Rare Elite", rare = "Rare", worldboss = "Boss" }
-local CLASS_COLOR = { elite = { 1, 0.82, 0 }, rareelite = { 0.8, 0.8, 1 }, rare = { 0.8, 0.8, 1 },
-    worldboss = { 1, 0.3, 0.2 } }
+local RANK = {
+    worldboss = { word = "Boss", icon = "nameplates-icon-elite-gold", tint = { 1, 0.6, 0.25 } },
+    elite = { word = "Elite", icon = "nameplates-icon-elite-gold", tint = { 1, 0.82, 0.35 } },
+    rareelite = { word = "Rare Elite", icon = "nameplates-icon-elite-silver", tint = { 0.8, 0.88, 1 } },
+    rare = { word = "Rare", icon = "UI-HUD-UnitFrame-Target-PortraitOn-Boss-Rare-Star", tint = { 0.8, 0.88, 1 } },
+}
 local THREAT = { [1] = { "High threat", 1, 0.6, 0.1 }, [2] = { "Aggro", 1, 0.25, 0.1 }, [3] = { "Aggro", 1, 0.1, 0.1 } }
 local STEP = 0.1
 local CAST_HOLD = 0.6
+local LINGER = 0.3
+local FADE = 8
 
 local frame = CreateFrame("Frame", "ImmersedForeverTarget", UIParent)
-frame:SetSize(IMF.DEFAULTS.target.width, 120)
+frame:SetSize(IMF.DEFAULTS.target.width, 150)
 frame:SetFrameStrata("LOW")
 frame:EnableMouse(false)
 frame:SetAlpha(0)
 frame:Hide()
 
--- (a soft dark backing, and a coloured edge for threat)
-local back = frame:CreateTexture(nil, "BACKGROUND")
-back:SetPoint("TOPLEFT", -8, 8)
-back:SetPoint("BOTTOMRIGHT", 8, -8)
-back:SetColorTexture(0, 0, 0, 0.45)
-local edge = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
-edge:SetPoint("TOPLEFT", back, "TOPLEFT")
-edge:SetPoint("BOTTOMLEFT", back, "BOTTOMLEFT")
-edge:SetWidth(3)
-edge:SetColorTexture(1, 0.2, 0.1, 1)
-edge:Hide()
+-- the axis everything hangs from: the health line's middle
+local axis = CreateFrame("Frame", nil, frame)
+axis:SetSize(1, 1)
 
--- the portrait: round, in a turned gold square, the level in a circle under it
-local port = CreateFrame("Frame", nil, frame)
-port:SetSize(PORTRAIT, PORTRAIT)
-port:SetPoint("TOPLEFT", frame, "TOPLEFT", 4, -4)
-local rim = port:CreateTexture(nil, "BACKGROUND")
+local function Halves(height)
+    local halves = {}
+    for i, reverse in ipairs({ true, false }) do
+        local side = i == 1 and -1 or 1
+        local holder = CreateFrame("Frame", nil, frame)
+        holder:SetHeight(height)
+        local track = holder:CreateTexture(nil, "BACKGROUND")
+        track:SetAllPoints()
+        track:SetColorTexture(TRACK[1], TRACK[2], TRACK[3], TRACK[4])
+        local bar = CreateFrame("StatusBar", nil, holder)
+        bar:SetAllPoints()
+        bar:SetStatusBarTexture(IMF.WHITE)
+        bar:SetReverseFill(reverse)   -- (both fill outward from the middle)
+        bar:SetMinMaxValues(0, 1)
+        bar:SetValue(1)
+        halves[i] = { holder = holder, bar = bar, side = side }
+    end
+    return halves
+end
+local health = Halves(5)
+local power = Halves(2)
+
+-- (a bar method on both halves; false when the game refused a value)
+local function Both(halves, method, ...)
+    for _, h in ipairs(halves) do
+        if not Try(h.bar[method], h.bar, ...) then return false end
+    end
+    return true
+end
+
+-- the diamond: the portrait in a turned square, the level under its foot,
+-- the rank's dragon beside it, the raid mark over its top left
+local tile = CreateFrame("Frame", nil, frame)
+tile:SetSize(TILE, TILE)
+tile:SetPoint("CENTER", axis, "CENTER")
+local rim = tile:CreateTexture(nil, "BACKGROUND", nil, 0)
 rim:SetTexture(IMF.WHITE)
-rim:SetSize(PORTRAIT * 0.78, PORTRAIT * 0.78)
 rim:SetPoint("CENTER")
-rim:SetRotation(math.rad(45))
-local inner = port:CreateTexture(nil, "BORDER")
-inner:SetTexture(IMF.WHITE)
-inner:SetSize(PORTRAIT * 0.7, PORTRAIT * 0.7)
-inner:SetPoint("CENTER")
-inner:SetRotation(math.rad(45))
-inner:SetVertexColor(0.05, 0.05, 0.05, 1)
-local face = port:CreateTexture(nil, "ARTWORK")
-face:SetSize(PORTRAIT * 0.78, PORTRAIT * 0.78)
+rim:SetSize(TILE * 1.3, TILE * 1.3)
+rim:SetRotation(math.pi / 4)
+local tileBg = tile:CreateTexture(nil, "BACKGROUND", nil, 1)
+if not pcall(tileBg.SetAtlas, tileBg, "gamepad-actionbar-squareslot-bg") then tileBg:SetColorTexture(0.05, 0.05, 0.05, 1) end
+tileBg:SetPoint("CENTER")
+tileBg:SetSize(TILE * 1.2, TILE * 1.2)
+tileBg:SetRotation(math.pi / 4)
+local face = tile:CreateTexture(nil, "ARTWORK")
+face:SetSize(ACROSS * 0.72, ACROSS * 0.72)
 face:SetPoint("CENTER")
 pcall(function()
-    local mask = port:CreateMaskTexture()
-    mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-    mask:SetAllPoints(face)
+    local mask = tile:CreateMaskTexture()
+    mask:SetAtlas("progress-bar-diamond-pip-mask")
+    mask:SetPoint("CENTER")
+    mask:SetSize(ACROSS * 0.94, ACROSS * 0.94)
     face:AddMaskTexture(mask)
 end)
-local badge = port:CreateTexture(nil, "OVERLAY", nil, 2)
+local badge = tile:CreateTexture(nil, "OVERLAY", nil, 2)
 badge:SetAtlas("UI-HUD-UnitFrame-SmallCircle")
-badge:SetSize(20, 20)
-badge:SetPoint("CENTER", port, "BOTTOM", 0, 2)
-local level = port:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+badge:SetSize(22, 22)
+badge:SetPoint("CENTER", tile, "CENTER", 0, -ACROSS / 2)
+local level = tile:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 level:SetDrawLayer("OVERLAY", 3)
 level:SetPoint("CENTER", badge, "CENTER", 0, -0.5)
-local skull = port:CreateTexture(nil, "OVERLAY", nil, 4)
+local skull = tile:CreateTexture(nil, "OVERLAY", nil, 4)
 skull:SetAtlas("UI-HUD-UnitFrame-Target-HighLevelTarget_Icon", true)
 skull:SetPoint("CENTER", badge, "CENTER")
 skull:Hide()
-local mark = port:CreateTexture(nil, "OVERLAY", nil, 5)
+local dragon = tile:CreateTexture(nil, "OVERLAY", nil, 2)
+dragon:SetSize(28, 26)
+dragon:SetPoint("LEFT", tile, "CENTER", ACROSS / 2 - 6, 4)
+dragon:Hide()
+local mark = tile:CreateTexture(nil, "OVERLAY", nil, 5)
 mark:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
-mark:SetSize(18, 18)
-mark:SetPoint("CENTER", port, "TOPLEFT", 4, -4)
+mark:SetSize(16, 16)
+mark:SetPoint("CENTER", tile, "CENTER", -ACROSS / 2 + 2, ACROSS / 2 - 2)
 mark:Hide()
 
 -- the words
-local name = IMF.Text(frame, IMF.FONT_PLAIN, 15)
-name:SetJustifyH("LEFT")
-local class = IMF.Text(frame, IMF.FONT_PLAIN, 11)
-class:SetJustifyH("RIGHT")
-local kind = IMF.Text(frame, IMF.FONT_PLAIN, 11)
-kind:SetJustifyH("LEFT")
-kind:SetTextColor(0.8, 0.8, 0.8)
-local tot = IMF.Text(frame, IMF.FONT_PLAIN, 11)
-tot:SetJustifyH("RIGHT")
-local threat = IMF.Text(frame, IMF.FONT_PLAIN, 10, "OUTLINE")
-threat:SetJustifyH("RIGHT")
-
-local function Bar(height)
-    local b = CreateFrame("StatusBar", nil, frame)
-    b:SetStatusBarTexture(IMF.WHITE)
-    b:SetMinMaxValues(0, 1)
-    b:SetValue(1)
-    b:SetHeight(height)
-    b.track = b:CreateTexture(nil, "BACKGROUND")
-    b.track:SetAllPoints()
-    b.track:SetColorTexture(0, 0, 0, 0.65)
-    b.left = IMF.Text(b, IMF.FONT_PLAIN, 11, "OUTLINE")
-    b.left:SetPoint("LEFT", b, "LEFT", 4, 0)
-    b.right = IMF.Text(b, IMF.FONT_PLAIN, 11, "OUTLINE")
-    b.right:SetPoint("RIGHT", b, "RIGHT", -4, 0)
-    return b
+local function Words(size, flags, justify)
+    local fs = IMF.Text(frame, IMF.FONT_PLAIN, size, flags)
+    fs:SetJustifyH(justify or "CENTER")
+    return fs
 end
-local health = Bar(18)
-local power = Bar(8)
-local cast = Bar(14)
+local name = Words(16)
+local kind = Words(11)
+kind:SetTextColor(0.8, 0.8, 0.8)
+local tot = Words(11, nil, "RIGHT")
+local hpLeft, hpRight = Words(11, "OUTLINE", "LEFT"), Words(11, "OUTLINE", "RIGHT")
+local threat, ppRight = Words(10, "OUTLINE", "LEFT"), Words(10, "OUTLINE", "RIGHT")
+
+-- the cast: a thin line under the words, its icon at the left, the spell over it
+local cast = CreateFrame("StatusBar", nil, frame)
+cast:SetStatusBarTexture(IMF.WHITE)
+cast:SetHeight(4)
+cast.track = cast:CreateTexture(nil, "BACKGROUND")
+cast.track:SetAllPoints()
+cast.track:SetColorTexture(TRACK[1], TRACK[2], TRACK[3], TRACK[4])
 cast.shield = cast:CreateTexture(nil, "ARTWORK", nil, 1)
 cast.shield:SetAllPoints()
 cast.shield:SetColorTexture(0.55, 0.55, 0.55, 1)
 cast.shield:SetAlpha(0)
-cast.iconRim = cast:CreateTexture(nil, "BACKGROUND", nil, 1)
-cast.iconRim:SetColorTexture(0, 0, 0, 0.9)
-cast.iconRim:SetSize(20, 20)
-cast.iconRim:SetPoint("RIGHT", cast, "LEFT", -3, 0)
 cast.icon = cast:CreateTexture(nil, "ARTWORK")
 cast.icon:SetSize(18, 18)
-cast.icon:SetPoint("CENTER", cast.iconRim, "CENTER")
+cast.icon:SetPoint("RIGHT", cast, "LEFT", -5, 3)
 cast.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+cast.text = IMF.Text(cast, IMF.FONT_PLAIN, 10, "OUTLINE")
+cast.text:SetPoint("BOTTOM", cast, "TOP", 0, 2)
+cast.time = IMF.Text(cast, IMF.FONT_PLAIN, 10, "OUTLINE")
+cast.time:SetPoint("LEFT", cast, "RIGHT", 5, 0)
 cast:Hide()
 
 IMF.Movable(frame, "target", "Target frame")
+
+---------------------------------------------------------------------------
+-- Layout: placed again only when a setting changes
+---------------------------------------------------------------------------
+local debuffs, buffs, debuffFilter, perHalf
+
+local function Layout()
+    local s = IMF.DB("target")
+    local key = table.concat({ s.width, tostring(s.font), tostring(s.outline), s.nameSize, s.lineHeight,
+        tostring(s.showPower), tostring(s.debuffs), tostring(s.buffs), s.debuffSize, s.buffSize,
+        tostring(debuffs), tostring(buffs) }, "|")
+    if frame.layoutKey == key then return end
+    frame.layoutKey = key
+    local W = math.max(200, math.min(600, s.width))
+    local half = W / 2 - RADIUS
+    local auraH = math.max(s.debuffs and s.debuffSize or 0, s.buffs and s.buffSize or 0)
+    local top = auraH > 0 and (auraH + 6) or 4
+    frame:SetWidth(W)
+    axis:ClearAllPoints()
+    axis:SetPoint("CENTER", frame, "TOP", 0, -(top + ACROSS / 2))
+    local lh = math.max(2, math.min(12, s.lineHeight or 5))
+    for _, h in ipairs(health) do
+        h.holder:SetHeight(lh)
+        h.holder:SetWidth(half)
+        h.holder:ClearAllPoints()
+        h.holder:SetPoint(h.side < 0 and "RIGHT" or "LEFT", axis, "CENTER", h.side * RADIUS, 0)
+    end
+    for i, h in ipairs(power) do
+        h.holder:SetWidth(half)
+        h.holder:ClearAllPoints()
+        local above = health[i].holder
+        if h.side < 0 then
+            h.holder:SetPoint("TOPRIGHT", above, "BOTTOMRIGHT", 0, -2)
+        else
+            h.holder:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -2)
+        end
+    end
+    -- fonts
+    local file, outline = IMF.FontFile(s.font), s.outline or ""
+    IMF.SetFont(name, file, s.nameSize, outline)
+    local small = math.max(9, s.nameSize - 5)
+    IMF.SetFont(kind, file, small, outline)
+    IMF.SetFont(tot, file, small, outline)
+    for _, fs in ipairs({ hpLeft, hpRight }) do IMF.SetFont(fs, file, 11, "OUTLINE") end
+    for _, fs in ipairs({ threat, ppRight, cast.text, cast.time }) do IMF.SetFont(fs, file, 10, "OUTLINE") end
+    -- the numbers at the line's ends, under it
+    local under = -(lh / 2 + (s.showPower and 6 or 3))
+    hpLeft:ClearAllPoints()
+    hpLeft:SetPoint("TOPLEFT", axis, "CENTER", -W / 2, under)
+    hpRight:ClearAllPoints()
+    hpRight:SetPoint("TOPRIGHT", axis, "CENTER", W / 2, under)
+    threat:ClearAllPoints()
+    threat:SetPoint("TOPLEFT", hpLeft, "BOTTOMLEFT", 0, -2)
+    ppRight:ClearAllPoints()
+    ppRight:SetPoint("TOPRIGHT", hpRight, "BOTTOMRIGHT", 0, -2)
+    -- the name under the level, then what it is, then what it's targeting
+    name:SetWidth(W * 0.6)
+    name:ClearAllPoints()
+    name:SetPoint("TOP", axis, "CENTER", 0, -(ACROSS / 2 + 12))
+    kind:SetWidth(W * 0.6)
+    kind:ClearAllPoints()
+    kind:SetPoint("TOP", name, "BOTTOM", 0, -2)
+    -- (who it's targeting: at the right end, under the power numbers)
+    tot:SetWidth(W * 0.4)
+    tot:ClearAllPoints()
+    tot:SetPoint("TOPRIGHT", ppRight, "BOTTOMRIGHT", 0, -2)
+    cast:SetWidth(W * 0.6)
+    -- the auras over the line: debuffs from the left end, buffs from the diamond's right
+    perHalf = math.max(1, math.floor((half - 4) / (math.max(s.debuffSize, s.buffSize) + 2)))
+    if debuffs then
+        debuffs:ClearAllPoints()
+        debuffs:SetPoint("TOPLEFT", axis, "CENTER", -W / 2, ACROSS / 2 + 2 + s.debuffSize)
+    end
+    if buffs then
+        buffs:ClearAllPoints()
+        buffs:SetPoint("TOPLEFT", axis, "CENTER", RADIUS + 4, ACROSS / 2 + 2 + s.buffSize)
+    end
+    frame:SetHeight(top + ACROSS + 12 + s.nameSize + small + 4 + 24)
+end
+
+-- (the cast under the name, or under its kind when that shows)
+local function Stack(showKind)
+    cast:ClearAllPoints()
+    cast:SetPoint("TOP", showKind and kind or name, "BOTTOM", 0, -16)
+end
 
 ---------------------------------------------------------------------------
 -- Reading the unit
@@ -143,19 +257,17 @@ local function Unit()
 end
 
 local function Wanted(unit)
-    local s = IMF.DB("target")
     if not unit then return false end
     if unit == "player" then return true end
-    if s.showFor == "enemies" then
+    if IMF.DB("target").showFor == "enemies" then
         return Flag(function(u) return UnitCanAttack("player", u) end, unit)
     end
     return true
 end
 
 local function ReactionColor(unit)
-    local player = Flag(UnitIsPlayer, unit)
     if Flag(UnitIsDead, unit) then return 0.5, 0.5, 0.5 end
-    if player then
+    if Flag(UnitIsPlayer, unit) then
         local r, g, b = IMF.ClassColor(unit)
         if r then return r, g, b end
     end
@@ -165,13 +277,16 @@ local function ReactionColor(unit)
     return 1, 0.1, 0.1
 end
 
--- (a number shortened when it's readable: 12345 -> 12.3K; a secret goes as it is)
 local function Short(v)
     if not Number(v) then return v end
     if AbbreviateLargeNumbers then return AbbreviateLargeNumbers(v) end
     if v >= 1e6 then return ("%.1fM"):format(v / 1e6) end
     if v >= 1e4 then return ("%.1fK"):format(v / 1e3) end
     return tostring(v)
+end
+
+local function Numbers(fs, value, max)
+    if not Try(fs.SetFormattedText, fs, "%s / %s", Short(value), Short(max)) then fs:SetText("") end
 end
 
 local function Percent(fs, unit)
@@ -184,10 +299,6 @@ local function Percent(fs, unit)
     if Number(v) and Number(m) and m > 0 then fs:SetFormattedText("%.0f%%", v / m * 100) else fs:SetText("") end
 end
 
-local function Numbers(fs, value, max)
-    if not Try(fs.SetFormattedText, fs, "%s / %s", Short(value), Short(max)) then fs:SetText("") end
-end
-
 local function Level(unit)
     local ok, v = pcall(UnitLevel, unit)
     if not ok or Secret(v) or type(v) ~= "number" then
@@ -196,58 +307,54 @@ local function Level(unit)
         return
     end
     skull:SetShown(v <= 0)
-    if v <= 0 then
-        level:SetText("")
-        return
-    end
-    level:SetText(v)
-    local c = Flag(function(u) return UnitCanAttack("player", u) end, unit)
-        and (GetCreatureDifficultyColor or GetQuestDifficultyColor)
-        and (GetCreatureDifficultyColor or GetQuestDifficultyColor)(v)
+    level:SetText(v > 0 and v or "")
+    local hard = Flag(function(u) return UnitCanAttack("player", u) end, unit)
+    local diff = GetCreatureDifficultyColor or GetQuestDifficultyColor
+    local c = hard and v > 0 and diff and diff(v)
     if c then level:SetTextColor(c.r, c.g, c.b) else level:SetTextColor(GOLD[1], GOLD[2], GOLD[3]) end
 end
 
-local function Kind(unit)
+local function Rank(unit)
+    local ok, c = pcall(UnitClassification, unit)
+    if not ok or Secret(c) then c = nil end
+    return c and RANK[c]
+end
+
+local function Kind(unit, rank)
     local ok, text = pcall(function()
         if UnitIsPlayer(unit) then
-            local c = UnitClass(unit)
-            local r = UnitRace(unit)
+            local c, r = UnitClass(unit), UnitRace(unit)
             if Secret(c) or Secret(r) then return nil end
-            return (c or "") .. (r and (" (" .. r .. ")") or "")
+            return (r and (r .. " ") or "") .. (c or "")
         end
         local t = UnitCreatureType(unit)
-        if Secret(t) then return nil end
-        return t
+        if Secret(t) then t = nil end
+        return ((rank and (rank.word .. " ")) or "") .. (t or "")
     end)
     kind:SetText(ok and text or "")
 end
 
-local function Classification(unit)
-    local ok, c = pcall(UnitClassification, unit)
-    if not ok or Secret(c) then c = nil end
-    local word = c and CLASSIFICATION[c]
-    class:SetText(word or "")
-    local col = c and CLASS_COLOR[c] or GOLD
-    class:SetTextColor(col[1], col[2], col[3])
-    rim:SetVertexColor(col[1], col[2], col[3], word and 1 or 0.8)
-end
-
 local function TargetOfTarget(unit)
     local s = IMF.DB("target")
+    tot.has = false
     if not (s.showToT and unit ~= "player" and Flag(UnitExists, unit .. "target")) then
         tot:SetText("")
         return
     end
+    tot.has = true
     if Flag(UnitIsUnit, unit .. "target", "player") then
         tot:SetText("Targeting: YOU")
         tot:SetTextColor(1, 0.3, 0.2)
         return
     end
-    if not Try(tot.SetFormattedText, tot, "Targeting: %s", UnitName(unit .. "target")) then tot:SetText("") end
-    local r, g, b = ReactionColor(unit .. "target")
-    tot:SetTextColor(r, g, b)
+    if not Try(tot.SetFormattedText, tot, "Targeting: %s", UnitName(unit .. "target")) then
+        tot:SetText("")
+        tot.has = false
+    end
+    tot:SetTextColor(ReactionColor(unit .. "target"))
 end
 
+-- the threat: words under the health numbers, and the diamond's rim
 local function Threat(unit)
     local s = IMF.DB("target")
     local status
@@ -256,22 +363,19 @@ local function Threat(unit)
         if ok and Number(v) then status = v end
     end
     local t = status and THREAT[status]
-    edge:SetShown(t ~= nil)
     if not t then
         threat:SetText("")
-        return
+        return nil
     end
-    edge:SetColorTexture(t[2], t[3], t[4], 1)
     local ok, _, _, pct = pcall(UnitDetailedThreatSituation, "player", unit)
-    if ok and Number(pct) then
-        threat:SetFormattedText("%s  %d%%", t[1], pct)
-    else
-        threat:SetText(t[1])
-    end
+    if ok and Number(pct) then threat:SetFormattedText("%s %d%%", t[1], pct) else threat:SetText(t[1]) end
     threat:SetTextColor(t[2], t[3], t[4])
+    return t
 end
 
 local function Power(unit)
+    local s = IMF.DB("target")
+    if not s.showPower then return false end
     local ok, token = pcall(function()
         local _, t = UnitPowerType(unit)
         if Secret(t) then return nil end
@@ -280,10 +384,15 @@ local function Power(unit)
     local max = UnitPowerMax(unit)
     if Number(max) and max <= 0 then return false end
     local c = (ok and token and POWER_COLORS[token]) or POWER_COLORS.MANA
-    power:SetStatusBarColor(c[1], c[2], c[3])
     local value = UnitPower(unit)
-    if not (Try(power.SetMinMaxValues, power, 0, max) and Try(power.SetValue, power, value)) then return false end
-    if IMF.DB("target").powerNumbers then Numbers(power.right, value, max) else power.right:SetText("") end
+    if not (Both(power, "SetMinMaxValues", 0, max) and Both(power, "SetValue", value)) then return false end
+    for _, h in ipairs(power) do h.bar:SetStatusBarColor(c[1], c[2], c[3]) end
+    if s.powerNumbers then
+        Numbers(ppRight, value, max)
+        ppRight:SetTextColor(c[1], c[2], c[3])
+    else
+        ppRight:SetText("")
+    end
     return true
 end
 
@@ -318,7 +427,7 @@ local function CastStart()
     cast:SetStatusBarColor(c[1], c[2], c[3])
     cast:SetValue(GetTime() * 1000)
     if not Try(cast.shield.SetAlphaFromBoolean, cast.shield, notInterruptible, 0.85, 0) then cast.shield:SetAlpha(0) end
-    if not Try(cast.left.SetText, cast.left, text) then cast.left:SetText("") end
+    if not Try(cast.text.SetText, cast.text, text) then cast.text:SetText("") end
     if not Try(cast.icon.SetTexture, cast.icon, texture) then cast.icon:SetTexture(nil) end
     castState.kind, castState.hold = k, nil
     castState.endMs = Number(endMs) and endMs or nil
@@ -335,29 +444,29 @@ local function CastInterrupted()
     cast:SetValue(1)
     cast:SetStatusBarColor(c[1], c[2], c[3])
     cast.shield:SetAlpha(0)
-    cast.left:SetText(INTERRUPTED or "Interrupted")
-    cast.right:SetText("")
+    cast.text:SetText(INTERRUPTED or "Interrupted")
+    cast.time:SetText("")
     cast:Show()
 end
 
 ---------------------------------------------------------------------------
 -- Auras
 ---------------------------------------------------------------------------
-local debuffs, buffs, debuffFilter
 local function Auras(unit)
     local s = IMF.DB("target")
     local filter = s.debuffsMineOnly and "HARMFUL|PLAYER" or "HARMFUL"
-    if s.debuffs and (debuffs == nil or debuffFilter ~= filter or debuffs.size ~= s.debuffSize) then
+    local max = math.min(s.auraMax or 8, perHalf or 6)
+    if s.debuffs and (debuffs == nil or debuffFilter ~= filter or debuffs.size ~= s.debuffSize or debuffs.max ~= max) then
         if debuffs then debuffs:Hide() end
-        debuffs = IMF.AuraRow(frame, filter, s.debuffSize, s.auraMax) or false
-        if debuffs then debuffs.size = s.debuffSize end
+        debuffs = IMF.AuraRow(frame, filter, s.debuffSize, max) or false
+        if debuffs then debuffs.size, debuffs.max = s.debuffSize, max end
         debuffFilter = filter
         frame.layoutKey = nil
     end
-    if s.buffs and (buffs == nil or buffs.size ~= s.buffSize) then
+    if s.buffs and (buffs == nil or buffs.size ~= s.buffSize or buffs.max ~= max) then
         if buffs then buffs:Hide() end
-        buffs = IMF.AuraRow(frame, "HELPFUL", s.buffSize, s.auraMax) or false
-        if buffs then buffs.size = s.buffSize end
+        buffs = IMF.AuraRow(frame, "HELPFUL", s.buffSize, max) or false
+        if buffs then buffs.size, buffs.max = s.buffSize, max end
         frame.layoutKey = nil
     end
     for _, pair in ipairs({ { debuffs, s.debuffs }, { buffs, s.buffs } }) do
@@ -377,119 +486,69 @@ local function Auras(unit)
 end
 
 ---------------------------------------------------------------------------
--- Layout: placed again only when what shows changes
----------------------------------------------------------------------------
-local function Layout(showPower)
-    local s = IMF.DB("target")
-    local key = table.concat({ s.width, tostring(s.font), tostring(s.outline), s.nameSize, tostring(s.portrait),
-        tostring(showPower), tostring(s.showCast), tostring(s.debuffs), tostring(s.buffs), s.debuffSize, s.buffSize }, "|")
-    if frame.layoutKey == key then return end
-    frame.layoutKey = key
-    local W = math.max(180, math.min(500, s.width))
-    frame:SetWidth(W)
-    local file, outline = IMF.FontFile(s.font), s.outline or ""
-    IMF.SetFont(name, file, s.nameSize, outline)
-    for _, fs in ipairs({ class, kind, tot }) do IMF.SetFont(fs, file, math.max(9, s.nameSize - 4), outline) end
-    for _, fs in ipairs({ health.left, health.right, power.left, power.right, cast.left, cast.right }) do
-        IMF.SetFont(fs, file, (fs == health.left or fs == health.right) and 11 or 10, "OUTLINE")
-    end
-    port:SetShown(s.portrait and true or false)
-    local x = s.portrait and (PORTRAIT + 10) or 0
-    name:ClearAllPoints()
-    name:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -4)
-    name:SetPoint("RIGHT", class, "LEFT", -6, 0)
-    class:ClearAllPoints()
-    class:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, -6)
-    kind:ClearAllPoints()
-    kind:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -3)
-    tot:ClearAllPoints()
-    tot:SetPoint("TOPRIGHT", class, "BOTTOMRIGHT", 0, -5)
-    threat:ClearAllPoints()
-    threat:SetPoint("BOTTOMRIGHT", health, "TOPRIGHT", 0, 2)
-    local top = s.portrait and -(PORTRAIT + 6) or -(s.nameSize + 22)
-    health:ClearAllPoints()
-    health:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, top)
-    health:SetPoint("TOPRIGHT", frame, "TOPRIGHT", 0, top)
-    local below = health
-    power:ClearAllPoints()
-    if showPower then
-        power:SetPoint("TOPLEFT", health, "BOTTOMLEFT", 0, -2)
-        power:SetPoint("TOPRIGHT", health, "BOTTOMRIGHT", 0, -2)
-        below = power
-    end
-    cast:ClearAllPoints()
-    cast:SetPoint("TOPLEFT", below, "BOTTOMLEFT", 24, -5)
-    cast:SetPoint("TOPRIGHT", below, "BOTTOMRIGHT", 0, -5)
-    local y = -(-top + 18 + (showPower and 10 or 0) + (s.showCast and 21 or 2) + 4)
-    if debuffs then
-        debuffs:ClearAllPoints()
-        debuffs:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, y)
-        if s.debuffs then y = y - s.debuffSize - 4 end
-    end
-    if buffs then
-        buffs:ClearAllPoints()
-        buffs:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, y)
-        if s.buffs then y = y - s.buffSize - 4 end
-    end
-    frame:SetHeight(-y)
-end
-
----------------------------------------------------------------------------
 -- Refresh
 ---------------------------------------------------------------------------
-local shownUnit
-local function GameFrames(hide)
-    IMF.Fade(_G.TargetFrame, hide)
-end
+local shownUnit, goneFor = nil, 0
+local alpha, goal = 0, 0
 
 local function Refresh()
     local s = IMF.DB("target")
     local unit = Unit()
     local on = s.enabled and Wanted(unit)
-    GameFrames(on and s.hideGame and unit == "target" and true or false)
+    IMF.Fade(_G.TargetFrame, on and s.hideGame and unit == "target" and true or false)
     if not on then
+        goal = 0
         if shownUnit then
             shownUnit = nil
             Auras(nil)
             CastStop()
         end
-        frame:SetAlpha(0)
         return
     end
+    goal = 1
     if unit ~= shownUnit then
         shownUnit = unit
         CastStart()
     end
-    local hasPower = s.showPower and Power(unit)
-    Layout(hasPower)
-    power:SetShown(hasPower and true or false)
+    Auras(unit)
+    Layout()
+    local hasPower = Power(unit)
+    for _, h in ipairs(power) do h.holder:SetShown(hasPower) end
+    if not hasPower then ppRight:SetText("") end
     Try(name.SetText, name, UnitName(unit))
     local r, g, b = ReactionColor(unit)
     name:SetTextColor(r, g, b)
-    health:SetStatusBarColor(r, g, b)
+    for _, h in ipairs(health) do h.bar:SetStatusBarColor(r, g, b) end
     local value, max = UnitHealth(unit), UnitHealthMax(unit)
-    if not (Try(health.SetMinMaxValues, health, 0, max) and Try(health.SetValue, health, value)) then
-        health:SetMinMaxValues(0, 1)
-        health:SetValue(0)
+    if not (Both(health, "SetMinMaxValues", 0, max) and Both(health, "SetValue", value)) then
+        Both(health, "SetMinMaxValues", 0, 1)
+        Both(health, "SetValue", 0)
     end
     if Flag(UnitIsDeadOrGhost, unit) then
-        health.left:SetText(DEAD or "Dead")
-        health.right:SetText("")
+        hpLeft:SetText(DEAD or "Dead")
+        hpRight:SetText("")
     else
-        if s.healthNumbers then Numbers(health.left, value, max) else health.left:SetText("") end
-        if s.healthPercent then Percent(health.right, unit) else health.right:SetText("") end
+        if s.healthNumbers then Numbers(hpLeft, value, max) else hpLeft:SetText("") end
+        if s.healthPercent then Percent(hpRight, unit) else hpRight:SetText("") end
     end
     pcall(SetPortraitTexture, face, unit)
+    face:SetTexCoord(0, 1, 0, 1)
     Level(unit)
-    Kind(unit)
-    Classification(unit)
+    local rank = Rank(unit)
+    dragon:SetShown(rank ~= nil)
+    if rank then pcall(dragon.SetAtlas, dragon, rank.icon) end
+    -- (in a fight its kind steps aside, as the header's does)
+    local fight = s.compactInCombat and IMF.InCombat()
+    Kind(unit, rank)
+    kind:SetShown(not fight)
     TargetOfTarget(unit)
-    Threat(unit)
+    local t = Threat(unit)
+    local tint = t and { t[2], t[3], t[4] } or (rank and rank.tint) or GOLD
+    rim:SetVertexColor(tint[1], tint[2], tint[3], (t or rank) and 1 or 0.5)
+    Stack(not fight)
     local ok, index = pcall(GetRaidTargetIndex, unit)
     local set = ok and SetRaidTargetIconTexture and pcall(SetRaidTargetIconTexture, mark, index)
     mark:SetShown(set and true or false)
-    Auras(unit)
-    frame:SetAlpha(1)
 end
 
 local guard = IMF.Guard("The target frame")
@@ -501,13 +560,20 @@ frame:SetScript("OnUpdate", function(_, elapsed)
             since = 0
             Refresh()
         end
+        -- in quickly, out after a moment (a quick change of target doesn't blink)
+        if goal == 0 then goneFor = goneFor + elapsed else goneFor = 0 end
+        local want = (goal == 1 or goneFor < LINGER) and (goal == 1 and 1 or alpha) or 0
+        alpha = alpha + (want - alpha) * math.min(1, elapsed * FADE)
+        if math.abs(alpha - want) < 0.01 then alpha = want end
+        frame:SetAlpha(alpha)
+        tile:SetScale(math.max(0.01, 0.6 + 0.4 * alpha))
         if castState.kind then
             local now = GetTime() * 1000
             cast:SetValue(now)
             if castState.endMs then
-                cast.right:SetFormattedText("%.1f", math.max(0, (castState.endMs - now) / 1000))
+                cast.time:SetFormattedText("%.1f", math.max(0, (castState.endMs - now) / 1000))
             else
-                cast.right:SetText("")
+                cast.time:SetText("")
             end
         elseif castState.hold and GetTime() > castState.hold then
             CastStop()
@@ -546,7 +612,7 @@ function T.Apply()
     since = STEP
     frame:SetShown(s.enabled and true or false)
     if not s.enabled then
-        GameFrames(false)
+        IMF.Fade(_G.TargetFrame, false)
         Auras(nil)
         CastStop()
     end

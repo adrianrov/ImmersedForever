@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0
+- Target frame rebuilt on Improved Forever's target header look: the portrait in a diamond on a health line that grows out from the middle, level under the diamond, the rank's dragon beside it, the name underneath, and no box. The extra details are fitted around it: health numbers and % at the line's ends, a thin power line with numbers, threat words, "Targeting: ..." at the right, debuffs left and buffs right above the line, and a thin cast line under the name. Its kind line hides in a fight (optional), and the health line's thickness can be set.
+- Sidebar: collapse with the View button: double-tap it (default), hold it, or press it with Menu. The 0.3 chords are gone (they clashed with the game's gamepad layout); if you used one, you're moved to the double-tap.
+- Sidebar: a maximum width. Longer lines wrap onto the next line (default) or end in "...".
+- Sidebar: the tab now reads "- Hide quests" when open and "+ Show quests (n)" when collapsed.
+- Settings renamed: "Lined up on the" is now "Alignment" (right- or left-aligned), and "Picture and line" is now "Icon and accent line".
+
 ## 0.3.0
 - New: Target frame. Portrait with level and raid mark, name in class or reaction colour, Elite / Rare / Boss, creature type or class and race, who it's targeting ("Targeting: YOU" in red), threat (coloured edge, "Aggro" / "High threat" with %), health bar with numbers and %, mana / rage / energy bar with numbers, cast bar with icon, spell, time and an interrupt shield, debuffs (all or mine) and buffs in rows. It hides the game's target frame while it shows, and every part has a setting.
 - Sidebar: the picture and line can go on the left, on the right, or be removed.

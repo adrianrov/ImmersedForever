@@ -237,19 +237,35 @@ end
 -- are taken at once, while showing Draw eases to them
 function Card:Layout(lines)
     local snap = self.snap
-    local y, width = self.side == "none" and -4 or -(self.across / 2 - 10), 0
+    local maxW = math.max(self.minWidth or 0, self.maxWidth or MAX_W)
+    local wrap = self.overflow ~= "ellipsis"
+    -- (first the words' own widths, unbounded: the card is as wide as its
+    -- widest line, between the least and the most width)
+    local width = 0
     for i, l in ipairs(lines) do
         local r = self:Row(i)
-        r.ty = y
-        if snap or not r.y then r.y = y end
-        if snap or not r.a then r.a = snap and 1 or 0 end
+        r.left:SetWidth(0)
+        r.left:SetWordWrap(false)
         r.left:SetText(l.lt or "")
         r.left:SetTextColor(l.lr or 1, l.lg or 1, l.lb or 1)
         r.right:SetText(l.rt or "")
         r.right:SetTextColor(l.rr or 1, l.rg or 1, l.rb or 1)
-        local lw, rw = r.left:GetStringWidth() or 0, r.right:GetStringWidth() or 0
-        width = math.max(width, lw + (l.rt and rw + 16 or 0))
+        r.rw = l.rt and ((r.right:GetStringWidth() or 0) + 16) or 0
+        width = math.max(width, (r.left:GetStringWidth() or 0) + r.rw)
         r.has, r.hasRight = true, l.rt ~= nil
+    end
+    local tw = math.max(self.minWidth or 0, math.min(maxW, width))
+    -- (then each line held to that width: too long, it wraps onto more lines
+    -- or ends in "...", and the rows below make room)
+    local y = self.side == "none" and -4 or -(self.across / 2 - 10)
+    for i = 1, #lines do
+        local r = self.rows[i]
+        r.left:SetWidth(math.max(20, tw - r.rw))
+        r.left:SetWordWrap(wrap)
+        if r.left.SetMaxLines then r.left:SetMaxLines(wrap and 4 or 1) end
+        r.ty = y
+        if snap or not r.y then r.y = y end
+        if snap or not r.a then r.a = snap and 1 or 0 end
         r.h = r.left:GetStringHeight() or 14
         y = y - r.h - (i == 1 and 5 or 3)
     end
@@ -259,9 +275,18 @@ function Card:Layout(lines)
         if snap then r.a = 0 end
     end
     self.count = #lines
-    self.tw = math.max(self.minWidth or 0, math.min(MAX_W, width))
+    self.tw = tw
     self.th = math.max(-y + PAD_Y, self.side == "none" and 0 or (self.across + 24))
     if snap or not self.height then self.width, self.height = self.tw, self.th end
+end
+
+-- The most width of the words, and what a longer line does: "wrap" onto more
+-- lines, or "ellipsis" (cut with "...")
+function Card:SetMaxWidth(w, overflow)
+    w = math.max(80, w or MAX_W)
+    if self.maxWidth == w and self.overflow == overflow then return end
+    self.maxWidth, self.overflow = w, overflow
+    if self.shownContent then self:Layout(self.shownContent.lines) end
 end
 
 function Card:Draw(T)

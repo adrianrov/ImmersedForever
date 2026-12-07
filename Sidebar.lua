@@ -15,7 +15,6 @@ local Secret = IMF.Secret
 
 local S = IMF.Module("Sidebar")
 
-local WRAP = 46
 local GOLD, DONE, GREY, WHITE = Card.GOLD, { 0.35, 0.9, 0.35 }, { 0.6, 0.6, 0.6 }, { 1, 1, 1 }
 local CREAM, DIST = { 1, 0.95, 0.8 }, { 0.45, 0.9, 0.8 }
 local ICON = "Interface\\GossipFrame\\ActiveQuestIcon"
@@ -35,18 +34,18 @@ local tipCard = Card.New("ImmersedForeverTooltip", { seamless = true, grace = 0.
 local cards = { focusCard, groupCard, tipCard }
 
 ---------------------------------------------------------------------------
--- Collapsing: a small tab at the anchor (click it), a button chord on the
--- controller (watched with IsKeyDown, never taken from the game), or a key
--- binding (Options > Key Bindings > AddOns). The chords offered avoid the
--- game's own and Improved Forever's: it takes D-pad Up / Down, the touchpad,
--- L2+L3, R2+R3, L1+R3, R1+R3, L1+R1+D-pad Up, and Easy Controller RB+D-pad Down.
+-- Collapsing: a small tab at the anchor (click it), the controller's View
+-- button (double-tapped, held, or with Menu; watched with IsKeyDown, never
+-- taken from the game), or a key binding (Options > Key Bindings > AddOns).
 ---------------------------------------------------------------------------
 S.CHORDS = {
-    { key = "lr_left", name = "L1 + R1 + D-pad Left", keys = { "PADLSHOULDER", "PADRSHOULDER", "PADDLEFT" } },
-    { key = "lr_right", name = "L1 + R1 + D-pad Right", keys = { "PADLSHOULDER", "PADRSHOULDER", "PADDRIGHT" } },
-    { key = "sticks", name = "L3 + R3 (both sticks)", keys = { "PADLSTICK", "PADRSTICK" } },
-    { key = "none", name = "None (tab or key binding only)", keys = {} },
+    { key = "view_double", name = "Double-tap View" },
+    { key = "view_hold", name = "Hold View (half a second)" },
+    { key = "view_menu", name = "View + Menu together" },
+    { key = "none", name = "None (tab or key binding only)" },
 }
+local VIEW, MENU = "PADBACK", "PADFORWARD"
+local DOUBLE_TAP, HOLD = 0.35, 0.5
 
 local tab = CreateFrame("Button", "ImmersedForeverSidebarTab", UIParent)
 tab:SetSize(120, 22)
@@ -74,17 +73,9 @@ end
 ---------------------------------------------------------------------------
 -- Quests
 ---------------------------------------------------------------------------
+-- (one line per text: the card wraps it or cuts it to its width)
 local function Wrap(text, out, c)
-    local line = ""
-    for word in text:gmatch("%S+") do
-        if line ~= "" and #line + #word + 1 > WRAP then
-            out[#out + 1] = { lt = line, lr = c[1], lg = c[2], lb = c[3] }
-            line = word
-        else
-            line = line == "" and word or (line .. " " .. word)
-        end
-    end
-    if line ~= "" then out[#out + 1] = { lt = line, lr = c[1], lg = c[2], lb = c[3] } end
+    out[#out + 1] = { lt = text, lr = c[1], lg = c[2], lb = c[3] }
 end
 
 local function Title(id)
@@ -404,44 +395,51 @@ local function Tab(s, hidden)
     local count = (focusContent and 1 or 0)
     local n = C_QuestLog and C_QuestLog.GetNumQuestWatches and C_QuestLog.GetNumQuestWatches()
     if IMF.Number(n) and n > count then count = n end
-    local text = hidden and (("+  Quests (%d)"):format(count)) or "-"
+    local text = hidden and (("+  Show quests (%d)"):format(count)) or "-  Hide quests"
     if tabText:GetText() ~= text then
         tabText:SetText(text)
-        local w = (tabText:GetStringWidth() or 40) + 28
-        tab:SetWidth(hidden and math.max(70, w) or 28)
+        local w = (tabText:GetStringWidth() or 60) + 30
+        tab:SetWidth(math.max(80, w))
     end
     local right = s.align ~= "left"
     tabGem:ClearAllPoints()
     tabText:ClearAllPoints()
     tabGem:SetPoint("LEFT", tab, "LEFT", 9, 0)
     tabText:SetPoint("LEFT", tabGem, "RIGHT", 6, 0)
-    tabGem:SetShown(hidden)
-    if not hidden then
-        tabText:ClearAllPoints()
-        tabText:SetPoint("CENTER")
-    end
+    tabGem:SetShown(true)
 end
 
--- The controller's chord: all its buttons held, once per press
-local chordDown = false
+-- The controller: View double-tapped, held, or pressed with Menu (each once
+-- per press)
+local viewDown, menuDown, lastTap, heldSince, heldFired = false, false, 0, nil, false
 local function Chord(s)
-    local keys
-    for _, c in ipairs(S.CHORDS) do
-        if c.key == s.toggleChord then keys = c.keys end
-    end
-    if not (keys and #keys > 0 and IsKeyDown) then
-        chordDown = false
-        return
-    end
-    local down = true
-    for _, k in ipairs(keys) do
-        if not IsKeyDown(k) then
-            down = false
-            break
+    local mode = s.toggleChord
+    if not IsKeyDown or mode == "none" then return end
+    local view, menu = IsKeyDown(VIEW) and true or false, IsKeyDown(MENU) and true or false
+    local now = GetTime()
+    if mode == "view_double" then
+        if view and not viewDown then
+            if now - lastTap <= DOUBLE_TAP then
+                S.Toggle()
+                lastTap = 0
+            else
+                lastTap = now
+            end
         end
+    elseif mode == "view_hold" then
+        if view then
+            heldSince = heldSince or now
+            if not heldFired and now - heldSince >= HOLD then
+                heldFired = true
+                S.Toggle()
+            end
+        else
+            heldSince, heldFired = nil, false
+        end
+    elseif mode == "view_menu" then
+        if view and menu and not (viewDown and menuDown) then S.Toggle() end
     end
-    if down and not chordDown then S.Toggle() end
-    chordDown = down
+    viewDown, menuDown = view, menu
 end
 
 local since = QUEST_STEP
@@ -465,6 +463,7 @@ local function Tick(elapsed)
         c:Fonts(fonts[1], fonts[2], fonts[3], fonts[4])
         c:SetSide(s.deco)
         c:SetMinWidth(s.minWidth)
+        c:SetMaxWidth(s.maxWidth, s.overflow)
     end
     local hidden = s.collapsed or (s.collapseInCombat and IMF.InCombat())
     hidden = hidden and not IMF.unlocked

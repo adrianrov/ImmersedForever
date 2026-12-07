@@ -22,8 +22,8 @@ Inspired by (and partly adapted from) [Improved Forever: Immersion](https://gith
 - **Sidebar**: Immersion's quest cards and world tooltip in one stack you can place anywhere. It
   shows your focused quest (yards, objectives, level), your other tracked quests, and the unit or
   object under the cursor. It grows up or down from its anchor, lined up left or right. Default:
-  bottom right, growing up. Collapse it by clicking its tab, with **L1 + R1 + D-pad Left** on the
-  controller (changeable in its settings), or with a key binding.
+  bottom right, growing up. Collapse it by clicking its tab, by **double-tapping View** on the
+  controller (or holding it, or View + Menu: see its settings), or with a key binding.
 
 Every piece can be turned off, recoloured, resized and moved anywhere.
 

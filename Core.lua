@@ -11,7 +11,7 @@ local ADDON = ...
 local IMF = {}
 _G.ImmersedForever = IMF
 IMF.name = ADDON or "ImmersedForever"
-IMF.version = "0.3.0"
+IMF.version = "0.4.0"
 
 ---------------------------------------------------------------------------
 -- Settings
@@ -44,16 +44,16 @@ IMF.DEFAULTS = {
         font = "friz", outline = "OUTLINE",
     },
     target = {
-        enabled = true, x = 330, y = 210, scale = 1.0, width = 300, showFor = "all", hideGame = true,
-        portrait = true, font = "friz", outline = "", nameSize = 15,
+        enabled = true, x = 0, y = 170, scale = 1.0, width = 340, showFor = "all", hideGame = true,
+        font = "friz", outline = "", nameSize = 15, lineHeight = 5, compactInCombat = true,
         healthNumbers = true, healthPercent = true, showPower = true, powerNumbers = true, showCast = true,
         showToT = true, showThreat = true,
-        debuffs = true, debuffsMineOnly = false, debuffSize = 26, buffs = true, buffSize = 20, auraMax = 10,
+        debuffs = true, debuffsMineOnly = false, debuffSize = 22, buffs = true, buffSize = 18, auraMax = 8,
     },
     sidebar = {
         enabled = true, x = 0, y = 0, placed = false, scale = 1.0,
         align = "right", grow = "up", gap = 14, deco = "left", minWidth = 240, tooltipAt = "top",
-        collapsed = false, showTab = true, tabOnlyCollapsed = false, toggleChord = "lr_left",
+        collapsed = false, showTab = true, tabOnlyCollapsed = false, toggleChord = "view_double", maxWidth = 360, overflow = "wrap",
         collapseInCombat = false, tooltipWhenCollapsed = true,
         quests = true, allObjectives = true, showDistance = true, maxLines = 16, hideGameTracker = true,
         tooltip = true,
@@ -452,6 +452,11 @@ boot:SetScript("OnEvent", function(self, event, name)
         _G.ImmersedForeverDB = _G.ImmersedForeverDB or {}
         Merge(_G.ImmersedForeverDB, IMF.DEFAULTS)
     elseif event == "PLAYER_LOGIN" then
+        -- (0.3's chords are gone: their players move to the View double-tap)
+        local sb = _G.ImmersedForeverDB.sidebar
+        if sb and (sb.toggleChord == "lr_left" or sb.toggleChord == "lr_right" or sb.toggleChord == "sticks") then
+            sb.toggleChord = "view_double"
+        end
         if IMF.Options and IMF.Options.Build then
             local ok, err = pcall(IMF.Options.Build)
             if not ok then IMF.Print("settings panel: " .. tostring(err)) end
