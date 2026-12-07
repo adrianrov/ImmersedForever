@@ -1,0 +1,373 @@
+-- Immersed Forever: core. Saved settings, colours, small helpers shared by the
+-- modules, the movers (drag a piece anywhere with the touchpad), and /imf.
+--
+-- Forever rules this addon follows (learned from Improved Forever, MIT):
+-- * Health, cast times and other combat values can be "secret". They are
+--   only handed to widgets (StatusBar:SetValue, FontString:SetFormattedText),
+--   never compared or used in arithmetic.
+-- * The game's own frames are never changed from addon code (that taints
+--   them). To hide one, an alpha animation of ours draws it at 0 (Fade).
+local ADDON = ...
+local IMF = {}
+_G.ImmersedForever = IMF
+IMF.name = ADDON or "ImmersedForever"
+IMF.version = "0.1.0"
+
+---------------------------------------------------------------------------
+-- Settings
+---------------------------------------------------------------------------
+IMF.DEFAULTS = {
+    arrow = {
+        enabled = true, x = 0, y = 250, scale = 1.0,
+        colorMode = "direction",  -- "direction" (green ahead -> red behind) or "fixed"
+        color = "gold", textColor = "gold",
+        showName = true, showYards = true, combatSmall = true, useTracked = true,
+    },
+    compass = {
+        enabled = true, x = 0, y = 330, width = 440, scale = 1.0, fov = 180,
+        bgAlpha = 0.55, tickColor = "white", letterColor = "gold",
+        questColor = "gold", otherQuestColor = "white", partyColor = "class",
+        showOtherQuests = true, showParty = true, showPartyNames = true, showDistance = true,
+        hideInCombat = false,
+    },
+    cast = {
+        enabled = true, x = 0, y = -150, width = 440, scale = 1.0,
+        castColor = "gold", channelColor = "green", textColor = "gold",
+        showName = true, showTimer = true, hideGame = true,
+    },
+    plates = {
+        enabled = true, combatLook = "combat",  -- "combat", "always", "never"
+        width = 130, scale = 1.0, nameSize = 15,
+        healthText = true, power = true, cast = true,
+        debuffs = true, debuffsMineOnly = true, buffs = true,
+        classColors = true, friendlyBars = false,
+    },
+    custom = {},   -- custom colours set with /imf color: key -> { r, g, b }
+}
+
+local function Merge(into, from)
+    for k, v in pairs(from) do
+        if type(v) == "table" then
+            if type(into[k]) ~= "table" then into[k] = {} end
+            Merge(into[k], v)
+        elseif into[k] == nil then
+            into[k] = v
+        end
+    end
+end
+
+function IMF.DB(section)
+    local db = _G.ImmersedForeverDB
+    if not db then return IMF.DEFAULTS[section] end
+    return section and db[section] or db
+end
+
+---------------------------------------------------------------------------
+-- Helpers
+---------------------------------------------------------------------------
+function IMF.Secret(v)
+    return type(issecretvalue) == "function" and issecretvalue(v) or false
+end
+local Secret = IMF.Secret
+
+function IMF.Number(v)
+    return type(v) == "number" and not Secret(v)
+end
+
+-- (a widget method fed a value that may be secret: never let one error stop an update)
+function IMF.Try(fn, ...)
+    return pcall(fn, ...)
+end
+
+-- A yes / no from the API: false when it errors or says a secret (never compared)
+function IMF.Flag(fn, ...)
+    if not fn then return false end
+    local ok, v = pcall(fn, ...)
+    if not ok or Secret(v) then return false end
+    return v == true
+end
+
+function IMF.Print(msg)
+    print("|cffffd173Immersed Forever|r: " .. tostring(msg))
+end
+
+function IMF.InCombat()
+    return (InCombatLockdown and InCombatLockdown()) or IMF.Flag(UnitAffectingCombat, "player")
+end
+
+-- Fonts: Morpheus (the quest and header font) for Latin clients, the game's otherwise
+local locale = GetLocale and GetLocale() or "enUS"
+local LATIN = not (locale == "ruRU" or locale == "koKR" or locale == "zhCN" or locale == "zhTW")
+IMF.FONT = LATIN and "Fonts\\MORPHEUS.TTF" or STANDARD_TEXT_FONT
+IMF.FONT_PLAIN = STANDARD_TEXT_FONT
+IMF.WHITE = "Interface\\Buttons\\WHITE8x8"
+
+function IMF.Text(parent, font, size, flags, layer)
+    local s = parent:CreateFontString(nil, layer or "OVERLAY")
+    if not (font and s:SetFont(font, size, flags or "")) then s:SetFont(STANDARD_TEXT_FONT, size, flags or "") end
+    s:SetShadowOffset(1, -1)
+    s:SetShadowColor(0, 0, 0, 1)
+    s:SetWordWrap(false)
+    return s
+end
+
+---------------------------------------------------------------------------
+-- Colours: presets you pick from a list (controller-friendly), "class" where
+-- it makes sense, or your own hex with /imf color <setting> <rrggbb>
+---------------------------------------------------------------------------
+IMF.COLORS = {
+    { key = "gold",   name = "Gold",       rgb = { 1, 0.82, 0.45 } },
+    { key = "white",  name = "White",      rgb = { 1, 1, 1 } },
+    { key = "silver", name = "Silver",     rgb = { 0.72, 0.75, 0.8 } },
+    { key = "green",  name = "Green",      rgb = { 0.3, 0.85, 0.3 } },
+    { key = "teal",   name = "Teal",       rgb = { 0.2, 1, 0.75 } },
+    { key = "sky",    name = "Sky blue",   rgb = { 0.4, 0.75, 1 } },
+    { key = "blue",   name = "Blue",       rgb = { 0.25, 0.45, 1 } },
+    { key = "purple", name = "Purple",     rgb = { 0.7, 0.45, 1 } },
+    { key = "pink",   name = "Pink",       rgb = { 1, 0.5, 0.8 } },
+    { key = "red",    name = "Red",        rgb = { 1, 0.25, 0.25 } },
+    { key = "orange", name = "Orange",     rgb = { 1, 0.55, 0.15 } },
+    { key = "yellow", name = "Yellow",     rgb = { 1, 0.9, 0.2 } },
+}
+local BY_KEY = {}
+for _, c in ipairs(IMF.COLORS) do BY_KEY[c.key] = c end
+
+-- r, g, b for a colour setting's value (a preset key, or "custom:<setting>")
+function IMF.Color(value, fallback)
+    if type(value) == "string" and value:sub(1, 7) == "custom:" then
+        local c = IMF.DB("custom")[value:sub(8)]
+        if type(c) == "table" then return c[1], c[2], c[3] end
+    end
+    local c = BY_KEY[value] or BY_KEY[fallback or "white"]
+    return c.rgb[1], c.rgb[2], c.rgb[3]
+end
+
+function IMF.ClassColor(unit)
+    local ok, _, class = pcall(UnitClass, unit)
+    if not ok or Secret(class) or not class then return nil end
+    local c = (C_ClassColor and C_ClassColor.GetClassColor and C_ClassColor.GetClassColor(class))
+        or (RAID_CLASS_COLORS and RAID_CLASS_COLORS[class])
+    if not c then return nil end
+    return c.r, c.g, c.b
+end
+
+---------------------------------------------------------------------------
+-- A game frame drawn at alpha 0 without touching it (see the note at the top)
+---------------------------------------------------------------------------
+local fader = CreateFrame("Frame")
+local fades = {}
+function IMF.Fade(region, hide)
+    if not (region and region.GetObjectType) then return end
+    local group = fades[region]
+    if not group then
+        if not hide then return end
+        local ok
+        ok, group = pcall(function()
+            local g = fader:CreateAnimationGroup()
+            local a = g:CreateAnimation("Alpha")
+            a:SetTarget(region)
+            return g
+        end)
+        if not ok or not group then return end
+        local a = group:GetAnimations()
+        a:SetFromAlpha(0)
+        a:SetToAlpha(0)
+        a:SetDuration(3600)
+        group:SetLooping("REPEAT")
+        fades[region] = group
+    end
+    if hide and not group:IsPlaying() then
+        group:Play()
+    elseif not hide and group:IsPlaying() then
+        group:Stop()
+    end
+end
+
+---------------------------------------------------------------------------
+-- Modules: each registers Apply() (settings changed) and runs after login
+---------------------------------------------------------------------------
+IMF.modules = {}
+function IMF.Module(name)
+    local m = { name = name }
+    IMF.modules[#IMF.modules + 1] = m
+    IMF[name] = m
+    return m
+end
+
+function IMF.ApplyAll()
+    for _, m in ipairs(IMF.modules) do
+        if m.Apply then
+            local ok, err = pcall(m.Apply)
+            if not ok then IMF.Print(m.name .. ": " .. tostring(err)) end
+        end
+    end
+end
+
+-- One error said once, then that piece stops (an error every frame floods the
+-- game's error handler, whose popup can taint the gamepad's focus)
+function IMF.Guard(label)
+    local broken = false
+    return function(fn, ...)
+        if broken then return end
+        local ok, err = pcall(fn, ...)
+        if not ok then
+            broken = true
+            IMF.Print(label .. " stopped after an error: " .. tostring(err))
+        end
+        return ok
+    end
+end
+
+---------------------------------------------------------------------------
+-- Movers: every piece sits at (x, y) from the screen's centre. /imf unlock
+-- shows a handle on each to drag with the touchpad; the settings' sliders
+-- move them with the controller.
+---------------------------------------------------------------------------
+IMF.movers = {}
+
+function IMF.Place(frame, section)
+    local s = IMF.DB(section)
+    frame:ClearAllPoints()
+    frame:SetPoint("CENTER", UIParent, "CENTER", s.x or 0, s.y or 0)
+    frame:SetScale(math.max(0.3, math.min(3, s.scale or 1)))
+end
+
+function IMF.Movable(frame, section, label)
+    local h = CreateFrame("Frame", nil, UIParent)
+    h:SetFrameStrata("DIALOG")
+    h:SetAllPoints(frame)
+    h:EnableMouse(true)
+    h:SetMovable(true)
+    h:RegisterForDrag("LeftButton")
+    h:Hide()
+    local bg = h:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints()
+    bg:SetColorTexture(0.2, 0.6, 1, 0.25)
+    local text = IMF.Text(h, IMF.FONT_PLAIN, 12, "OUTLINE")
+    text:SetPoint("CENTER")
+    text:SetText(label)
+    h:SetScript("OnDragStart", function()
+        frame:SetMovable(true)
+        frame:SetClampedToScreen(true)
+        frame:StartMoving()
+    end)
+    h:SetScript("OnDragStop", function()
+        frame:StopMovingOrSizing()
+        local s = IMF.DB(section)
+        local scale = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
+        local cx, cy = frame:GetCenter()
+        local ux, uy = UIParent:GetCenter()
+        s.x = math.floor((cx * scale - ux) + 0.5)
+        s.y = math.floor((cy * scale - uy) + 0.5)
+        IMF.Place(frame, section)
+    end)
+    IMF.movers[#IMF.movers + 1] = { handle = h, frame = frame, section = section }
+end
+
+IMF.unlocked = false
+function IMF.SetUnlocked(on)
+    if on and IMF.InCombat() then
+        IMF.Print("Can't unlock in combat.")
+        return
+    end
+    IMF.unlocked = on and true or false
+    for _, m in ipairs(IMF.movers) do m.handle:SetShown(IMF.unlocked) end
+    IMF.ApplyAll()
+    IMF.Print(IMF.unlocked and "Unlocked: drag the blue boxes with the touchpad, then /imf lock."
+        or "Locked.")
+end
+
+---------------------------------------------------------------------------
+-- /imf
+---------------------------------------------------------------------------
+local function ResetSection(section)
+    local db = IMF.DB()
+    if not IMF.DEFAULTS[section] or section == "custom" then return false end
+    db[section] = {}
+    Merge(db[section], IMF.DEFAULTS[section])
+    return true
+end
+
+local COLOR_SETTINGS = {
+    ["arrow.color"] = true, ["arrow.textColor"] = true,
+    ["compass.tickColor"] = true, ["compass.letterColor"] = true, ["compass.questColor"] = true,
+    ["compass.otherQuestColor"] = true, ["compass.partyColor"] = true,
+    ["cast.castColor"] = true, ["cast.channelColor"] = true, ["cast.textColor"] = true,
+}
+
+SLASH_IMMERSEDFOREVER1 = "/imf"
+SLASH_IMMERSEDFOREVER2 = "/immersed"
+SlashCmdList.IMMERSEDFOREVER = function(msg)
+    local cmd, rest = (msg or ""):match("^%s*(%S*)%s*(.-)%s*$")
+    cmd = cmd:lower()
+    if cmd == "unlock" or cmd == "move" then
+        IMF.SetUnlocked(true)
+    elseif cmd == "lock" then
+        IMF.SetUnlocked(false)
+    elseif cmd == "reset" then
+        if rest == "all" then
+            for k in pairs(IMF.DEFAULTS) do if k ~= "custom" then ResetSection(k) end end
+            IMF.Print("Everything reset.")
+        elseif ResetSection(rest) then
+            IMF.Print(rest .. " reset.")
+        else
+            IMF.Print("Usage: /imf reset arrow | compass | cast | plates | all")
+            return
+        end
+        IMF.ApplyAll()
+    elseif cmd == "color" or cmd == "colour" then
+        local key, hex = rest:match("^(%S+)%s+#?(%x%x%x%x%x%x)$")
+        if not (key and COLOR_SETTINGS[key]) then
+            IMF.Print("Usage: /imf color <setting> <rrggbb>, e.g. /imf color compass.questColor 33ccff")
+            local list = {}
+            for k in pairs(COLOR_SETTINGS) do list[#list + 1] = k end
+            table.sort(list)
+            IMF.Print("Settings: " .. table.concat(list, ", "))
+            return
+        end
+        local section, field = key:match("^(%w+)%.(%w+)$")
+        IMF.DB("custom")[key] = { tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255,
+            tonumber(hex:sub(5, 6), 16) / 255 }
+        IMF.DB(section)[field] = "custom:" .. key
+        IMF.ApplyAll()
+        IMF.Print(key .. " set to #" .. hex .. ".")
+    elseif cmd == "test" then
+        if IMF.CastBar and IMF.CastBar.Demo then IMF.CastBar.Demo() end
+        if IMF.Nameplates and IMF.Nameplates.Demo then IMF.Nameplates.Demo() end
+        IMF.Print("Showing a test cast.")
+    elseif cmd == "arrow" then
+        if IMF.QuestArrow and IMF.QuestArrow.Probe then IMF.QuestArrow.Probe() end
+    else
+        if IMF.Options and IMF.Options.Open and IMF.Options.Open() then return end
+        IMF.Print("Settings: Options > AddOns > Immersed Forever.")
+        IMF.Print("/imf unlock | lock - move the pieces with the touchpad")
+        IMF.Print("/imf reset <arrow|compass|cast|plates|all>")
+        IMF.Print("/imf color <setting> <rrggbb> - any colour you like")
+        IMF.Print("/imf test - a test cast on the cast bar")
+        IMF.Print("/imf arrow - where the arrow points and why")
+    end
+end
+
+---------------------------------------------------------------------------
+-- Login
+---------------------------------------------------------------------------
+local boot = CreateFrame("Frame")
+boot:RegisterEvent("ADDON_LOADED")
+boot:RegisterEvent("PLAYER_LOGIN")
+boot:SetScript("OnEvent", function(self, event, name)
+    if event == "ADDON_LOADED" and name == IMF.name then
+        _G.ImmersedForeverDB = _G.ImmersedForeverDB or {}
+        Merge(_G.ImmersedForeverDB, IMF.DEFAULTS)
+    elseif event == "PLAYER_LOGIN" then
+        if IMF.Options and IMF.Options.Build then
+            local ok, err = pcall(IMF.Options.Build)
+            if not ok then IMF.Print("settings panel: " .. tostring(err)) end
+        end
+        IMF.ApplyAll()
+        if C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("ImprovedForever_Immersion") then
+            IMF.Print("Improved Forever: Immersion is also on. Turn off its quest arrow, cast bar and nameplates "
+                .. "(or the module) so they don't show twice.")
+        end
+        self:UnregisterEvent("PLAYER_LOGIN")
+    end
+end)
