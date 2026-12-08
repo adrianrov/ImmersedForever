@@ -425,9 +425,22 @@ local function Tab(s, hidden)
         tabGem:SetSize(size * 0.6, size * 0.6)
         tabText:SetText("")
     end
-    local text = hidden and (("+  Show quests (%d)"):format(count)) or "-  Hide quests"
-    -- (the View button's glyph first, in your glyph style, when it toggles)
-    if s.toggleChord ~= "none" and IMF.Glyphs then text = IMF.Glyphs.Markup("PADBACK", math.floor(size * 1.4 + 0.5)) .. " " .. text end
+    local text = hidden and (("Show quests (%d)"):format(count)) or "Hide quests"
+    -- (the View button's glyph first, as big as the bar's glyphs, and how to
+    -- press it: twice, held, or with Menu; the diamond only with no button)
+    local chord = s.toggleChord
+    local pad = chord ~= "none" and IMF.Glyphs ~= nil
+    if pad then
+        local g = math.floor(math.max(size * 2, (IMF.DB("bar").glyphSize or 36) * 0.85) + 0.5)
+        local how
+        if chord == "view_hold" then how = "|cffffd173hold|r"
+        elseif chord == "view_menu" then how = "+ " .. IMF.Glyphs.Markup("PADFORWARD", g)
+        else how = "|cffffd173x2|r" end
+        text = IMF.Glyphs.Markup("PADBACK", g) .. " " .. how .. "    " .. text
+    else
+        text = (hidden and "+  " or "-  ") .. text
+    end
+    tab:SetHeight(math.floor(math.max(size * 2, pad and (math.max(size * 2, (IMF.DB("bar").glyphSize or 36) * 0.85) + 6) or 0) + 0.5))
     if tabText:GetText() ~= text then
         tabText:SetText(text)
         local w = (tabText:GetStringWidth() or 60) + size * 2.6
@@ -436,9 +449,14 @@ local function Tab(s, hidden)
     local right = s.align ~= "left"
     tabGem:ClearAllPoints()
     tabText:ClearAllPoints()
-    tabGem:SetPoint("LEFT", tab, "LEFT", size * 0.7, 0)
-    tabText:SetPoint("LEFT", tabGem, "RIGHT", size * 0.5, 0)
-    tabGem:SetShown(true)
+    if pad then
+        tabGem:SetShown(false)
+        tabText:SetPoint("LEFT", tab, "LEFT", size * 0.6, 0)
+    else
+        tabGem:SetShown(true)
+        tabGem:SetPoint("LEFT", tab, "LEFT", size * 0.7, 0)
+        tabText:SetPoint("LEFT", tabGem, "RIGHT", size * 0.5, 0)
+    end
 end
 
 -- The controller: View double-tapped, held, or pressed with Menu (each once

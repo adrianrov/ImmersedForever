@@ -3,6 +3,13 @@
 Each component has its own versions: `## Core x.y.z` for the core, `## Lens x.y.z` for the HUD.
 Entries before 0.9.0 are from when everything was one addon.
 
+## Lens 0.9.3
+- Fix: 0.9.2 left only the empty-slot art on every button but the interact one. A line that read each button's picture had gone missing. The mock tests now catch this kind of slip.
+- Gamepad bar: new "When a button is pressed" setting: it shrinks a little (as before), grows a little, or doesn't move. New: the border lights up while a button is held, in the colour you pick ("Light the border when pressed", "Pressed border colour", or any colour with /imf color bar.pressColor).
+- The bumper plates are smaller again; their L1/R1 glyphs are unchanged.
+- The page picker sits on the bar itself (where the dots are), with bigger pages spaced so their borders don't touch.
+- Quest sidebar tab: the View button's glyph is as big as the bar's glyphs, and the diamond is replaced by how to press it: "x2" (double-tap), "hold", or "+" and the Menu glyph. The diamond stays only when no button is set.
+
 ## Lens 0.9.2
 - Gamepad bar: the dots now show the action bar pages (the current one gold, an empty page dim) instead of the trigger sets, which the trigger icons already show.
 - New: page picker. While LB + RB is held (the game's shortcuts, where the D-pad turns the pages), numbered diamonds for pages 1, 2, 3 appear over the bar, the current page lit, with the D-pad's left and right glyphs either side.

@@ -119,6 +119,16 @@ local function Tile(size, glyph, fit)
     b.border:SetPoint("CENTER")
     b.border:SetSize(side * BORDER, side * BORDER)
     b.border:SetRotation(math.pi / 4)
+    -- (pressed: the border lit in a colour of your choice)
+    b.press = b:CreateTexture(nil, "OVERLAY", nil, 1)
+    if not pcall(b.press.SetAtlas, b.press, "gamepad-actionbar-squareslot-border-normal") then
+        b.press:SetColorTexture(1, 1, 1, 0.5)
+    end
+    b.press:SetBlendMode("ADD")
+    b.press:SetPoint("CENTER")
+    b.press:SetSize(side * BORDER, side * BORDER)
+    b.press:SetRotation(math.pi / 4)
+    b.press:SetAlpha(0)
     b.count = b:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
     b.count:SetPoint("BOTTOM", b, "BOTTOM", 0, b.width * 0.14)
     b.timer = IMF.Text(b, IMF.FONT_PLAIN, math.max(10, math.floor(size * 0.42)), "OUTLINE")
@@ -146,7 +156,7 @@ local function Cluster(size, keys, s)
     c.classSize, c.classWidth = cs, cwidth
     c.classTop = c.classAt + cwidth / 2 + G * 0.85  -- (with its prompt over it)
     -- (the corners: bumper plate upper outer, trigger lower outer, class action upper inner)
-    c.plateH = G * 1.6
+    c.plateH = G * 1.15
     c.plateW = select(1, AtlasSize(SHOULDER[1].bg, c.plateH))
     c.cornerAt = c.classAt
     c.plateTop = c.cornerAt + c.plateH / 2
@@ -187,8 +197,9 @@ end
 -- The page picker (LB + RB, then the D-pad): the game's page tracker
 -- redrawn as small numbered diamonds over the bar, the D-pad's arrows either side
 local pager = CreateFrame("Frame", nil, holder)
-pager:SetPoint("BOTTOM", holder, "TOP", 0, 6)
+pager:SetPoint("CENTER", holder, "TOP", 0, -4)
 pager:SetAlpha(0)
+pager:SetFrameLevel(holder:GetFrameLevel() + 20)
 pager.pages = {}
 for i = 1, 4 do
     local pg = CreateFrame("Frame", nil, pager)
@@ -292,7 +303,7 @@ local function Build(s)
         tr.glow:SetSize(s.glyphSize * 2, s.glyphSize * 2)
     end
     -- (the page picker: diamonds the size of a glyph and a bit)
-    local ps = s.glyphSize * 0.95
+    local ps = s.glyphSize * 1.2
     local pside = ps / ROOT2
     for _, pg in ipairs(pager.pages) do
         pg:SetSize(ps, ps)
@@ -441,6 +452,7 @@ local function Mirror(t, native, interact)
         t.lit:SetAlpha(on and 0.35 or 0)
         return
     end
+    local has, texture, atlas, icon = Picture(native)
     if t.empty then t.empty:SetAlpha(has and 0 or 0.7) end
     if not has then
         t.icon:SetTexture(nil)
@@ -488,11 +500,24 @@ local function Mirror(t, native, interact)
 end
 
 -- Pressed: the tile dips while its button is held (only watched)
-local function Pressed(t)
-    local down = IsKeyDown and t.keyName and IsKeyDown(t.keyName)
-    local goal = down and 0.88 or 1
+-- Pressed: the tile shrinks or grows (or neither), and its border lights
+local PRESS_SCALE = { shrink = 0.88, grow = 1.14, none = 1 }
+local function Pressed(t, s)
+    local down = IsKeyDown and t.keyName and IsKeyDown(t.keyName) and true or false
+    local goal = down and (PRESS_SCALE[s.pressAnim] or 0.88) or 1
     t.scale = (t.scale or 1) + (goal - (t.scale or 1)) * 0.5
+    if math.abs(t.scale - goal) < 0.005 then t.scale = goal end
     t:SetScale(math.max(0.5, t.scale))
+    -- (a grown tile over its neighbours while it's down)
+    if t.raised ~= down then
+        t.raised = down
+        t:SetFrameLevel(holder:GetFrameLevel() + (down and 5 or 1))
+    end
+    local glow = (down and s.pressGlow) and 1 or 0
+    t.glowA = (t.glowA or 0) + (glow - (t.glowA or 0)) * 0.45
+    if t.glowA < 0.01 then t.glowA = 0 end
+    t.press:SetAlpha(t.glowA)
+    if t.glowA > 0 then t.press:SetVertexColor(IMF.Color(s.pressColor, "gold")) end
 end
 
 local function Glyphs()
@@ -594,7 +619,7 @@ local function Pips(pu)
     if pager.layoutKey ~= key then
         pager.layoutKey = key
         local ps = pager.size or 34
-        local step = ps * 1.15
+        local step = ps * 1.6     -- (the turned border reaches ~1.4 of the diamond: room between)
         local w = step * #list
         pager:SetSize(w + ps * 2, ps)
         for _, pg in ipairs(pager.pages) do pg:Hide() end
@@ -688,7 +713,7 @@ local function Tick(elapsed)
     Place(s)
     if B.glyphsDirty then Glyphs() end
     for _, c in ipairs({ dpad, face }) do
-        for _, t in ipairs(c.tiles) do Pressed(t) end
+        for _, t in ipairs(c.tiles) do Pressed(t, s) end
     end
     since = since + elapsed
     if since < STEP then return end

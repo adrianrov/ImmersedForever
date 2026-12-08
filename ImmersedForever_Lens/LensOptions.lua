@@ -203,6 +203,10 @@ function IMF.Lens.Options(root, rootLayout)
     Slider(cat, "bar", "iconFit", "Icon size in the diamond", 0.45, 0.9, 0.01,
         "Bigger crops more of the icon's corners; smaller shows more of it.", 2)
     Checkbox(cat, "bar", "emptyGlyphs", "Empty-button art", "The game bar's own art where nothing is bound: the D-pad arrows, the face buttons' letters or shapes.")
+    Dropdown(cat, "bar", "pressAnim", "When a button is pressed", { { "shrink", "It shrinks a little" },
+        { "grow", "It grows a little" }, { "none", "No movement" } })
+    Checkbox(cat, "bar", "pressGlow", "Light the border when pressed")
+    Dropdown(cat, "bar", "pressColor", "Pressed border colour", Colors("bar", "pressColor"))
     Checkbox(cat, "bar", "bumpers", "Bumper plates (L1, R1)", "The game bar's target plates over the diamonds' outer corners, lit while held.")
     Checkbox(cat, "bar", "triggers", "Trigger icons (L2, R2)", "Under the diamonds' outer corners, lit while held.")
     Slider(cat, "bar", "gap", "Gap in the middle", 0, 300, 2, "Room between the diamonds, where your cast's icon rises.")
