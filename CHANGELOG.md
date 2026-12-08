@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.8.3
+- Gamepad bar: the glyph in empty buttons is bigger and clearer (a soft grey at 70%), closer to the game's own bar.
+
 ## 0.8.2
 - Gamepad bar: glyphs default to 36, about the size of the game's footer glyphs. Tiles are now spaced by the outer edge of their borders, so borders no longer overlap. Icons sit smaller in the diamond, so less is cropped (new "Icon size in the diamond" setting).
 - New: empty buttons show their glyph faintly as the background, like the game's bar ("Glyph inside empty buttons").

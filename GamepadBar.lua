@@ -60,7 +60,7 @@ local function Tile(size, glyph, fit)
     -- (an empty button: its glyph, faint, as the background)
     b.empty = b:CreateTexture(nil, "ARTWORK", nil, 1)
     b.empty:SetPoint("CENTER")
-    b.empty:SetSize(b.width * 0.5, b.width * 0.5)
+    b.empty:SetSize(b.width * 0.56, b.width * 0.56)
     b.empty:SetAlpha(0)
     pcall(function()
         local mask = b:CreateMaskTexture()
@@ -280,7 +280,7 @@ local function Mirror(t, native, interact)
         t.lit:SetAlpha(0)
         return
     end
-    if t.empty then t.empty:SetAlpha(has and 0 or 0.4) end
+    if t.empty then t.empty:SetAlpha(has and 0 or 0.7) end
     if not has then
         t.icon:SetTexture(nil)
         t.count:SetText("")
@@ -343,6 +343,7 @@ local function Glyphs()
             local bg = IMF.DB("bar").emptyGlyphs and IMF.Glyphs.Atlas(t.keyName)
             if bg then t.empty:SetAtlas(bg) else t.empty:SetTexture(nil) end
             t.empty:SetDesaturated(true)
+            t.empty:SetVertexColor(0.8, 0.8, 0.8)
         end
     end
     for _, tr in ipairs(triggers) do
