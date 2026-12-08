@@ -225,7 +225,7 @@ frame:SetScript("OnUpdate", function(_, elapsed) guard(Tick, elapsed) end)
 
 local events = CreateFrame("Frame")
 local function OnEvent(_, event)
-    if not IMF.DB("cast").enabled then return end
+    if not IMF.DB("cast").enabled or IMF.CastInFrame() then return end
     if event == "UNIT_SPELLCAST_INTERRUPTED" or event == "UNIT_SPELLCAST_FAILED" then
         -- (only a cast of ours that's now gone turns red: a failed press while idle doesn't)
         if state.kind and not Casting() then Stop(true) end
@@ -254,8 +254,11 @@ function CB.Apply()
     IMF.Place(frame, "cast")
     local r, g, b = IMF.Color(s.textColor, "gold")
     name:SetTextColor(r, g, b)
-    frame:SetShown(s.enabled and true or false)
-    IMF.Fade(GameBar(), s.enabled and s.hideGame and true or false)
+    -- (your casts drawn on your player frame: this bar steps aside, and the
+    -- game's stays hidden either way)
+    local inFrame = IMF.CastInFrame()
+    frame:SetShown(s.enabled and not inFrame and true or false)
+    IMF.Fade(GameBar(), ((s.enabled and s.hideGame) or inFrame) and true or false)
     if s.enabled and not state.kind then
         if not Start() then frame:SetAlpha(IMF.unlocked and 1 or 0) end
     end
@@ -263,6 +266,7 @@ end
 
 -- /imf test: a made-up 2.5 second cast
 function CB.Demo()
+    if IMF.CastInFrame() then return end
     local now = GetTime() * 1000
     state.demo = { kind = "cast", text = "Aimed Shot", icon = 135130, startMs = now, endMs = now + 2500, shield = false }
     Start()

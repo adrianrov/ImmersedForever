@@ -48,6 +48,15 @@ notch:SetSize(7, 7)
 notch:SetRotation(math.rad(45))
 notch:SetPoint("CENTER", frame, "TOP", 0, 0)
 
+-- (a soft glow behind the notch while you face your focused quest)
+local aim = frame:CreateTexture(nil, "BORDER", nil, 1)
+aim:SetSize(70, 34)
+aim:SetPoint("CENTER", frame, "CENTER", 0, 0)
+aim:SetBlendMode("ADD")
+if not pcall(aim.SetTexture, aim, "Interface\\CharacterFrame\\TempPortraitAlphaMask") then aim:SetTexture(IMF.WHITE) end
+aim:SetAlpha(0)
+local aimA = 0
+
 local function SetBand(alpha)
     local ok = pcall(function()
         bgL:SetGradient("HORIZONTAL", CreateColor(0, 0, 0, 0), CreateColor(0, 0, 0, alpha))
@@ -69,6 +78,13 @@ for deg = 0, 345, 15 do
     t.mark:SetTexture(IMF.WHITE)
     local major = deg % 90 == 0
     t.mark:SetSize(1, (deg % 45 == 0) and 7 or 4)
+    -- (between the letters: a tiny cut rune, a diamond, in place of the tick)
+    if deg % 45 ~= 0 then
+        t.rune = frame:CreateTexture(nil, "ARTWORK")
+        t.rune:SetTexture(IMF.WHITE)
+        t.rune:SetSize(3, 3)
+        t.rune:SetRotation(math.rad(45))
+    end
     if LETTERS[deg] then
         t.text = IMF.Text(frame, IMF.FONT, major and 15 or 11)
         t.text:SetText(LETTERS[deg])
@@ -208,10 +224,19 @@ local function Draw(s)
         if visible then
             local x = turn / half * reach
             local a = EdgeAlpha(x)
+            local rune = t.rune and s.runes
             t.mark:ClearAllPoints()
             t.mark:SetPoint("BOTTOM", frame, "BOTTOM", x, 1)
             t.mark:SetVertexColor(tr, tg, tb, 0.7 * a)
-            t.mark:Show()
+            t.mark:SetShown(not rune)
+            if t.rune then
+                t.rune:SetShown(rune and true or false)
+                if rune then
+                    t.rune:ClearAllPoints()
+                    t.rune:SetPoint("CENTER", frame, "BOTTOM", x, 5)
+                    t.rune:SetVertexColor(tr, tg, tb, 0.8 * a)
+                end
+            end
             if t.text then
                 t.text:ClearAllPoints()
                 t.text:SetPoint("CENTER", frame, "CENTER", x, 2)
@@ -220,6 +245,7 @@ local function Draw(s)
             end
         else
             t.mark:Hide()
+            if t.rune then t.rune:Hide() end
             if t.text then t.text:Hide() end
         end
     end
@@ -280,6 +306,16 @@ local function Draw(s)
         markers[i]:Hide()
         markers[i].key = nil
     end
+    -- the glow: facing the focused quest within a few degrees
+    local facing = false
+    if s.facingGlow then
+        for _, it in ipairs(items) do
+            if it.kind == "focus" and math.abs(Geo.Turn(it.east, it.north)) < math.rad(10) then facing = true end
+        end
+    end
+    aimA = aimA + ((facing and 0.35 or 0) - aimA) * k
+    aim:SetVertexColor(qr, qg, qb)
+    aim:SetAlpha(aimA)
 end
 
 -- Where you face, read every frame (the positions only change a few times a

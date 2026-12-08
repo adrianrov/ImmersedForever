@@ -121,6 +121,34 @@ local dragon = tile:CreateTexture(nil, "OVERLAY", nil, 2)
 dragon:SetSize(28, 26)
 dragon:SetPoint("LEFT", tile, "CENTER", ACROSS / 2 - 6, 4)
 dragon:Hide()
+-- (the shimmer: light pulsing through the dragon on rares, elites and bosses)
+local shine = tile:CreateTexture(nil, "OVERLAY", nil, 3)
+shine:SetSize(28, 26)
+shine:SetPoint("CENTER", dragon, "CENTER")
+shine:SetBlendMode("ADD")
+shine:SetAlpha(0)
+local shimmer = tile:CreateAnimationGroup()
+do
+    local up = shimmer:CreateAnimation("Alpha")
+    up:SetTarget(shine)
+    up:SetFromAlpha(0)
+    up:SetToAlpha(0.9)
+    up:SetDuration(0.5)
+    up:SetOrder(1)
+    local down = shimmer:CreateAnimation("Alpha")
+    down:SetTarget(shine)
+    down:SetFromAlpha(0.9)
+    down:SetToAlpha(0)
+    down:SetDuration(0.7)
+    down:SetOrder(2)
+    local rest = shimmer:CreateAnimation("Alpha")
+    rest:SetTarget(shine)
+    rest:SetFromAlpha(0)
+    rest:SetToAlpha(0)
+    rest:SetDuration(1.8)
+    rest:SetOrder(3)
+    shimmer:SetLooping("REPEAT")
+end
 local mark = tile:CreateTexture(nil, "OVERLAY", nil, 5)
 mark:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
 mark:SetSize(16, 16)
@@ -381,6 +409,9 @@ local function Power(unit)
         if Secret(t) then return nil end
         return t
     end)
+    -- (an NPC's rage or energy is always empty, and the game can hide its
+    -- size: only an NPC's mana is worth a line)
+    if not Flag(UnitIsPlayer, unit) and unit ~= "player" and ok and token and token ~= "MANA" then return false end
     local max = UnitPowerMax(unit)
     if Number(max) and max <= 0 then return false end
     local c = (ok and token and POWER_COLORS[token]) or POWER_COLORS.MANA
@@ -507,7 +538,7 @@ local function Refresh()
     local hasPower = Power(unit)
     for _, h in ipairs(power) do h.holder:SetShown(hasPower) end
     if not hasPower then ppRight:SetText("") end
-    Try(name.SetText, name, UnitName(unit))
+    Try(name.SetText, name, IMF.DisplayName(unit, s.nameFormat))
     local r, g, b = ReactionColor(unit)
     name:SetTextColor(r, g, b)
     for _, h in ipairs(health) do h.bar:SetStatusBarColor(r, g, b) end
@@ -528,7 +559,14 @@ local function Refresh()
     Level(unit)
     local rank = Rank(unit)
     dragon:SetShown(rank ~= nil)
-    if rank then pcall(dragon.SetAtlas, dragon, rank.icon) end
+    if rank then
+        pcall(dragon.SetAtlas, dragon, rank.icon)
+        pcall(shine.SetAtlas, shine, rank.icon)
+    end
+    local glint = rank ~= nil and s.shimmer
+    shine:SetShown(glint and true or false)
+    if glint and not shimmer:IsPlaying() then shimmer:Play()
+    elseif not glint and shimmer:IsPlaying() then shimmer:Stop() end
     -- (in a fight its kind steps aside, as the header's does)
     local fight = s.compactInCombat and IMF.InCombat()
     Kind(unit, rank)

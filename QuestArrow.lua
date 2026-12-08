@@ -30,12 +30,24 @@ local gem = Gem.New(holder)
 
 local name = IMF.Text(frame, IMF.FONT, 15)
 name:SetPoint("BOTTOM", frame, "CENTER", 0, 34)
-name:SetWidth(420)
 local yards = IMF.Text(frame, IMF.FONT, 14)
 yards:SetPoint("TOP", frame, "CENTER", 0, -26)
 local words = IMF.Text(frame, IMF.FONT, 12)
 words:SetPoint("TOP", yards, "BOTTOM", 0, -2)
-words:SetWidth(420)
+
+-- (the dark band behind the words, as the sidebar's cards have; optional)
+local band = IMF.Band(frame)
+band:Hide()
+local function FitBand()
+    local w = math.max(name:GetStringWidth() or 0, yards:GetStringWidth() or 0, words:GetStringWidth() or 0, 120)
+    band:ClearAllPoints()
+    band:SetPoint("TOP", name, "TOP", 0, 10)
+    band:SetPoint("BOTTOM", (words:GetText() or "") ~= "" and words or yards, "BOTTOM", 0, -6)
+    band:SetWidth(w + 140)
+end
+
+-- (the quest done: the gem flares and swells, then settles; QA.Flash)
+local flare = 0
 
 IMF.Movable(frame, "arrow", "Quest arrow")
 
@@ -115,15 +127,30 @@ local function Tick(elapsed)
         local r, g, b
         if s.colorMode == "fixed" then r, g, b = IMF.Color(s.color, "gold") else r, g, b = WayColor(off) end
         local size = 1 + (CALM_SIZE - 1) * calm
-        gem:Draw(shown.angle, Gem.BOB * breath, shown.on * (0.8 + 0.2 * breath), r, g, b, size, calm)
+        local bright = shown.on * (0.8 + 0.2 * breath)
+        if flare > 0 then
+            flare = math.max(0, flare - elapsed)
+            local f = math.sin(math.min(1, flare / 1.4) * math.pi)
+            bright = math.max(bright, f)
+            size = size * (1 + 0.3 * f)
+            r, g, b = r + (1 - r) * f * 0.6, g + (0.9 - g) * f * 0.6, b + (0.5 - b) * f * 0.6
+        end
+        gem:Draw(shown.angle, Gem.BOB * breath, bright, r, g, b, size, calm)
     end
     -- (the words, faded out in a fight)
     local textA = 1 - shown.calm
     if info then
-        name:SetText(s.showName and info.name or "")
-        yards:SetText(s.showYards and info.yards and (info.yards .. " yds") or "")
-        words:SetText(s.showName and info.text or "")
+        local n, y, w = s.showName and info.name or "", s.showYards and info.yards and (info.yards .. " yds") or "",
+            s.showName and info.text or ""
+        if n ~= name:GetText() or y ~= yards:GetText() or w ~= words:GetText() then
+            name:SetText(n)
+            yards:SetText(y)
+            words:SetText(w)
+            if s.background then FitBand() end
+        end
     end
+    band:SetShown(s.background and info ~= nil)
+    band:SetAlpha(textA * 0.9)
     local tr, tg, tb = IMF.Color(s.textColor, "gold")
     name:SetTextColor(tr, tg, tb, textA)
     yards:SetTextColor(tr, tg, tb, textA)
@@ -140,6 +167,11 @@ frame:SetScript("OnUpdate", function(_, elapsed) guard(Tick, elapsed) end)
 function QA.Apply()
     local s = IMF.DB("arrow")
     IMF.Place(frame, "arrow")
+    local file = IMF.FontFile(s.font)
+    IMF.SetFont(name, file, s.nameSize or 15)
+    IMF.SetFont(yards, file, s.yardsSize or 14)
+    IMF.SetFont(words, file, math.max(9, (s.nameSize or 15) - 3))
+    name:SetText("")   -- (the band fits itself again at the next words)
     Geo.Refresh()
     since = POLL
     frame:SetShown(s.enabled and true or false)
@@ -147,6 +179,11 @@ function QA.Apply()
         shown.alpha, shown.angle = 0, nil
         frame:SetAlpha(0)
     end
+end
+
+-- The quest done: a flare of the gem
+function QA.Flash()
+    if IMF.DB("arrow").flourish then flare = 1.4 end
 end
 
 -- /imf arrow: what it points at and why, once

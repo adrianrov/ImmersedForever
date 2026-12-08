@@ -2,7 +2,7 @@
 ## Title: Immersed Forever
 ## Notes: An immersive HUD for WoW Forever, built for the controller: a quest arrow, a compass with your quests and party, a cast bar placed for the gamepad layout, nameplates that turn detailed in combat, a target frame with everything readable, a player and pet frame, and a movable sidebar with your quests and the world tooltip.
 ## Author: adrianrov
-## Version: 0.5.0
+## Version: 0.6.0
 ## SavedVariables: ImmersedForeverDB
 ## X-License: MIT
 ## X-Website: https://github.com/adrianrov/ImmersedForever

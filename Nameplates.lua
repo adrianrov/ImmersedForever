@@ -374,6 +374,11 @@ local function Power(p, unit)
         if Secret(t) then return nil end
         return t
     end)
+    -- (an NPC's rage or energy is always empty: only an NPC's mana gets a bar)
+    if not Flag(UnitIsPlayer, unit) and ok and token and token ~= "MANA" then
+        p.power:Hide()
+        return
+    end
     local max = UnitPowerMax(unit)
     -- (a known zero: no bar; a secret: shown, the bar sorts it out)
     if IMF.Number(max) and max <= 0 then

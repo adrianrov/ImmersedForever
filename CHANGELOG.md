@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.0
+- Player frame: your casts can live on it ("Show your casts on this frame", on by default). A cast line lights over your health line, the spell's icon rises out of your portrait with its name beside it and the time left, and sinks back when the cast ends. The bar turns grey when the cast can't be interrupted and red when it's interrupted. The separate cast bar steps aside while this is on.
+- Player frame: labels on the numbers: none, short (HP / MP / RP / EP) or long (Health / Mana / Rage / Energy).
+- Player frame: XP text as a percent, as numbers, or both, plus your rested XP.
+- Player frame: name over the line or under the numbers, as first name, first and last name, "Chata R." or "C. Rogfire".
+- Player frame: buffs and debuffs swapped. In the middle, buffs go on the left and debuffs on the right (or swapped). At a side of the screen, the rows go over or under the frame, with debuffs or buffs nearer.
+- Player frame: an option to hide the game's own buffs and debuffs.
+- Quest arrow: font, quest name size and yards size options, plus an optional dark band behind the text.
+- Flair: heartbeat (the portrait's rim beats red under 30% health, and it works in a fight), quest complete flourish (the card shines and the arrow's gem flares), rune marks on the compass with a glow when you face your quest, drifting z's while resting, and a shimmer on the target's elite / rare / boss dragon. Each can be turned off.
+- Target frame: player names in the same four formats.
+- Fix: NPCs no longer show an empty "0 / 0" rage or energy line on the target frame and nameplates. Only an NPC's mana is shown.
+
 ## 0.5.0
 - Fix: buffs and debuffs no longer pile up when you switch between targets. Switching keeps the same "target" token, so the rows are now emptied and filled again on every switch.
 - Fix: the debuff border no longer has the icon spilling out of it. The border is sized like Improved Forever's (40/30 of the icon) and the icon sits inside a dark frame. Buffs and debuffs also show the time left as a sweep.

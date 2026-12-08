@@ -135,6 +135,14 @@ function Card.New(name, opts)
     self.line = line
     self:SetTint(GOLD)
     self.band = Band(panel)
+    -- (a gold shine over the band, for a quest just done: Card:Flash)
+    self.shine = self.band:CreateTexture(nil, "ARTWORK")
+    self.shine:SetAllPoints()
+    self.shine:SetTexture(IMF.WHITE)
+    self.shine:SetBlendMode("ADD")
+    self.shine:SetVertexColor(1, 0.75, 0.2)
+    self.shine:SetAlpha(0)
+    self.flash = 0
     local badge = tile:CreateTexture(nil, "OVERLAY", nil, 2)
     badge:SetAtlas("UI-HUD-UnitFrame-SmallCircle")
     badge:SetSize(BADGE, BADGE)
@@ -298,8 +306,20 @@ function Card:SetMaxWidth(w, overflow)
     if self.shownContent then self:Layout(self.shownContent.lines) end
 end
 
+function Card:Flash()
+    self.flash = 1.6
+end
+
 function Card:Draw(T)
     local k = 1 - math.exp(-(self.dt or 0) * 14)
+    if self.flash > 0 then
+        self.flash = math.max(0, self.flash - (self.dt or 0))
+        -- (two soft pulses, fading)
+        local t = 1.6 - self.flash
+        self.shine:SetAlpha(0.35 * math.abs(math.sin(t * math.pi / 0.8)) * (self.flash / 1.6))
+    else
+        self.shine:SetAlpha(0)
+    end
     self.width, self.height = Toward(self.width, self.tw, k), Toward(self.height, self.th, k)
     local deco = self:DecoWidth()
     self.panel:SetSize(deco + self.width, self.height)

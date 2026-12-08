@@ -11,7 +11,7 @@ local ADDON = ...
 local IMF = {}
 _G.ImmersedForever = IMF
 IMF.name = ADDON or "ImmersedForever"
-IMF.version = "0.5.0"
+IMF.version = "0.6.0"
 
 ---------------------------------------------------------------------------
 -- Settings
@@ -22,13 +22,14 @@ IMF.DEFAULTS = {
         colorMode = "direction",  -- "direction" (green ahead -> red behind) or "fixed"
         color = "gold", textColor = "gold",
         showName = true, showYards = true, combatSmall = true, useTracked = true,
+        font = "morpheus", nameSize = 15, yardsSize = 14, background = false, flourish = true,
     },
     compass = {
         enabled = true, x = 0, y = 330, width = 440, scale = 1.0, fov = 180,
         bgAlpha = 0.55, tickColor = "white", letterColor = "gold",
         questColor = "gold", otherQuestColor = "white", partyColor = "class",
         showOtherQuests = true, showParty = true, showPartyNames = true, showDistance = true,
-        hideInCombat = false,
+        hideInCombat = false, runes = true, facingGlow = true,
     },
     cast = {
         enabled = true, x = 0, y = -150, width = 340, scale = 1.0, matchTarget = true,
@@ -45,7 +46,8 @@ IMF.DEFAULTS = {
     },
     target = {
         enabled = true, x = 0, y = 170, scale = 1.0, width = 340, showFor = "all", hideGame = true,
-        font = "friz", outline = "", nameSize = 15, lineHeight = 5, compactInCombat = true,
+        font = "friz", outline = "", nameSize = 15, lineHeight = 5, compactInCombat = true, shimmer = true,
+        nameFormat = "first",
         healthNumbers = true, healthPercent = true, showPower = true, powerNumbers = true, showCast = true,
         showToT = true, showThreat = true,
         debuffs = true, debuffsMineOnly = false, buffs = true, auraSize = 22, auraMax = 8,
@@ -54,12 +56,16 @@ IMF.DEFAULTS = {
         enabled = true, x = 0, y = 0, placed = false, scale = 1.0, width = 300, align = "auto", hideGame = true,
         font = "friz", outline = "", showName = false, healthNumbers = true, healthPercent = true,
         showPower = true, powerNumbers = true, showXP = true, showPet = true,
-        debuffs = true, buffs = false, auraSize = 22, auraMax = 8,
+        debuffs = true, buffs = true, auraSize = 22, auraMax = 8,
+        numberLabels = "short", xpText = "both", showRested = true,
+        namePos = "top", nameFormat = "first",
+        auraSides = "buffsLeft", auraAt = "top", auraOrder = "debuffsNear", hideGameAuras = false,
+        castInFrame = true, heartbeat = true, zzz = true,
     },
     sidebar = {
         enabled = true, x = 0, y = 0, placed = false, scale = 1.0,
         align = "right", grow = "up", gap = 14, deco = "left", minWidth = 240, tooltipAt = "top",
-        collapsed = false, showTab = true, tabOnlyCollapsed = false, toggleChord = "view_double", maxWidth = 360, overflow = "wrap", sameWidth = true,
+        collapsed = false, showTab = true, tabOnlyCollapsed = false, toggleChord = "view_double", maxWidth = 360, overflow = "wrap", sameWidth = true, flourish = true,
         collapseInCombat = false, tooltipWhenCollapsed = true,
         quests = true, allObjectives = true, showDistance = true, maxLines = 16, hideGameTracker = true,
         tooltip = true,
@@ -155,6 +161,68 @@ function IMF.Text(parent, font, size, flags, layer)
     s:SetShadowColor(0, 0, 0, 1)
     s:SetWordWrap(false)
     return s
+end
+
+-- A unit's name: "first" (the game's name), "full" (with a player's last
+-- name: UnitFullName's second answer, which Forever fills where WoW has a
+-- realm), "firstInitial" ("Chata R.") or "initialLast" ("C. Rogfire").
+-- Secret strings go through as they are, never joined or cut.
+function IMF.DisplayName(unit, format)
+    local name = UnitName(unit)
+    if format == "first" or format == nil then return name end
+    if type(name) ~= "string" or Secret(name) then return name end
+    local ok, _, last
+    if IMF.Flag(UnitIsPlayer, unit) then ok, _, last = pcall(UnitFullName, unit) end
+    if not (ok and type(last) == "string" and last ~= "" and not Secret(last)) then return name end
+    if format == "full" then return name .. " " .. last end
+    local function Initial(w)
+        local first = w:match("^[%z\1-\127\194-\244][\128-\191]*") or w:sub(1, 1)
+        return first .. "."
+    end
+    if format == "firstInitial" then return name .. " " .. Initial(last) end
+    if format == "initialLast" then return Initial(name) .. " " .. last end
+    return name
+end
+
+-- A dark band behind words, as the sidebar's cards have: Spoken's subtitle
+-- band when Spoken is installed, else a dark strip fading at its ends
+function IMF.Band(parent)
+    local band = CreateFrame("Frame", nil, parent)
+    band:SetFrameLevel(math.max(0, parent:GetFrameLevel() - 1))
+    local spoken = C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("Spoken")
+    if spoken then
+        local t = band:CreateTexture(nil, "BACKGROUND")
+        t:SetAllPoints()
+        t:SetTexture("Interface\\AddOns\\Spoken\\Textures\\SubtitleBand")
+        return band
+    end
+    local a = 0.55
+    local l, m, r = band:CreateTexture(nil, "BACKGROUND"), band:CreateTexture(nil, "BACKGROUND"),
+        band:CreateTexture(nil, "BACKGROUND")
+    for _, t in ipairs({ l, m, r }) do t:SetTexture(IMF.WHITE) end
+    l:SetPoint("TOPLEFT")
+    l:SetPoint("BOTTOMLEFT")
+    l:SetWidth(60)
+    r:SetPoint("TOPRIGHT")
+    r:SetPoint("BOTTOMRIGHT")
+    r:SetWidth(60)
+    m:SetPoint("TOPLEFT", l, "TOPRIGHT")
+    m:SetPoint("BOTTOMRIGHT", r, "BOTTOMLEFT")
+    m:SetVertexColor(0, 0, 0, a)
+    if not pcall(function()
+        l:SetGradient("HORIZONTAL", CreateColor(0, 0, 0, 0), CreateColor(0, 0, 0, a))
+        r:SetGradient("HORIZONTAL", CreateColor(0, 0, 0, a), CreateColor(0, 0, 0, 0))
+    end) then
+        l:SetVertexColor(0, 0, 0, a / 2)
+        r:SetVertexColor(0, 0, 0, a / 2)
+    end
+    return band
+end
+
+-- Your casts drawn on your player frame (the cast bar steps aside)
+function IMF.CastInFrame()
+    local p = IMF.DB("player")
+    return p and p.enabled and p.castInFrame and true or false
 end
 
 ---------------------------------------------------------------------------
@@ -469,6 +537,7 @@ SlashCmdList.IMMERSEDFOREVER = function(msg)
         if IMF.Sidebar and IMF.Sidebar.Toggle then IMF.Sidebar.Toggle() end
     elseif cmd == "test" then
         if IMF.CastBar and IMF.CastBar.Demo then IMF.CastBar.Demo() end
+        if IMF.PlayerFrame and IMF.PlayerFrame.Demo then IMF.PlayerFrame.Demo() end
         if IMF.Nameplates and IMF.Nameplates.Demo then IMF.Nameplates.Demo() end
         IMF.Print("Showing a test cast.")
     elseif cmd == "arrow" then

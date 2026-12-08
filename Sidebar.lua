@@ -178,6 +178,24 @@ local function BuildGroup(ids, s)
 end
 
 local focusContent, groupContent
+local doneBefore, focusId = nil, nil
+
+-- A quest that turns done since the last look: its card shines, the arrow
+-- flares when it's the one it points at (the first look only learns)
+local function Flourish(s, focus, others)
+    local now = {}
+    local function Check(id, card)
+        local done = C_QuestLog.IsComplete and C_QuestLog.IsComplete(id) and true or false
+        now[id] = done
+        if done and doneBefore and doneBefore[id] == false and s.flourish then
+            card:Flash()
+            if id == focus and IMF.QuestArrow and IMF.QuestArrow.Flash then IMF.QuestArrow.Flash() end
+        end
+    end
+    if focus then Check(focus, focusCard) end
+    for _, id in ipairs(others) do Check(id, groupCard) end
+    doneBefore = now
+end
 
 local function BuildQuests(s)
     focusContent, groupContent = nil, nil
@@ -195,6 +213,7 @@ local function BuildQuests(s)
     end
     if focus then focusContent = BuildFocus(focus, s) end
     if #others > 0 then groupContent = BuildGroup(others, s) end
+    Flourish(s, focus, others)
 end
 
 ---------------------------------------------------------------------------
