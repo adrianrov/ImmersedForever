@@ -106,6 +106,6 @@ its TOC. Through the shared `ImmersedForever` table it uses:
   colours.
 
 **Releasing:** bump `## Version` in the component's TOC, add a `## <Component> <version>` section to
-`CHANGELOG.md`, then push a tag `<Component>/<version>` (for example `Lens/0.9.1`; the core is
-`Core`). The Release workflow zips the folder, adds a `release.json` for the WoW Forever flavor and
-publishes the GitHub release that Lightforge picks up.
+`CHANGELOG.md` (the core is `Core`), and push to `main`. The Release workflow sees the new version,
+zips the folder, adds a `release.json` for the WoW Forever flavor and publishes a GitHub release
+tagged `<Component>/<version>` (for example `Lens/0.9.1`), which Lightforge picks up.

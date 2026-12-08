@@ -5,7 +5,7 @@ Entries before 0.9.0 are from when everything was one addon.
 
 ## Core 0.9.0
 - Immersed Forever is now a core plus components, like Improved Forever. The core holds the settings page, button glyphs, movers and `/imf`, and shows nothing on its own. Components are separate addons (`ImmersedForever_<Name>`) that need it.
-- Every component gets its own GitHub release (tag `<Component>/<version>`) with a zip and a `release.json` for WoW Forever, so Lightforge can install and update each one: `adrianrov/ImmersedForever@Core`, `adrianrov/ImmersedForever@Lens`.
+- Every component gets its own GitHub release (tag `<Component>/<version>`, made automatically when its version changes) with a zip and a `release.json` for WoW Forever, so Lightforge can install and update each one: `adrianrov/ImmersedForever@Core`, `adrianrov/ImmersedForever@Lens`.
 - New `/imf components` lists what's installed. `/imf reset` lists every section the installed components have.
 - Your settings stay where they were (`ImmersedForeverDB`), so nothing needs setting again.
 

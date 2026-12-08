@@ -6,8 +6,8 @@
 #   scripts/package.sh Core 0.9.0     -> dist/ImmersedForever-0.9.0.zip
 #   scripts/package.sh Lens 0.9.0     -> dist/ImmersedForever_Lens-0.9.0.zip
 #
-# The tag a release is made from is <Component>/<version> (Core/0.9.0), so
-# Lightforge can follow each component on its own: adrianrov/ImmersedForever@Lens
+# Its release is tagged <Component>/<version> (Core/0.9.0), so Lightforge can
+# follow each component on its own: adrianrov/ImmersedForever@Lens
 set -euo pipefail
 component="$1"; version="$2"
 if [ "$component" = "Core" ]; then folder="ImmersedForever"; else folder="ImmersedForever_${component}"; fi
