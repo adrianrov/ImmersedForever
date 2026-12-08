@@ -11,7 +11,7 @@ local ADDON = ...
 local IMF = {}
 _G.ImmersedForever = IMF
 IMF.name = ADDON or "ImmersedForever"
-IMF.version = "0.7.0"
+IMF.version = "0.8.0"
 
 ---------------------------------------------------------------------------
 -- Settings
@@ -74,6 +74,12 @@ IMF.DEFAULTS = {
         titleFont = "morpheus", titleSize = 20, textFont = "friz", textSize = 13,
     },
     general = { auraTooltips = false },
+    glyphs = { style = "auto" },
+    bar = {
+        enabled = true, dock = true, dockGap = 4, x = 0, y = -250, scale = 1.0,
+        faceSize = 34, dpadSize = 28, gap = 70, glyphs = true, cooldownText = true, classActions = true,
+        hideGame = true,
+    },
     custom = {},   -- custom colours set with /imf color: key -> { r, g, b }
 }
 
@@ -517,6 +523,7 @@ function IMF.Movable(frame, section, label)
         local ux, uy = UIParent:GetCenter()
         s.x = math.floor((cx * scale - ux) + 0.5)
         s.y = math.floor((cy * scale - uy) + 0.5)
+        if s.dock then s.dock = false end   -- (dragged: it stays where you put it)
         IMF.Place(frame, section)
     end)
     IMF.movers[#IMF.movers + 1] = { handle = h, frame = frame, section = section }
@@ -572,7 +579,7 @@ SlashCmdList.IMMERSEDFOREVER = function(msg)
         elseif ResetSection(rest) then
             IMF.Print(rest .. " reset.")
         else
-            IMF.Print("Usage: /imf reset arrow | compass | cast | plates | target | player | sidebar | all")
+            IMF.Print("Usage: /imf reset arrow | compass | cast | plates | target | player | bar | sidebar | all")
             return
         end
         IMF.ApplyAll()
@@ -605,7 +612,7 @@ SlashCmdList.IMMERSEDFOREVER = function(msg)
         if IMF.Options and IMF.Options.Open and IMF.Options.Open() then return end
         IMF.Print("Settings: Options > AddOns > Immersed Forever.")
         IMF.Print("/imf unlock | lock - move the pieces with the touchpad")
-        IMF.Print("/imf reset <arrow|compass|cast|plates|target|player|sidebar|all>")
+        IMF.Print("/imf reset <arrow|compass|cast|plates|target|player|bar|sidebar|all>")
         IMF.Print("/imf color <setting> <rrggbb> - any colour you like")
         IMF.Print("/imf sidebar - collapse / expand the sidebar")
         IMF.Print("/imf test - a test cast on the cast bar")

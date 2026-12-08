@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.0
+- New: Gamepad action bar, centred as the game keeps it, in Improved Forever's diamond look. The D-pad's four tiles form a diamond on the left, the face buttons' four a bigger one on the right, with a gap between them. It docks right over your player frame and follows it, and your cast's icon rises into the gap with the spell name above it.
+- It only displays. The game's own bar still handles every press and keeps every slot, so your bindings and the game's editor are unchanged. Ours mirrors whichever set is up (no trigger, L2, R2, both, vehicles, stances): icons, unusable and out-of-range tints, counts, cooldown times, lit while active, a dip while the button is held, the class actions (L1 + L2, R1 + R2), and four pips showing which set is up. The game's crosses are hidden while ours shows.
+- Settings: dock over the player frame (dragging it undocks it), sizes for the face buttons and D-pad, the middle gap, glyphs, cooldown text, class actions.
+- New: Controller glyphs (main page): Automatic, PlayStation, Xbox or Nintendo Switch. A style you pick holds for everything Immersed Forever draws, whatever the game detects. The sidebar's tab now shows the View button's glyph too.
+
 ## 0.7.0
 - Fix: the resting z's no longer flicker. They're now moved by hand each frame instead of by animation steps that snapped back between phases, and they use the frame's plain font with an outline.
 - Player frame: the health percent sits beside the health numbers by default ("HP 814 / 814   100%", in your health colour), so it can't be mistaken for power. The old place at the line's far end is still an option.

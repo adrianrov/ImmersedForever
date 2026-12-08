@@ -1,0 +1,417 @@
+-- The gamepad action bar, centred as the game keeps it (your eyes stay on
+-- the world), in Improved Forever's diamond look: the D-pad's four as a
+-- diamond on the left, the face buttons' four as a bigger one on the right,
+-- a gap between them where your cast's icon rises from your portrait. By
+-- default it docks right over your player frame and follows it.
+--
+-- Ours only shows (as Improved Forever's GamepadBar.lua, MIT, markgravity):
+-- the game's bar (Blizzard_GamepadActionBars) does every press and keeps
+-- every slot, so bindings and the game's own editor stay as they are. Its
+-- crosses are drawn at 0 (IMF.Fade: an animation of ours, the game's frames
+-- never changed), and ours mirrors the buttons of whichever bar it has up
+-- (no trigger, L2, R2, both, or one standing in: a vehicle's, a stance's):
+-- the icon and its tint (unusable, out of range), the count, the cooldown,
+-- lit while active, pressed while held; the class actions (L1 + L2,
+-- R1 + R2) beside the diamonds; four pips saying which set is up. Glyphs in
+-- the style you choose (Glyphs.lua).
+local IMF = ImmersedForever
+local Secret, Number, Try = IMF.Secret, IMF.Number, IMF.Try
+
+local B = IMF.Module("GamepadBar")
+
+local ROOT2 = math.sqrt(2)
+local VISIBLE, TILE_GAP = 1.2, 3
+local DIRS = { { -1, 0 }, { 0, 1 }, { 1, 0 }, { 0, -1 } }   -- (the game's cluster order: left, up, right, down)
+local FACE_KEYS = { "PAD3", "PAD4", "PAD2", "PAD1" }
+local DPAD_KEYS = { "PADDLEFT", "PADDUP", "PADDRIGHT", "PADDDOWN" }
+local GOLD = { 1, 0.82, 0.3 }
+local GCD = 1.6          -- (a cooldown this short is the global one: not shown)
+local STEP = 0.05
+
+local holder = CreateFrame("Frame", "ImmersedForeverGamepadBar", UIParent)
+holder:SetSize(320, 130)
+holder:SetFrameStrata("MEDIUM")
+holder:EnableMouse(false)
+holder:Hide()
+IMF.Movable(holder, "bar", "Gamepad bar")
+
+local function PageUnit()
+    local main = _G.GamepadMainActionBarFrame
+    return main and main.PageUnit, main
+end
+
+---------------------------------------------------------------------------
+-- A tile: the game's square slot turned into a diamond, the icon cut to it
+---------------------------------------------------------------------------
+local function Tile(size)
+    local b = CreateFrame("Frame", nil, holder)
+    local side = size * VISIBLE
+    b.size, b.side, b.width = size, side, side * ROOT2
+    b:SetSize(b.width, b.width)
+    b.bg = b:CreateTexture(nil, "BACKGROUND")
+    if not pcall(b.bg.SetAtlas, b.bg, "gamepad-actionbar-squareslot-bg") then b.bg:SetColorTexture(0, 0, 0, 0.8) end
+    b.bg:SetPoint("CENTER")
+    b.bg:SetSize(side, side)
+    b.bg:SetRotation(math.pi / 4)
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetPoint("CENTER")
+    b.icon:SetSize(b.width * 0.72, b.width * 0.72)
+    pcall(function()
+        local mask = b:CreateMaskTexture()
+        mask:SetAtlas("progress-bar-diamond-pip-mask")
+        mask:SetPoint("CENTER")
+        mask:SetSize(b.width * 0.94, b.width * 0.94)
+        b.icon:AddMaskTexture(mask)
+    end)
+    -- (lit: active, toggled on; a soft gold over the icon)
+    b.lit = b:CreateTexture(nil, "ARTWORK", nil, 2)
+    b.lit:SetTexture(IMF.WHITE)
+    b.lit:SetBlendMode("ADD")
+    b.lit:SetPoint("CENTER")
+    b.lit:SetSize(side * 0.86, side * 0.86)
+    b.lit:SetRotation(math.pi / 4)
+    b.lit:SetVertexColor(GOLD[1], GOLD[2], GOLD[3])
+    b.lit:SetAlpha(0)
+    b.border = b:CreateTexture(nil, "OVERLAY")
+    if not pcall(b.border.SetAtlas, b.border, "gamepad-actionbar-squareslot-border-normal") then
+        b.border:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.5)
+    end
+    b.border:SetPoint("CENTER")
+    b.border:SetSize(size * 64 / 46 * VISIBLE, size * 64 / 46 * VISIBLE)
+    b.border:SetRotation(math.pi / 4)
+    b.count = b:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+    b.count:SetPoint("BOTTOM", b, "BOTTOM", 0, b.width * 0.14)
+    b.timer = IMF.Text(b, IMF.FONT_PLAIN, math.max(10, math.floor(size * 0.42)), "OUTLINE")
+    b.timer:SetPoint("CENTER")
+    b.glyph = b:CreateTexture(nil, "OVERLAY", nil, 3)
+    b.glyph:SetSize(math.max(14, size * 0.55), math.max(14, size * 0.55))
+    return b
+end
+
+local function Cluster(size, keys)
+    local c = { tiles = {}, size = size, keys = keys }
+    for i = 1, 4 do c.tiles[i] = Tile(size) end
+    local t = c.tiles[1]
+    c.spread = (t.side + TILE_GAP) / ROOT2
+    c.extent = 2 * c.spread + t.width       -- (point to point)
+    return c
+end
+
+local dpad, face
+local classL, classR
+local pips = {}
+for i = 1, 4 do
+    local p = holder:CreateTexture(nil, "ARTWORK")
+    p:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
+    p:SetSize(6, 6)
+    pips[i] = p
+end
+
+-- Builds (or rebuilds, the size changed) the tiles and places them: the
+-- D-pad's diamond left of the middle, the face buttons' right, `gap` apart
+local built
+local function Build(s)
+    local key = s.faceSize .. "|" .. s.dpadSize .. "|" .. s.gap
+    if built == key then return end
+    built = key
+    for _, c in ipairs({ dpad, face }) do
+        if c then for _, t in ipairs(c.tiles) do t:Hide() end end
+    end
+    if classL then classL:Hide() classR:Hide() end
+    dpad, face = Cluster(s.dpadSize, DPAD_KEYS), Cluster(s.faceSize, FACE_KEYS)
+    classL, classR = Tile(s.dpadSize * 0.8), Tile(s.dpadSize * 0.8)
+    local H = math.max(face.extent, dpad.extent)
+    local W = dpad.extent + s.gap + face.extent
+    holder:SetSize(W, H + 10)
+    local function Place(c, cx)
+        local cy = -(H / 2) - 4 + (H - c.extent) / 2 * 0
+        for i, t in ipairs(c.tiles) do
+            local d = DIRS[i]
+            t:ClearAllPoints()
+            t:SetPoint("CENTER", holder, "TOP", cx + d[1] * c.spread, cy + d[2] * c.spread)
+            -- (each glyph at its tile's outer point)
+            t.glyph:ClearAllPoints()
+            t.glyph:SetPoint("CENTER", t, "CENTER", d[1] * t.width * 0.5, d[2] * t.width * 0.5)
+            t.keyName = c.keys[i]
+            t:Show()
+        end
+        c.cx, c.cy = cx, cy
+    end
+    Place(dpad, -(s.gap / 2 + dpad.extent / 2))
+    Place(face, s.gap / 2 + face.extent / 2)
+    -- (the class actions over the diamonds' outer upper sides)
+    classL:ClearAllPoints()
+    classL:SetPoint("CENTER", holder, "TOP", dpad.cx - dpad.spread * 1.6, dpad.cy + dpad.spread * 1.6)
+    classR:ClearAllPoints()
+    classR:SetPoint("CENTER", holder, "TOP", face.cx + face.spread * 1.6, face.cy + face.spread * 1.6)
+    classL.glyph:ClearAllPoints()
+    classL.glyph:SetPoint("BOTTOM", classL, "TOP", 0, -4)
+    classR.glyph:ClearAllPoints()
+    classR.glyph:SetPoint("BOTTOM", classR, "TOP", 0, -4)
+    classL.combo, classR.combo = { "LB", "LT" }, { "RB", "RT" }
+    -- (the pips: under the gap's top, which set is up)
+    for i, p in ipairs(pips) do
+        p:ClearAllPoints()
+        p:SetPoint("CENTER", holder, "TOP", (i - 2.5) * 10, -6)
+    end
+    B.glyphsDirty = true
+end
+
+---------------------------------------------------------------------------
+-- Mirroring the game's buttons
+---------------------------------------------------------------------------
+local function Native(bar, i)
+    local side = bar and (i <= 4 and bar.Left or bar.Right)
+    return side and side["ActionButton" .. ((i - 1) % 4 + 1)]
+end
+
+local function Has(v) return Secret(v) or (v ~= nil and v ~= "") end
+
+local function Picture(native)
+    if not (native and native:IsShown()) then return false end
+    local special = native.SpecialActionIcon
+    if type(special) == "table" and special.IsShown and special:IsShown() then
+        local atlas = special.GetAtlas and special:GetAtlas()
+        if Has(atlas) then return true, nil, atlas end
+        local texture = special:GetTexture()
+        if Has(texture) then return true, texture end
+    end
+    local icon = native.icon
+    if not (type(icon) == "table" and icon:IsShown()) then return false end
+    local texture = icon:GetTexture()
+    if Has(texture) then return true, texture, nil, icon end
+    return false
+end
+
+-- (the interact button: the game draws a unit's cursor on it, which it
+-- can't hand on: ours draws the same cursor itself)
+local function InteractCursor(t)
+    for _, unit in ipairs({ "softinteract", "target" }) do
+        if IMF.Flag(UnitExists, unit) and SetUnitCursorTexture then
+            local ok, drawn = pcall(SetUnitCursorTexture, t.icon, unit, nil, nil, false)
+            if ok and drawn and not Secret(drawn) then return true end
+        end
+    end
+end
+
+local function Cooldown(t, native)
+    local action = native.action
+    if not action then return nil end
+    local start, duration
+    if C_ActionBar and C_ActionBar.GetActionCooldown then
+        local ok, info = pcall(C_ActionBar.GetActionCooldown, action)
+        if ok and type(info) == "table" then start, duration = info.startTime, info.duration end
+    elseif GetActionCooldown then
+        local ok, s1, d1 = pcall(GetActionCooldown, action)
+        if ok then start, duration = s1, d1 end
+    end
+    -- (a secret one: the game hides it in a fight; nothing shown)
+    if not (Number(start) and Number(duration)) or duration <= GCD or start <= 0 then return nil end
+    return start + duration - GetTime()
+end
+
+local function Short(left)
+    if left >= 3600 then return ("%dh"):format(math.ceil(left / 3600)) end
+    if left >= 60 then return ("%dm"):format(math.ceil(left / 60)) end
+    if left >= 10 then return ("%d"):format(math.ceil(left)) end
+    return ("%.1f"):format(left)
+end
+
+local function Flag(fn, ...)
+    if not fn then return false end
+    local ok, v = pcall(fn, ...)
+    return ok and not Secret(v) and v and true or false
+end
+
+local function Mirror(t, native, interact)
+    local has, texture, atlas, icon = Picture(native)
+    if not has and interact and InteractCursor(t) then
+        t.icon:SetTexCoord(0, 1, 0, 1)
+        t.icon:SetVertexColor(1, 1, 1)
+        t.timer:SetText("")
+        t.count:SetText("")
+        t.lit:SetAlpha(0)
+        return
+    end
+    if not has then
+        t.icon:SetTexture(nil)
+        t.count:SetText("")
+        t.timer:SetText("")
+        t.lit:SetAlpha(0)
+        return
+    end
+    if atlas then
+        t.icon:SetAtlas(atlas)
+    else
+        t.icon:SetTexture(texture)
+        t.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    end
+    -- its colour: the game's (unusable), red out of range, dark cooling down
+    if icon then
+        local ok, r, g, b = pcall(icon.GetVertexColor, icon)
+        if ok and Number(r) then t.icon:SetVertexColor(r, g, b) else t.icon:SetVertexColor(1, 1, 1) end
+        local okd, desat = pcall(icon.IsDesaturated, icon)
+        t.icon:SetDesaturated(okd and desat == true)
+    else
+        t.icon:SetVertexColor(1, 1, 1)
+        t.icon:SetDesaturated(false)
+    end
+    local action = native.action
+    if action then
+        local inRange = C_ActionBar and C_ActionBar.IsActionInRange or IsActionInRange
+        local ok, v = pcall(inRange, action)
+        if ok and v == false then t.icon:SetVertexColor(1, 0.45, 0.45) end
+    end
+    local left = Cooldown(t, native)
+    if left and left > 0 then
+        t.icon:SetVertexColor(0.4, 0.4, 0.4)
+        t.timer:SetText(IMF.DB("bar").cooldownText and Short(left) or "")
+    else
+        t.timer:SetText("")
+    end
+    -- the count (charges, stacks of an item)
+    local c = native.Count
+    local okc, text = pcall(function() return c and c:IsShown() and c:GetText() end)
+    if okc and type(text) == "string" and not Secret(text) then t.count:SetText(text) else t.count:SetText("") end
+    -- lit while active or toggled on
+    local on = action and (Flag(IsCurrentAction, action) or Flag(IsAutoRepeatAction, action))
+    t.lit:SetAlpha(on and 0.35 or 0)
+end
+
+-- Pressed: the tile dips while its button is held (only watched)
+local function Pressed(t)
+    local down = IsKeyDown and t.keyName and IsKeyDown(t.keyName)
+    local goal = down and 0.88 or 1
+    t.scale = (t.scale or 1) + (goal - (t.scale or 1)) * 0.5
+    t:SetScale(math.max(0.5, t.scale))
+end
+
+local function Glyphs()
+    local show = IMF.DB("bar").glyphs
+    for _, c in ipairs({ dpad, face }) do
+        for _, t in ipairs(c.tiles) do
+            local atlas = show and IMF.Glyphs.Atlas(t.keyName)
+            if atlas then t.glyph:SetAtlas(atlas) else t.glyph:SetTexture(nil) end
+        end
+    end
+    -- (the class actions: their two buttons as one prompt)
+    for _, t in ipairs({ classL, classR }) do
+        local a, b = IMF.Glyphs.Atlas(t.combo[1]), IMF.Glyphs.Atlas(t.combo[2])
+        t.glyph:SetTexture(nil)
+        if show and a and b then
+            if not t.prompt then
+                t.prompt = IMF.Text(t, IMF.FONT_PLAIN, 10, "OUTLINE")
+                t.prompt:SetPoint("BOTTOM", t, "TOP", 0, -2)
+            end
+            t.prompt:SetText(("|A:%s:14:14|a|A:%s:14:14|a"):format(a, b))
+        elseif t.prompt then
+            t.prompt:SetText("")
+        end
+    end
+    B.glyphsDirty = false
+end
+
+local function Pips(pu)
+    local bars = pu.actionBars or {}
+    local order = { bars.topBar, bars.leftBar, bars.rightBar, bars.bottomBar }
+    for i, p in ipairs(pips) do
+        local on = order[i] ~= nil and order[i] == pu.activeBar
+        p:SetVertexColor(on and GOLD[1] or 0.45, on and GOLD[2] or 0.45, on and GOLD[3] or 0.45, on and 1 or 0.7)
+        p:SetSize(on and 8 or 6, on and 8 or 6)
+    end
+end
+
+---------------------------------------------------------------------------
+-- The game's crosses at 0 while ours shows
+---------------------------------------------------------------------------
+local function NativeParts(pu)
+    return { pu.TopCenteredAnchor, pu.LeftCenteredAnchor, pu.RightCenteredAnchor, pu.BottomCenteredAnchor,
+        pu.PageTracker, pu.LeftShoulderBackground, pu.RightShoulderBackground, pu.LeftShoulderIcon,
+        pu.RightShoulderIcon, pu.LeftShoulderHighlight, pu.RightShoulderHighlight, pu.LeftClassAction,
+        pu.RightClassAction, pu.LeftInputPrompt, pu.RightInputPrompt }
+end
+
+local faded = false
+local function FadeGame(pu, on)
+    if faded == on then return end
+    faded = on
+    if not pu then return end
+    for _, part in ipairs(NativeParts(pu)) do IMF.Fade(part, on) end
+end
+
+local function EditMode()
+    return EditModeManagerFrame and EditModeManagerFrame.IsEditModeActive
+        and EditModeManagerFrame:IsEditModeActive() or false
+end
+
+-- Docked over the player frame (it follows it), or where you've put it
+local placedKey
+local function Place(s)
+    local player = _G.ImmersedForeverPlayer
+    local docked = s.dock and IMF.DB("player").enabled and player and player:IsShown()
+    local key = table.concat({ tostring(docked), s.x, s.y, s.scale, s.dockGap }, "|")
+    if placedKey == key then return end
+    placedKey = key
+    if docked then
+        holder:SetScale(math.max(0.3, math.min(3, s.scale or 1)))
+        holder:ClearAllPoints()
+        holder:SetPoint("BOTTOM", player, "TOP", 0, s.dockGap / holder:GetScale())
+    else
+        IMF.Place(holder, "bar")
+    end
+    B.docked = docked and true or false
+end
+
+---------------------------------------------------------------------------
+-- The watch: a few dozen times a second
+---------------------------------------------------------------------------
+local guard = IMF.Guard("The gamepad bar")
+local since = 0
+local function Tick(elapsed)
+    local s = IMF.DB("bar")
+    local pu, main = PageUnit()
+    local on = s.enabled and pu ~= nil and main:IsVisible() and not EditMode()
+    FadeGame(pu, (on and s.hideGame) and true or false)
+    holder:SetAlpha(on and 1 or 0)
+    if not on then return end
+    Build(s)
+    Place(s)
+    if B.glyphsDirty then Glyphs() end
+    for _, c in ipairs({ dpad, face }) do
+        for _, t in ipairs(c.tiles) do Pressed(t) end
+    end
+    since = since + elapsed
+    if since < STEP then return end
+    since = 0
+    local bar = pu.activeBar
+    local top = pu.actionBars and pu.actionBars.topBar
+    local interactBtn = top and top.Right and top.Right.ActionButton1
+    for i = 1, 8 do
+        local c = i <= 4 and dpad or face
+        local t = c.tiles[(i - 1) % 4 + 1]
+        local native = Native(bar, i)
+        if native then Mirror(t, native, native == interactBtn) else Mirror(t, nil) end
+    end
+    for _, pair in ipairs({ { classL, pu.LeftClassAction }, { classR, pu.RightClassAction } }) do
+        local t, native = pair[1], pair[2]
+        local shown = native ~= nil and native:IsShown() and s.classActions
+        t:SetShown(shown and true or false)
+        if shown then Mirror(t, native) end
+    end
+    Pips(pu)
+end
+
+holder:SetScript("OnUpdate", function(_, elapsed) guard(Tick, elapsed) end)
+
+function B.Apply()
+    local s = IMF.DB("bar")
+    built, placedKey = nil, nil
+    B.glyphsDirty = true
+    holder:SetShown(s.enabled and true or false)
+    if not s.enabled then
+        local pu = PageUnit()
+        FadeGame(pu, false)
+    end
+end
+
+IMF.Glyphs.OnChange(function() B.glyphsDirty = true end)

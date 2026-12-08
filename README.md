@@ -21,6 +21,8 @@ Inspired by (and partly adapted from) [Improved Forever: Immersion](https://gith
   bar with an interrupt shield, debuffs and buffs, who it's targeting, threat, elite / rare, level.
 - **Player and pet frame**: you and your pet in the same look, shaped by where you put it (left,
   middle or right), with health, power, XP and your debuffs.
+- **Gamepad action bar**: the game's gamepad bar in diamonds, centred and docked over your player
+  frame, with glyphs in the style you choose (PlayStation, Xbox, Switch or automatic).
 - **Sidebar**: Immersion's quest cards and world tooltip in one stack you can place anywhere. It
   shows your focused quest (yards, objectives, level), your other tracked quests, and the unit or
   object under the cursor. It grows up or down from its anchor, lined up left or right. Default:
@@ -59,7 +61,7 @@ Nameplates). If EllesmereUI draws nameplates or a quest tracker too, keep only o
 - **Options > AddOns > Immersed Forever** (works with the controller): a page per piece.
 - `/imf unlock`: blue boxes appear; drag them with the touchpad. `/imf lock` when done.
 - `/imf color <setting> <rrggbb>`: any colour you like, e.g. `/imf color compass.questColor 33ccff`.
-- `/imf reset <arrow|compass|cast|plates|target|player|sidebar|all>`
+- `/imf reset <arrow|compass|cast|plates|target|player|bar|sidebar|all>`
 - `/imf sidebar`: collapse / expand the sidebar.
 - `/imf test`: a test cast on the cast bar and nameplates.
 - `/imf arrow`: prints what the arrow points at and why (handy for bug reports).

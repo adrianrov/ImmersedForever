@@ -1,0 +1,167 @@
+-- Controller glyphs, in the style you choose: PlayStation (shapes), Xbox
+-- (letters), Nintendo Switch, or Automatic (what the game detects). On the
+-- Deck with a DualSense the game can read the pad as Steam's Xbox-style one
+-- and switch later; a style picked here holds for everything this addon
+-- draws, whatever the game believes.
+-- The atlas names (the game's own prompts', then its older sets) come from
+-- Improved Forever's Pad.lua (MIT, markgravity).
+local IMF = ImmersedForever
+
+local G = IMF.Module("Glyphs")
+
+G.STYLES = { { "auto", "Automatic (what the game detects)" }, { "playstation", "PlayStation" },
+    { "xbox", "Xbox" }, { "switch", "Nintendo Switch" } }
+
+-- The game's key names to ours
+G.KEY = {
+    PAD1 = "A", PAD2 = "B", PAD3 = "X", PAD4 = "Y",
+    PADLSHOULDER = "LB", PADRSHOULDER = "RB", PADLTRIGGER = "LT", PADRTRIGGER = "RT",
+    PADLSTICK = "LS", PADRSTICK = "RS",
+    PADDUP = "DPAD_UP", PADDDOWN = "DPAD_DOWN", PADDLEFT = "DPAD_LEFT", PADDRIGHT = "DPAD_RIGHT",
+    PADBACK = "BACK", PADFORWARD = "START", PADSOCIAL = "SHARE", PADSYSTEM = "HOME",
+}
+
+local ATLAS = {
+    playstation = {
+        A = { "gamepad-ps-buttoncrox-normal", "Gamepad_Shp_Cross_64" },
+        B = { "gamepad-ps-buttoncircle-normal", "Gamepad_Shp_Circle_64" },
+        X = { "gamepad-ps-buttonsquare-normal", "Gamepad_Shp_Square_64" },
+        Y = { "gamepad-ps-buttontriangle-normal", "Gamepad_Shp_Triangle_64" },
+        LB = { "gamepad-ps-triggerl1-normal", "Gamepad_Shp_LShoulder_64" },
+        RB = { "gamepad-ps-triggerr1-normal", "Gamepad_Shp_RShoulder_64" },
+        LT = { "gamepad-ps-triggerl2-normal", "Gamepad_Shp_LTrigger_64" },
+        RT = { "gamepad-ps-triggerr2-normal", "Gamepad_Shp_RTrigger_64" },
+        LS = { "gamepad-ps-stickl3-normal", "Gamepad_Shp_LStickIn_64" },
+        RS = { "gamepad-ps-stickr3-normal", "Gamepad_Shp_RStickIn_64" },
+        DPAD_UP = { "gamepad-ps-dpadup-normal", "Gamepad_Shp_Up_64" },
+        DPAD_DOWN = { "gamepad-ps-dpaddown-normal", "Gamepad_Shp_Down_64" },
+        DPAD_LEFT = { "gamepad-ps-dpadleft-normal", "Gamepad_Shp_Left_64" },
+        DPAD_RIGHT = { "gamepad-ps-dpadright-normal", "Gamepad_Shp_Right_64" },
+        BACK = { "gamepad-ps-touchpad-normal", "Gamepad_Shp_TouchpadL_64" },
+        START = { "gamepad-ps-options-normal", "Gamepad_Shp_Menu_64" },
+        SHARE = { "gamepad-ps-create-normal", "gamepad-ps-share-normal", "Gamepad_Shp_Share_64" },
+        HOME = { "gamepad-ps-pslogo-normal", "Gamepad_Shp_System_64" },
+    },
+    xbox = {
+        A = { "gamepad-xbox1-buttona-normal", "Gamepad_Ltr_A_64" },
+        B = { "gamepad-xbox1-buttonb-normal", "Gamepad_Ltr_B_64" },
+        X = { "gamepad-xbox1-buttonx-normal", "Gamepad_Ltr_X_64" },
+        Y = { "gamepad-xbox1-buttony-normal", "Gamepad_Ltr_Y_64" },
+        LB = { "gamepad-xbox1-trigger-lb-normal", "Gamepad_Ltr_LShoulder_64" },
+        RB = { "gamepad-xbox1-trigger-rb-normal", "Gamepad_Ltr_RShoulder_64" },
+        LT = { "gamepad-xbox1-trigger-lt-normal", "Gamepad_Ltr_LTrigger_64" },
+        RT = { "gamepad-xbox1-trigger-rt-normal", "Gamepad_Ltr_RTrigger_64" },
+        LS = { "gamepad-xbox1-stick-l3-normal" },
+        RS = { "gamepad-xbox1-stick-r3-normal" },
+        DPAD_UP = { "gamepad-xbox1-dpadup-normal", "Gamepad_Ltr_Up_64" },
+        DPAD_DOWN = { "gamepad-xbox1-dpaddown-normal", "Gamepad_Ltr_Down_64" },
+        DPAD_LEFT = { "gamepad-xbox1-dpadleft-normal", "Gamepad_Ltr_Left_64" },
+        DPAD_RIGHT = { "gamepad-xbox1-dpadright-normal", "Gamepad_Ltr_Right_64" },
+        BACK = { "gamepad-xbox1-view-normal", "Gamepad_Ltr_View_64" },
+        START = { "gamepad-xbox1-menu-normal", "Gamepad_Ltr_Menu_64" },
+        SHARE = { "gamepad-xbox1-share-normal", "Gamepad_Ltr_Share_64" },
+        HOME = { "gamepad-xbox1-xblogo-normal", "Gamepad_Ltr_System_64" },
+    },
+    switch = {
+        -- (Nintendo's letters sit the other way round: the bottom button is B)
+        A = { "gamepad-switch-128x-face-b-normal", "Gamepad_Rev_B_64" },
+        B = { "gamepad-switch-128x-face-a-normal", "Gamepad_Rev_A_64" },
+        X = { "gamepad-switch-128x-face-y-normal", "Gamepad_Rev_Y_64" },
+        Y = { "gamepad-switch-128x-face-x-normal", "Gamepad_Rev_X_64" },
+        LB = { "gamepad-switch-128x-shoulder-l-normal", "Gamepad_Rev_LShoulder_64" },
+        RB = { "gamepad-switch-128x-shoulder-r-normal", "Gamepad_Rev_RShoulder_64" },
+        LT = { "gamepad-switch-128x-zl-normal", "Gamepad_Rev_LTrigger_64" },
+        RT = { "gamepad-switch-128x-zr-normal", "Gamepad_Rev_RTrigger_64" },
+        LS = { "gamepad-switch-128x-stick-l3-normal" },
+        RS = { "gamepad-switch-128x-stick-r3-normal" },
+        DPAD_UP = { "gamepad-switch-128x-dpad-up-normal" },
+        DPAD_DOWN = { "gamepad-switch-128x-dpad-down-normal" },
+        DPAD_LEFT = { "gamepad-switch-128x-dpad-left-normal", "gamepad-switch-128x-dpad-left-default" },
+        DPAD_RIGHT = { "gamepad-switch-128x-dpad-right-normal" },
+        BACK = { "gamepad-switch-128x-minus-normal", "Gamepad_Rev_Minus_64" },
+        START = { "gamepad-switch-128x-plus-normal", "Gamepad_Rev_Plus_64" },
+        SHARE = { "gamepad-switch-128x-capture-normal", "Gamepad_Rev_Capture_64" },
+        HOME = { "gamepad-switch-128x-home-normal", "Gamepad_Rev_Home_64" },
+    },
+}
+local GENERIC = {
+    LB = "Gamepad_Gen_LShoulder_64", RB = "Gamepad_Gen_RShoulder_64",
+    LT = "Gamepad_Gen_LTrigger_64", RT = "Gamepad_Gen_RTrigger_64",
+    LS = "Gamepad_Gen_LStickIn_64", RS = "Gamepad_Gen_RStickIn_64",
+    DPAD_UP = "Gamepad_Gen_Up_64", DPAD_DOWN = "Gamepad_Gen_Down_64",
+    DPAD_LEFT = "Gamepad_Gen_Left_64", DPAD_RIGHT = "Gamepad_Gen_Right_64",
+    BACK = "Gamepad_Gen_Back_64", START = "Gamepad_Gen_Forward_64",
+}
+-- (the game's own style names to ours)
+local FROM_GAME = { Shapes = "playstation", Letters = "xbox", Reverse = "switch", Generic = "xbox" }
+
+local function HasAtlas(name)
+    return C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(name) ~= nil
+end
+
+-- What the game believes the pad is
+function G.Detected()
+    local style
+    local manager = _G.InputDeviceIconSetManager
+    if manager and manager.GetActiveInputDeviceIconSet then
+        local ok, s = pcall(manager.GetActiveInputDeviceIconSet, manager)
+        if ok then style = s end
+    end
+    if not FROM_GAME[style] and C_GamePad and C_GamePad.GetDeviceMappedState then
+        local ok, state = pcall(C_GamePad.GetDeviceMappedState,
+            C_GamePad.GetActiveDeviceID and C_GamePad.GetActiveDeviceID() or nil)
+        if ok and type(state) == "table" then style = state.labelStyle end
+    end
+    return FROM_GAME[style] or "xbox"
+end
+
+-- The style in use: yours, else the detected one
+function G.Style()
+    local set = IMF.DB("glyphs").style
+    if ATLAS[set] then return set end
+    return G.Detected()
+end
+
+-- A key's atlas ("PAD1" or "A"), or nil
+function G.Atlas(key)
+    key = G.KEY[key] or key
+    for _, name in ipairs(ATLAS[G.Style()][key] or {}) do
+        if HasAtlas(name) then return name end
+    end
+    if GENERIC[key] and HasAtlas(GENERIC[key]) then return GENERIC[key] end
+end
+
+-- A key's glyph inside text ("|A:...|a"), or its name when there's no art
+local NAMES = {
+    playstation = { A = "Cross", B = "Circle", X = "Square", Y = "Triangle", LB = "L1", RB = "R1", LT = "L2", RT = "R2",
+        LS = "L3", RS = "R3", BACK = "Touchpad", START = "Options" },
+    xbox = { A = "A", B = "B", X = "X", Y = "Y", LB = "LB", RB = "RB", LT = "LT", RT = "RT", LS = "LS", RS = "RS",
+        BACK = "View", START = "Menu" },
+    switch = { A = "B", B = "A", X = "Y", Y = "X", LB = "L", RB = "R", LT = "ZL", RT = "ZR", LS = "L3", RS = "R3",
+        BACK = "Minus", START = "Plus" },
+}
+function G.Markup(key, size)
+    local atlas = G.Atlas(key)
+    size = size or 16
+    if atlas then return ("|A:%s:%d:%d|a"):format(atlas, size, size) end
+    key = G.KEY[key] or key
+    return "[" .. ((NAMES[G.Style()] or NAMES.xbox)[key] or key) .. "]"
+end
+
+-- Style changes (yours or the game's): whoever draws glyphs listens
+local listeners = {}
+function G.OnChange(fn) listeners[#listeners + 1] = fn end
+local shown
+local function Changed()
+    local now = G.Style()
+    if now == shown then return end
+    shown = now
+    for _, fn in ipairs(listeners) do pcall(fn, now) end
+end
+G.Apply = Changed
+
+local events = CreateFrame("Frame")
+for _, e in ipairs({ "GAME_PAD_ACTIVE_CHANGED", "GAME_PAD_CONNECTED", "GAME_PAD_DISCONNECTED" }) do
+    pcall(events.RegisterEvent, events, e)
+end
+events:SetScript("OnEvent", function() Changed() end)

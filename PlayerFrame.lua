@@ -558,7 +558,13 @@ local function PlaceCast(side)
     icon:SetAlpha(cs.rise)
     spell:ClearAllPoints()
     timer:ClearAllPoints()
-    if side == "right" then
+    local bar = IMF.GamepadBar
+    if bar and bar.docked and side == "center" then
+        -- (the gamepad bar docked over the frame: the icon rises into the gap
+        -- between its diamonds; its name over it, its time at its corner)
+        spell:SetPoint("BOTTOM", icon, "TOP", 0, 4)
+        timer:SetPoint("TOPLEFT", icon, "BOTTOMRIGHT", -6, 8)
+    elseif side == "right" then
         spell:SetPoint("RIGHT", icon, "LEFT", -12, 0)
         timer:SetPoint("LEFT", icon, "RIGHT", 10, 0)
     else

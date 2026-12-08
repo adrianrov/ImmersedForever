@@ -418,6 +418,8 @@ local function Tab(s, hidden)
     local n = C_QuestLog and C_QuestLog.GetNumQuestWatches and C_QuestLog.GetNumQuestWatches()
     if IMF.Number(n) and n > count then count = n end
     local text = hidden and (("+  Show quests (%d)"):format(count)) or "-  Hide quests"
+    -- (the View button's glyph first, in your glyph style, when it toggles)
+    if s.toggleChord ~= "none" and IMF.Glyphs then text = IMF.Glyphs.Markup("PADBACK", 14) .. " " .. text end
     if tabText:GetText() ~= text then
         tabText:SetText(text)
         local w = (tabText:GetStringWidth() or 60) + 30

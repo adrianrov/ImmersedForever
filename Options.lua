@@ -121,6 +121,9 @@ function O.Build()
     Checkbox(root, "target", "enabled", "Target frame", "Your target's health, power, cast, buffs and debuffs.")
     Checkbox(root, "player", "enabled", "Player and pet frame", "You and your pet in the target frame's look.")
     Checkbox(root, "sidebar", "enabled", "Sidebar", "Your quests and the world tooltip as cards, anywhere on screen.")
+    Dropdown(root, "glyphs", "style", "Controller glyphs", IMF.Glyphs.STYLES,
+        "Which button art this addon draws. Automatic follows the game, which can read a DualSense on the Deck as Xbox.")
+    Checkbox(root, "bar", "enabled", "Gamepad action bar", "The game's gamepad bar in diamonds, centred.")
     Checkbox(root, "general", "auraTooltips", "Tooltips when hovering buff icons",
         "Off: our buff and debuff icons ignore the mouse, so a parked cursor never pops their tooltip.")
     Header(rootLayout, "/imf unlock: drag pieces with the touchpad. /imf color: any colour. /imf reset all.")
@@ -292,6 +295,22 @@ function O.Build()
         return list
     end)
     Position(cat, layout, "player")
+
+    -- Gamepad bar
+    cat, layout = Settings.RegisterVerticalLayoutSubcategory(root, "Gamepad bar")
+    Checkbox(cat, "bar", "dock", "Dock over the player frame",
+        "Sits centred right over your frame and follows it. Dragging it with /imf unlock undocks it.")
+    Slider(cat, "bar", "dockGap", "Space over the frame", -40, 60, 1)
+    Checkbox(cat, "bar", "hideGame", "Hide the game's gamepad bar", "Ours only shows: the game's still does every press.")
+    Header(layout, "Look")
+    Slider(cat, "bar", "faceSize", "Face button size", 20, 60, 1)
+    Slider(cat, "bar", "dpadSize", "D-pad size", 16, 60, 1)
+    Slider(cat, "bar", "gap", "Gap in the middle", 0, 300, 2, "Room between the diamonds, where your cast's icon rises.")
+    Checkbox(cat, "bar", "glyphs", "Button glyphs")
+    Checkbox(cat, "bar", "cooldownText", "Cooldown time on the icons")
+    Checkbox(cat, "bar", "classActions", "Class actions (L1 + L2, R1 + R2)")
+    Header(layout, "Glyph style: on the main Immersed Forever page")
+    Position(cat, layout, "bar")
 
     -- Sidebar
     cat, layout = Settings.RegisterVerticalLayoutSubcategory(root, "Sidebar")
