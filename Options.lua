@@ -121,6 +121,8 @@ function O.Build()
     Checkbox(root, "target", "enabled", "Target frame", "Your target's health, power, cast, buffs and debuffs.")
     Checkbox(root, "player", "enabled", "Player and pet frame", "You and your pet in the target frame's look.")
     Checkbox(root, "sidebar", "enabled", "Sidebar", "Your quests and the world tooltip as cards, anywhere on screen.")
+    Checkbox(root, "general", "auraTooltips", "Tooltips when hovering buff icons",
+        "Off: our buff and debuff icons ignore the mouse, so a parked cursor never pops their tooltip.")
     Header(rootLayout, "/imf unlock: drag pieces with the touchpad. /imf color: any colour. /imf reset all.")
 
     -- Quest arrow
@@ -246,6 +248,8 @@ function O.Build()
     Header(layout, "Numbers")
     Checkbox(cat, "player", "healthNumbers", "Health numbers")
     Checkbox(cat, "player", "healthPercent", "Health percent")
+    Dropdown(cat, "player", "hpPctPos", "Health percent goes", { { "numbers", "Beside the health numbers" },
+        { "end", "At the line's far end" } })
     Checkbox(cat, "player", "showPower", "Mana / rage / energy line")
     Checkbox(cat, "player", "powerNumbers", "Power numbers")
     Dropdown(cat, "player", "numberLabels", "Labels on the numbers", { { "none", "None (814 / 814)" },
@@ -267,6 +271,15 @@ function O.Build()
         { "debuffsLeft", "Debuffs left, buffs right" } })
     Dropdown(cat, "player", "auraAt", "At a side of the screen", { { "top", "Over the frame" }, { "bottom", "Under the frame" } })
     Dropdown(cat, "player", "auraOrder", "Nearer the frame", { { "debuffsNear", "Debuffs" }, { "buffsNear", "Buffs" } })
+    Dropdown(cat, "player", "auraAxis", "Orientation", { { "horizontal", "Horizontal (rows)" },
+        { "vertical", "Vertical (columns)" } })
+    Dropdown(cat, "player", "auraGrowX", "Grow sideways", { { "auto", "Auto (away from the portrait)" },
+        { "left", "To the left" }, { "right", "To the right" } })
+    Dropdown(cat, "player", "auraGrowY", "Grow up or down", { { "auto", "Auto (away from the frame)" },
+        { "up", "Up" }, { "down", "Down" } })
+    Slider(cat, "player", "auraSpacing", "Space between icons", 0, 12, 1)
+    Slider(cat, "player", "auraPerLine", "Icons per line", 2, 16, 1)
+    Slider(cat, "player", "auraMax", "Most icons", 2, 32, 1)
     Header(layout, "Flair")
     Checkbox(cat, "player", "showPet", "Your pet")
     Checkbox(cat, "player", "heartbeat", "Heartbeat on low health", "The portrait's rim beats red under 30% health.")

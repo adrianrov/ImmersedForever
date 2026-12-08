@@ -11,7 +11,7 @@ local ADDON = ...
 local IMF = {}
 _G.ImmersedForever = IMF
 IMF.name = ADDON or "ImmersedForever"
-IMF.version = "0.6.0"
+IMF.version = "0.7.0"
 
 ---------------------------------------------------------------------------
 -- Settings
@@ -60,6 +60,8 @@ IMF.DEFAULTS = {
         numberLabels = "short", xpText = "both", showRested = true,
         namePos = "top", nameFormat = "first",
         auraSides = "buffsLeft", auraAt = "top", auraOrder = "debuffsNear", hideGameAuras = false,
+        auraAxis = "horizontal", auraGrowX = "auto", auraGrowY = "auto", auraSpacing = 3, auraPerLine = 8,
+        hpPctPos = "numbers",
         castInFrame = true, heartbeat = true, zzz = true,
     },
     sidebar = {
@@ -71,6 +73,7 @@ IMF.DEFAULTS = {
         tooltip = true,
         titleFont = "morpheus", titleSize = 20, textFont = "friz", textSize = 13,
     },
+    general = { auraTooltips = false },
     custom = {},   -- custom colours set with /imf color: key -> { r, g, b }
 }
 
@@ -271,9 +274,13 @@ end
 -- (the debuff border's art has empty padding round it: drawn at 40/30 of the
 -- icon its inner edge meets the icon's, as Improved Forever sizes it)
 local BORDER_OUT = 40 / 30
+IMF.auraButtons = {}
 local function StyleAura(size, harmful)
     return function(b)
         b:SetSize(size, size)
+        -- (no tooltip under a parked cursor unless asked: General > tooltips)
+        IMF.auraButtons[#IMF.auraButtons + 1] = b
+        pcall(b.EnableMouse, b, IMF.DB("general").auraTooltips and true or false)
         local back = b:CreateTexture(nil, "BACKGROUND")
         back:SetAllPoints()
         back:SetColorTexture(0, 0, 0, 0.9)
@@ -314,7 +321,7 @@ local function StyleAura(size, harmful)
     end
 end
 
-function IMF.AuraRow(p, filter, size, max)
+function IMF.AuraRow(p, filter, size, max, spacing)
     if not (AuraContainerSortMethod and AuraContainerSortDirection) then return nil end
     local ok, c = pcall(CreateFrame, "AuraContainer", nil, p, "CustomAuraContainerTemplate")
     if not (ok and c) then return nil end
@@ -322,11 +329,47 @@ function IMF.AuraRow(p, filter, size, max)
         maxFrameCount = max,
         sortMethod = AuraContainerSortMethod.Expiration,
         sortDirection = AuraContainerSortDirection.Reverse,
-        layout = { elementSpacing = 2, groupSpacing = 0, elementWidth = size, elementHeight = size },
+        layout = { elementSpacing = spacing or 2, lineSpacing = spacing or 2, groupSpacing = 0,
+            elementWidth = size, elementHeight = size },
         initializeFrame = StyleAura(size, filter:find("HARMFUL") ~= nil),
     })
     c:Hide()
     return c
+end
+
+-- How a row flows (the container's flow layout): `axis` "horizontal" or
+-- "vertical", growing `growX` "left" / "right" and `growY` "up" / "down"
+-- from its corner (that corner is returned, to anchor the row by), `perLine`
+-- icons before it wraps. The directions' names are read from the game's own
+-- tables; without them the row keeps the game's default flow.
+local function EnumValue(tbl, names)
+    if type(tbl) ~= "table" then return nil end
+    for _, want in ipairs(names) do
+        for k, v in pairs(tbl) do
+            if type(k) == "string" and k:lower() == want then return v end
+        end
+    end
+end
+local DIR_NAMES = {
+    right = { "right", "forward", "positive", "normal" }, left = { "left", "reverse", "backward", "negative" },
+    down = { "down", "forward", "positive", "normal" }, up = { "up", "reverse", "backward", "negative" },
+}
+function IMF.AuraFlow(c, axis, growX, growY, perLine, size, spacing)
+    local corner = (growY == "up" and "BOTTOM" or "TOP") .. (growX == "left" and "RIGHT" or "LEFT")
+    if not c then return corner end
+    local key = table.concat({ axis, growX, growY, perLine or 0, size or 0, spacing or 0 }, "|")
+    if c.flowKey == key then return corner end
+    c.flowKey = key
+    local util = _G.AnchorUtil
+    local ax = util and EnumValue(util.FlowLayoutAxis, { axis == "vertical" and "vertical" or "horizontal" })
+    local dirs = util and util.FlowDirection
+    local h, v = EnumValue(dirs, DIR_NAMES[growX == "left" and "left" or "right"]),
+        EnumValue(dirs, DIR_NAMES[growY == "up" and "up" or "down"])
+    if ax ~= nil then pcall(c.SetFlowLayoutAxis, c, ax) end
+    if h ~= nil and v ~= nil then pcall(c.SetFlowLayoutGrowthDirection, c, h, v) end
+    pcall(c.SetFlowLayoutAnchorPoint, c, corner)
+    if perLine and size then pcall(c.SetFlowLayoutMaximumLineSize, c, perLine * (size + (spacing or 2))) end
+    return corner
 end
 
 -- A row shown for `unit` or hidden (unit nil). `fresh`: the token now names
@@ -380,6 +423,20 @@ function IMF.Fade(region, hide)
     end
 end
 
+-- A game frame hidden while any of several reasons wants it so (the sidebar
+-- drawing the world tooltip, a hidden buff icon's tooltip...)
+local reasons = {}
+function IMF.FadeFor(region, reason, on)
+    if not region then return end
+    local r = reasons[region]
+    if not r then
+        r = {}
+        reasons[region] = r
+    end
+    r[reason] = on and true or nil
+    IMF.Fade(region, next(r) ~= nil)
+end
+
 ---------------------------------------------------------------------------
 -- Modules: each registers Apply() (settings changed) and runs after login
 ---------------------------------------------------------------------------
@@ -392,6 +449,8 @@ function IMF.Module(name)
 end
 
 function IMF.ApplyAll()
+    local mouse = IMF.DB("general").auraTooltips and true or false
+    for _, b in ipairs(IMF.auraButtons) do pcall(b.EnableMouse, b, mouse) end
     for _, m in ipairs(IMF.modules) do
         if m.Apply then
             local ok, err = pcall(m.Apply)

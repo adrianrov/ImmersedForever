@@ -259,13 +259,16 @@ local function Layout()
     cast:SetWidth(W * 0.6)
     -- the auras over the line: debuffs from the left end, buffs from the diamond's right
     perHalf = math.max(1, math.floor((half - 4) / (math.max(s.auraSize, s.auraSize) + 2)))
+    -- (mirrored: debuffs growing left from the diamond, buffs growing right)
     if debuffs then
+        local corner = IMF.AuraFlow(debuffs, "horizontal", "left", "up", perHalf, s.auraSize, 2)
         debuffs:ClearAllPoints()
-        debuffs:SetPoint("TOPLEFT", axis, "CENTER", -W / 2, ACROSS / 2 + 2 + s.auraSize)
+        debuffs:SetPoint(corner, axis, "CENTER", -(RADIUS + 4), ACROSS / 2 + 2)
     end
     if buffs then
+        local corner = IMF.AuraFlow(buffs, "horizontal", "right", "up", perHalf, s.auraSize, 2)
         buffs:ClearAllPoints()
-        buffs:SetPoint("TOPLEFT", axis, "CENTER", RADIUS + 4, ACROSS / 2 + 2 + s.auraSize)
+        buffs:SetPoint(corner, axis, "CENTER", RADIUS + 4, ACROSS / 2 + 2)
     end
     frame:SetHeight(top + ACROSS + 12 + s.nameSize + small + 4 + 24)
 end

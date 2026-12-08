@@ -269,6 +269,35 @@ local function Percent(fs, unit)
     if Number(v) and Number(m) and m > 0 then fs:SetFormattedText("%.0f%%", v / m * 100) else fs:SetText("") end
 end
 
+-- The health's words: the numbers, and the percent beside them ("numbers")
+-- or at the line's far end ("end"); one string when together (the values
+-- can be secret: SetFormattedText takes them as they are)
+local function HealthText(self, unit, value, max, s, label)
+    local pct
+    local curve = CurveConstants and CurveConstants.ScaleTo100
+    if curve and UnitHealthPercent then
+        local ok, v = pcall(UnitHealthPercent, unit, true, curve)
+        if ok then pct = v end
+    end
+    if pct == nil and Number(value) and Number(max) and max > 0 then pct = value / max * 100 end
+    local together = s.hpPctPos ~= "end"
+    if s.healthNumbers and together and s.healthPercent and pct ~= nil then
+        local fmt = (label and (label .. " ") or "") .. "%s / %s   %.0f%%"
+        if Try(self.hpNum.SetFormattedText, self.hpNum, fmt, Short(value), Short(max), pct) then
+            self.hpPct:SetText("")
+            return
+        end
+    end
+    if s.healthNumbers then Numbers(self.hpNum, value, max, label)
+    elseif together and s.healthPercent then
+        -- (no numbers: the percent takes their place, by the diamond)
+        if not (pct ~= nil and Try(self.hpNum.SetFormattedText, self.hpNum, "%.0f%%", pct)) then self.hpNum:SetText("") end
+        self.hpPct:SetText("")
+        return
+    else self.hpNum:SetText("") end
+    if s.healthPercent and not together then Percent(self.hpPct, unit) else self.hpPct:SetText("") end
+end
+
 local function Label(s, short, long)
     if s.numberLabels == "short" then return short end
     if s.numberLabels == "long" then return long end
@@ -291,10 +320,12 @@ function Block:Refresh(unit, s)
     if dead then
         self.hpNum:SetText(DEAD or "Dead")
         self.hpPct:SetText("")
-    else
-        if s.healthNumbers and not pet then Numbers(self.hpNum, value, max, Label(s, "HP", "Health"))
-        else self.hpNum:SetText("") end
+    elseif pet then
+        self.hpNum:SetText("")
         if s.healthPercent then Percent(self.hpPct, unit) else self.hpPct:SetText("") end
+    else
+        HealthText(self, unit, value, max, s, Label(s, "HP", "Health"))
+        self.hpNum:SetTextColor(r, g, b)
     end
     -- power
     local hasPower = false
@@ -428,33 +459,31 @@ local function Heartbeat(s)
     glow:SetAlpha((Number(v) and Number(m) and m > 0 and v / m < 0.3) and 0.85 or 0)
 end
 
+-- (the z's: moved by hand each frame, each on its own phase, so nothing
+-- snaps back between steps; in the frame's plain font with an outline)
 local zzz = CreateFrame("Frame", nil, you.tile)
 zzz:SetSize(1, 1)
-zzz:SetPoint("CENTER", you.tile, "TOPRIGHT", 2, 2)
+zzz:SetPoint("CENTER", you.tile, "TOPRIGHT", 0, 0)
 zzz:Hide()
-for i, ch in ipairs({ "z", "z", "Z" }) do
-    local z = IMF.Text(zzz, IMF.FONT, 9 + i * 2)
-    z:SetText(ch)
+local Z_LIFE, Z_RISE_X, Z_RISE_Y = 2.4, 14, 24
+local zs = {}
+for i = 1, 3 do
+    local z = IMF.Text(zzz, IMF.FONT_PLAIN, 9 + i * 2, "OUTLINE")
+    z:SetText(i == 3 and "Z" or "z")
     z:SetTextColor(STATE.resting[1], STATE.resting[2], STATE.resting[3])
-    z:SetPoint("CENTER")
-    z:SetAlpha(0)
-    local g = z:CreateAnimationGroup()
-    local move = g:CreateAnimation("Translation")
-    move:SetOffset(12, 22)
-    move:SetDuration(2.4)
-    move:SetStartDelay((i - 1) * 0.8)
-    local fadeIn = g:CreateAnimation("Alpha")
-    fadeIn:SetFromAlpha(0)
-    fadeIn:SetToAlpha(0.9)
-    fadeIn:SetDuration(0.5)
-    fadeIn:SetStartDelay((i - 1) * 0.8)
-    local fadeOut = g:CreateAnimation("Alpha")
-    fadeOut:SetFromAlpha(0.9)
-    fadeOut:SetToAlpha(0)
-    fadeOut:SetDuration(0.8)
-    fadeOut:SetStartDelay((i - 1) * 0.8 + 1.6)
-    g:SetLooping("REPEAT")
-    g:Play()
+    zs[i] = { fs = z, offset = (i - 1) * Z_LIFE / 3 }
+end
+local zClock = 0
+local function ZzzTick(elapsed)
+    if not zzz:IsShown() then return end
+    zClock = zClock + elapsed
+    for _, z in ipairs(zs) do
+        local t = ((zClock + z.offset) % Z_LIFE) / Z_LIFE
+        local a = math.min(1, t / 0.2) * math.min(1, (1 - t) / 0.35)
+        z.fs:ClearAllPoints()
+        z.fs:SetPoint("CENTER", zzz, "CENTER", Z_RISE_X * t + 2 * math.sin(t * 6.28), Z_RISE_Y * t)
+        z.fs:SetAlpha(0.9 * a)
+    end
 end
 
 ---------------------------------------------------------------------------
@@ -583,16 +612,16 @@ end
 local debuffs, buffs
 local function Rows(s)
     local size = s.auraSize
-    if s.debuffs and (debuffs == nil or debuffs.size ~= size) then
+    if s.debuffs and (debuffs == nil or debuffs.size ~= size or debuffs.spacing ~= s.auraSpacing) then
         if debuffs then debuffs:Hide() end
-        debuffs = IMF.AuraRow(frame, "HARMFUL", size, s.auraMax) or false
-        if debuffs then debuffs.size = size end
+        debuffs = IMF.AuraRow(frame, "HARMFUL", size, s.auraMax, s.auraSpacing) or false
+        if debuffs then debuffs.size, debuffs.spacing = size, s.auraSpacing end
         frame.auraKey = nil
     end
-    if s.buffs and (buffs == nil or buffs.size ~= size) then
+    if s.buffs and (buffs == nil or buffs.size ~= size or buffs.spacing ~= s.auraSpacing) then
         if buffs then buffs:Hide() end
-        buffs = IMF.AuraRow(frame, "HELPFUL", size, s.auraMax) or false
-        if buffs then buffs.size = size end
+        buffs = IMF.AuraRow(frame, "HELPFUL", size, s.auraMax, s.auraSpacing) or false
+        if buffs then buffs.size, buffs.spacing = size, s.auraSpacing end
         frame.auraKey = nil
     end
 end
@@ -614,39 +643,56 @@ local function AuraRoom(s, side)
     if n == 0 then return 0 end
     if side == "center" then return s.auraSize + 10 end
     if s.auraAt == "bottom" then return 0 end
-    return n * (s.auraSize + 4) + 6
+    return n * (s.auraSize + s.auraSpacing + 2) + 6
+end
+
+-- (which way a row grows: "auto" away from the diamond, and away from the
+-- frame vertically: up when over it, down when under it)
+local function Grow(s, awayX, awayY)
+    local gx = s.auraGrowX == "auto" and awayX or s.auraGrowX
+    local gy = s.auraGrowY == "auto" and awayY or s.auraGrowY
+    return gx, gy
+end
+
+local function Anchor(row, s, gx, gy, x, y)
+    local corner = IMF.AuraFlow(row, s.auraAxis, gx, gy, s.auraPerLine, s.auraSize, s.auraSpacing)
+    row:ClearAllPoints()
+    row:SetPoint(corner, frame, "TOPLEFT", x, y)
 end
 
 local function PlaceAuras(s, side, W, blockH, top)
     local key = table.concat({ side, W, s.auraSize, tostring(debuffs), tostring(buffs), tostring(s.debuffs),
-        tostring(s.buffs), tostring(s.auraSides), tostring(s.auraAt), tostring(s.auraOrder), blockH, top }, "|")
+        tostring(s.buffs), tostring(s.auraSides), tostring(s.auraAt), tostring(s.auraOrder), blockH, top,
+        tostring(s.auraAxis), tostring(s.auraGrowX), tostring(s.auraGrowY), s.auraSpacing, s.auraPerLine }, "|")
     if frame.auraKey == key then return end
     frame.auraKey = key
     local size = s.auraSize
+    local gap = s.auraSpacing + 2
     if side == "center" then
-        -- (each side over its half of the line)
+        -- (each side on its half of the line, growing outward from the diamond)
         local leftRow, rightRow = buffs, debuffs
         if s.auraSides == "debuffsLeft" then leftRow, rightRow = debuffs, buffs end
-        -- (sitting on the line, clear of the cast line, beside the diamond)
-        local y = -(top + you.across / 2) + 9 + size
+        local y = -(top + you.across / 2) + 9
         if leftRow then
-            leftRow:ClearAllPoints()
-            leftRow:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, y)
+            local gx, gy = Grow(s, "left", "up")
+            Anchor(leftRow, s, gx, gy, gx == "left" and (W / 2 - you.radius - 4) or 0, y)
         end
         if rightRow then
-            rightRow:ClearAllPoints()
-            rightRow:SetPoint("TOPLEFT", frame, "TOPLEFT", W / 2 + you.radius + 4, y)
+            local gx, gy = Grow(s, "right", "up")
+            Anchor(rightRow, s, gx, gy, gx == "right" and (W / 2 + you.radius + 4) or W, y)
         end
         return
     end
-    local x = side == "left" and (you.across + 4) or 0
+    -- (at a side: from the diamond's side of the frame, growing away from it)
+    local awayX = side == "left" and "right" or "left"
+    local x = side == "left" and (you.across + 4) or (W - you.across - 4)
     for i, row in ipairs(Listed(s)) do
-        row:ClearAllPoints()
         if s.auraAt == "bottom" then
-            row:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -(blockH + 2 + (i - 1) * (size + 4)))
+            local gx, gy = Grow(s, awayX, "down")
+            Anchor(row, s, gx, gy, x, -(blockH + 2 + (i - 1) * (size + gap)))
         else
-            -- (the nearest row just over the diamond, the next over it)
-            row:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -top + 4 + (i - 1) * (size + 4) + size)
+            local gx, gy = Grow(s, awayX, "up")
+            Anchor(row, s, gx, gy, x, -top + 4 + (i - 1) * (size + gap))
         end
     end
 end
@@ -695,6 +741,10 @@ local function Refresh()
     IMF.AuraShow(buffs or nil, s.buffs and "player" or nil)
     Heartbeat(s)
     zzz:SetShown(s.zzz and IsResting and IsResting() and not IMF.InCombat() and true or false)
+    if zzz.font ~= s.font then
+        zzz.font = s.font
+        for i, z in ipairs(zs) do IMF.SetFont(z.fs, IMF.FontFile(s.font), 9 + i * 2, "OUTLINE") end
+    end
 end
 
 local guard = IMF.Guard("The player frame")
@@ -707,6 +757,7 @@ frame:SetScript("OnUpdate", function(_, elapsed)
             Refresh()
         end
         CastTick(elapsed, shownSide)
+        ZzzTick(elapsed)
     end)
 end)
 
@@ -736,7 +787,34 @@ local function GameAuras(hide)
     for _, f in ipairs({ _G.BuffFrame, _G.DebuffFrame, _G.TemporaryEnchantFrame }) do IMF.Fade(f, hide) end
 end
 
+-- (with the game's buffs hidden, a tooltip of one of its icons, under a parked
+-- cursor, is hidden too: only read who owns the tooltip, never touched)
+local GAME_AURAS = {}
+local function OwnedByGameAuras(owner)
+    for _ = 1, 5 do
+        if not owner then return false end
+        if GAME_AURAS[owner] then return true end
+        local ok, parent = pcall(owner.GetParent, owner)
+        owner = ok and parent or nil
+    end
+    return false
+end
+local tipWatch = CreateFrame("Frame")
+tipWatch:SetScript("OnUpdate", function()
+    local s = IMF.DB("player")
+    local hide = false
+    if s.enabled and s.hideGameAuras and GameTooltip and GameTooltip:IsShown() then
+        local ok, owner = pcall(GameTooltip.GetOwner, GameTooltip)
+        hide = ok and OwnedByGameAuras(owner) or false
+    end
+    if hide ~= tipWatch.hidden then
+        tipWatch.hidden = hide
+        IMF.FadeFor(GameTooltip, "gameAuras", hide)
+    end
+end)
+
 function P.Apply()
+    for _, f in ipairs({ _G.BuffFrame, _G.DebuffFrame, _G.TemporaryEnchantFrame }) do GAME_AURAS[f] = true end
     local s = IMF.DB("player")
     if not s.placed then DefaultPlace(s) end
     IMF.Place(frame, "player")

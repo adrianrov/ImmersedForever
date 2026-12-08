@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.0
+- Fix: the resting z's no longer flicker. They're now moved by hand each frame instead of by animation steps that snapped back between phases, and they use the frame's plain font with an outline.
+- Player frame: the health percent sits beside the health numbers by default ("HP 814 / 814   100%", in your health colour), so it can't be mistaken for power. The old place at the line's far end is still an option.
+- Fix: stray buff tooltips. Our buff and debuff icons ignore the mouse by default, so a parked gamepad cursor can't pop their tooltip (General: "Tooltips when hovering buff icons" turns them back on). With "Hide the game's buffs and debuffs" on, a tooltip from one of the game's hidden icons is hidden too.
+- Player frame buffs and debuffs: orientation (rows or columns), which way they grow sideways and up or down (Auto: away from the portrait and away from the frame), space between icons, icons per line, and most icons. In the middle, the two sides now grow outward from the portrait.
+- Target frame: debuffs grow left from the portrait and buffs grow right, mirrored.
+
 ## 0.6.0
 - Player frame: your casts can live on it ("Show your casts on this frame", on by default). A cast line lights over your health line, the spell's icon rises out of your portrait with its name beside it and the time left, and sinks back when the cast ends. The bar turns grey when the cast can't be interrupted and red when it's interrupted. The separate cast bar steps aside while this is on.
 - Player frame: labels on the numbers: none, short (HP / MP / RP / EP) or long (Health / Mana / Rage / Energy).

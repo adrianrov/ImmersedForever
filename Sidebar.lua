@@ -319,7 +319,7 @@ local tipFaded = false
 local function FadeGameTip(on)
     if on == tipFaded then return end
     tipFaded = on
-    IMF.Fade(GameTooltip, on)
+    IMF.FadeFor(GameTooltip, "sidebar", on)
 end
 
 local function TipContent(s, off)
