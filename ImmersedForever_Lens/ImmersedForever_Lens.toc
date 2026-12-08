@@ -1,0 +1,23 @@
+## Interface: 16001, 16002, 16003, 16100, 16101, 16200
+## Title: Immersed Forever: Lens
+## Notes: The HUD for Immersed Forever, built for the controller: a quest arrow, a compass with your quests and party, a cast bar, nameplates that turn detailed in combat, a target frame, a player and pet frame, a centred gamepad action bar, and a sidebar with your quests and the world tooltip.
+## Author: adrianrov
+## Version: 0.9.0
+## Dependencies: ImmersedForever
+## X-License: MIT
+## X-Website: https://github.com/adrianrov/ImmersedForever
+## X-AddonProvider: github
+
+Lens.lua
+Geo.lua
+Gem.lua
+QuestArrow.lua
+Compass.lua
+CastBar.lua
+Nameplates.lua
+TargetFrame.lua
+PlayerFrame.lua
+GamepadBar.lua
+Card.lua
+Sidebar.lua
+LensOptions.lua

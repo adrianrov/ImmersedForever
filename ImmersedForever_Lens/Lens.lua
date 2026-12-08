@@ -1,0 +1,351 @@
+-- Immersed Forever: Lens, the HUD. A quest arrow, a compass, a cast bar
+-- placed for the gamepad layout, nameplates, a target frame, a player and
+-- pet frame, a centred gamepad action bar and a sidebar with your quests and
+-- the world tooltip. Built on the Immersed Forever core (needs it).
+local IMF = ImmersedForever
+local Secret = IMF.Secret
+
+IMF.Lens = IMF.Component({ key = "lens", title = "Lens", addon = "ImmersedForever_Lens",
+    notes = "The HUD: arrow, compass, cast bar, nameplates, frames, gamepad bar, sidebar." })
+
+---------------------------------------------------------------------------
+-- Settings
+---------------------------------------------------------------------------
+IMF.RegisterDefaults({
+    arrow = {
+        enabled = true, x = 0, y = 250, scale = 1.0,
+        colorMode = "direction",  -- "direction" (green ahead -> red behind) or "fixed"
+        color = "gold", textColor = "gold",
+        showName = true, showYards = true, combatSmall = true, useTracked = true,
+        font = "morpheus", nameSize = 15, yardsSize = 14, background = false, flourish = true,
+    },
+    compass = {
+        enabled = true, x = 0, y = 330, width = 440, scale = 1.0, fov = 180,
+        bgAlpha = 0.55, tickColor = "white", letterColor = "gold",
+        questColor = "gold", otherQuestColor = "white", partyColor = "class",
+        showOtherQuests = true, showParty = true, showPartyNames = true, showDistance = true,
+        hideInCombat = false, runes = true, facingGlow = true,
+    },
+    cast = {
+        enabled = true, x = 0, y = -150, width = 340, scale = 1.0, matchTarget = true,
+        castColor = "gold", channelColor = "green", textColor = "gold",
+        showName = true, showTimer = true, hideGame = true,
+    },
+    plates = {
+        enabled = true, combatLook = "combat",  -- "combat", "always", "never"
+        width = 130, scale = 1.0, nameSize = 15,
+        healthText = true, power = true, cast = true,
+        debuffs = true, debuffsMineOnly = true, buffs = true,
+        classColors = true, friendlyBars = false,
+        font = "friz", outline = "OUTLINE",
+    },
+    target = {
+        enabled = true, x = 0, y = 170, scale = 1.0, width = 340, showFor = "all", hideGame = true,
+        font = "friz", outline = "", nameSize = 15, lineHeight = 5, compactInCombat = true, shimmer = true,
+        nameFormat = "first",
+        healthNumbers = true, healthPercent = true, showPower = true, powerNumbers = true, showCast = true,
+        showToT = true, showThreat = true,
+        debuffs = true, debuffsMineOnly = false, buffs = true, auraSize = 22, auraMax = 8,
+    },
+    player = {
+        enabled = true, x = 0, y = 0, placed = false, scale = 1.0, width = 300, align = "auto", hideGame = true,
+        font = "friz", outline = "", showName = false, healthNumbers = true, healthPercent = true,
+        showPower = true, powerNumbers = true, showXP = true, showPet = true,
+        debuffs = true, buffs = true, auraSize = 22, auraMax = 8,
+        numberLabels = "short", xpText = "both", showRested = true,
+        namePos = "top", nameFormat = "first",
+        auraSides = "buffsLeft", auraAt = "top", auraOrder = "debuffsNear", hideGameAuras = false,
+        auraAxis = "horizontal", auraGrowX = "auto", auraGrowY = "auto", auraSpacing = 3, auraPerLine = 8,
+        hpPctPos = "numbers",
+        castInFrame = true, heartbeat = true, zzz = true,
+    },
+    sidebar = {
+        enabled = true, x = 0, y = 0, placed = false, scale = 1.0,
+        align = "right", grow = "up", gap = 14, deco = "left", minWidth = 240, tooltipAt = "top",
+        collapsed = false, showTab = true, tabOnlyCollapsed = false, toggleChord = "view_double", maxWidth = 360, overflow = "wrap", sameWidth = true, flourish = true,
+        collapseInCombat = false, tooltipWhenCollapsed = true,
+        quests = true, allObjectives = true, showDistance = true, maxLines = 16, hideGameTracker = true,
+        tooltip = true,
+        titleFont = "morpheus", titleSize = 20, textFont = "friz", textSize = 13,
+    },
+    general = { auraTooltips = false },
+    bar = {
+        enabled = true, dock = true, dockGap = 4, x = 0, y = -250, scale = 1.0,
+        faceSize = 32, dpadSize = 32, spacing = 4, glyphSize = 36, iconFit = 0.62, gap = 60,
+        glyphs = true, emptyGlyphs = true, triggers = true, cooldownText = true, classActions = true,
+        hideGame = true,  -- (layout: set by the login step below, never a default)
+    },
+})
+
+IMF.ColorSettings({
+    "arrow.color", "arrow.textColor",
+    "compass.tickColor", "compass.letterColor", "compass.questColor", "compass.otherQuestColor", "compass.partyColor",
+    "cast.castColor", "cast.channelColor", "cast.textColor",
+})
+
+BINDING_HEADER_IMMERSEDFOREVER = "Immersed Forever"
+BINDING_NAME_IMMERSEDFOREVER_TOGGLESIDEBAR = "Collapse / expand the sidebar"
+
+-- Your casts drawn on your player frame (the cast bar steps aside)
+function IMF.CastInFrame()
+    local p = IMF.DB("player")
+    return p and p.enabled and p.castInFrame and true or false
+end
+
+---------------------------------------------------------------------------
+-- Auras (shared by the nameplates and the target frame)
+---------------------------------------------------------------------------
+-- (the debuff border's art has empty padding round it: drawn at 40/30 of the
+-- icon its inner edge meets the icon's, as Improved Forever sizes it)
+local BORDER_OUT = 40 / 30
+IMF.auraButtons = {}
+IMF.ownAura = {}
+local function StyleAura(size, harmful)
+    return function(b)
+        b:SetSize(size, size)
+        -- (known as ours: its tooltip hidden while you play on the controller,
+        -- the icon still clickable; IMF tooltip watch below)
+        IMF.auraButtons[#IMF.auraButtons + 1] = b
+        IMF.ownAura[b] = true
+        local back = b:CreateTexture(nil, "BACKGROUND")
+        back:SetAllPoints()
+        back:SetColorTexture(0, 0, 0, 0.9)
+        local icon = b:CreateTexture(nil, "ARTWORK")
+        icon:SetPoint("TOPLEFT", 1, -1)
+        icon:SetPoint("BOTTOMRIGHT", -1, 1)
+        icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        local count = b:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+        count:SetPoint("BOTTOMRIGHT", 2, -1)
+        local time = b:CreateFontString(nil, "OVERLAY")
+        time:SetFont(STANDARD_TEXT_FONT, math.max(8, math.floor(size * 0.45)), "OUTLINE")
+        time:SetPoint("CENTER", b, "CENTER", 0, 0)
+        -- (the time left as a dark sweep, as the game's own buttons show it)
+        pcall(function()
+            local sweep = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate")
+            sweep:SetPoint("TOPLEFT", 1, -1)
+            sweep:SetPoint("BOTTOMRIGHT", -1, 1)
+            sweep:SetHideCountdownNumbers(true)
+            sweep:SetDrawEdge(false)
+            sweep:SetDrawBling(false)
+            sweep:SetReverse(true)
+            sweep:SetSwipeColor(0, 0, 0, 0.5)
+            b:SetDurationCooldown(sweep)
+        end)
+        pcall(b.SetIcon, b, icon)
+        pcall(b.SetApplicationCount, b, count)
+        pcall(b.SetDurationText, b, time)
+        if harmful then
+            local styles = Enum and Enum.CustomAuraButtonDispelTypeTextureStyle
+            local border = b:CreateTexture(nil, "OVERLAY")
+            border:SetPoint("CENTER")
+            border:SetSize(size * BORDER_OUT, size * BORDER_OUT)
+            pcall(b.AddDispelTypeTexture, b, border, {
+                style = styles and styles.Border or 0,
+                showWhenHarmful = true, showWithoutDispelType = true,
+            })
+        end
+    end
+end
+
+function IMF.AuraRow(p, filter, size, max, spacing)
+    if not (AuraContainerSortMethod and AuraContainerSortDirection) then return nil end
+    local ok, c = pcall(CreateFrame, "AuraContainer", nil, p, "CustomAuraContainerTemplate")
+    if not (ok and c) then return nil end
+    pcall(c.AddAuraGroup, c, "auras", filter, {
+        maxFrameCount = max,
+        sortMethod = AuraContainerSortMethod.Expiration,
+        sortDirection = AuraContainerSortDirection.Reverse,
+        layout = { elementSpacing = spacing or 2, lineSpacing = spacing or 2, groupSpacing = 0,
+            elementWidth = size, elementHeight = size },
+        initializeFrame = StyleAura(size, filter:find("HARMFUL") ~= nil),
+    })
+    c:Hide()
+    return c
+end
+
+-- How a row flows (the container's flow layout): `axis` "horizontal" or
+-- "vertical", growing `growX` "left" / "right" and `growY` "up" / "down"
+-- from its corner (that corner is returned, to anchor the row by), `perLine`
+-- icons before it wraps. The directions' names are read from the game's own
+-- tables; without them the row keeps the game's default flow.
+local function EnumValue(tbl, names)
+    if type(tbl) ~= "table" then return nil end
+    for _, want in ipairs(names) do
+        for k, v in pairs(tbl) do
+            if type(k) == "string" and k:lower() == want then return v end
+        end
+    end
+end
+local DIR_NAMES = {
+    right = { "right", "forward", "positive", "normal" }, left = { "left", "reverse", "backward", "negative" },
+    down = { "down", "forward", "positive", "normal" }, up = { "up", "reverse", "backward", "negative" },
+}
+function IMF.AuraFlow(c, axis, growX, growY, perLine, size, spacing)
+    local corner = (growY == "up" and "BOTTOM" or "TOP") .. (growX == "left" and "RIGHT" or "LEFT")
+    if not c then return corner end
+    local key = table.concat({ axis, growX, growY, perLine or 0, size or 0, spacing or 0 }, "|")
+    if c.flowKey == key then return corner end
+    c.flowKey = key
+    local util = _G.AnchorUtil
+    local ax = util and EnumValue(util.FlowLayoutAxis, { axis == "vertical" and "vertical" or "horizontal" })
+    local dirs = util and util.FlowDirection
+    local h, v = EnumValue(dirs, DIR_NAMES[growX == "left" and "left" or "right"]),
+        EnumValue(dirs, DIR_NAMES[growY == "up" and "up" or "down"])
+    if ax ~= nil then pcall(c.SetFlowLayoutAxis, c, ax) end
+    if h ~= nil and v ~= nil then pcall(c.SetFlowLayoutGrowthDirection, c, h, v) end
+    pcall(c.SetFlowLayoutAnchorPoint, c, corner)
+    if perLine and size then pcall(c.SetFlowLayoutMaximumLineSize, c, perLine * (size + (spacing or 2))) end
+    return corner
+end
+
+-- A row shown for `unit` or hidden (unit nil). `fresh`: the token now names
+-- someone else (a new target): the row is emptied and filled again, or the
+-- old auras would stay alongside the new ones.
+function IMF.AuraShow(c, unit, fresh)
+    if not c then return end
+    local on = unit and true or false
+    if on and (fresh or c.unit ~= unit) then
+        if c.unit then pcall(c.SetUnit, c, nil) end
+        pcall(c.SetEnabled, c, false)
+        pcall(c.SetUnit, c, unit)
+        c.unit = unit
+    end
+    if c:IsShown() ~= on or fresh then
+        c:SetShown(on)
+        pcall(c.SetEnabled, c, on)
+    end
+    if not on then c.unit = nil end
+end
+
+-- The tooltip watch. A buff's tooltip under a parked cursor while you play on
+-- the controller is hidden, whoever owns it: we learn a tooltip is a buff's
+-- from the game filling it (post-hooks only, nothing changed), not from the
+-- icon, so a frame we can't see popping it is caught too. The game's own buff
+-- frame, while shown, keeps its tooltips (its gamepad browsing uses them).
+IMF.gameAuraFrames = {}
+local function Owned(owner, set)
+    for _ = 1, 8 do
+        if not owner then return false end
+        if set[owner] then return true end
+        local ok, parent = pcall(owner.GetParent, owner)
+        owner = ok and parent or nil
+    end
+    return false
+end
+local function Describe(owner)
+    local names = {}
+    for _ = 1, 6 do
+        if not owner then break end
+        local ok, n = pcall(owner.GetDebugName or owner.GetName, owner)
+        names[#names + 1] = (ok and type(n) == "string" and not Secret(n)) and n or "?"
+        local okp, parent = pcall(owner.GetParent, owner)
+        owner = okp and parent or nil
+    end
+    return table.concat(names, " < ")
+end
+local auraTip = false
+IMF.lastAuraTip = nil
+local function MarkAura()
+    auraTip = true
+    local ok, owner = pcall(GameTooltip.GetOwner, GameTooltip)
+    IMF.lastAuraTip = ok and owner and Describe(owner) or "no owner"
+end
+if GameTooltip then
+    for _, m in ipairs({ "SetUnitAura", "SetUnitBuff", "SetUnitDebuff", "SetUnitBuffByAuraInstanceID",
+        "SetUnitDebuffByAuraInstanceID", "SetUnitAuraByAuraInstanceID", "SetPlayerBuff" }) do
+        if type(GameTooltip[m]) == "function" and hooksecurefunc then
+            pcall(hooksecurefunc, GameTooltip, m, MarkAura)
+        end
+    end
+    local tdp = _G.TooltipDataProcessor
+    local types = Enum and Enum.TooltipDataType
+    if tdp and tdp.AddTooltipPostCall and types and types.UnitAura then
+        pcall(tdp.AddTooltipPostCall, types.UnitAura, function(tip)
+            if tip == GameTooltip then MarkAura() end
+        end)
+    end
+    local function Clear() auraTip = false end
+    pcall(GameTooltip.HookScript, GameTooltip, "OnHide", Clear)
+    pcall(GameTooltip.HookScript, GameTooltip, "OnTooltipCleared", Clear)
+end
+local tipWatch = CreateFrame("Frame")
+tipWatch:SetScript("OnUpdate", function()
+    local hide = false
+    if GameTooltip and GameTooltip:IsShown() then
+        local ok, owner = pcall(GameTooltip.GetOwner, GameTooltip)
+        owner = ok and owner or nil
+        local p = IMF.DB("player")
+        local gameHidden = p.enabled and p.hideGameAuras
+        local ofGame = owner and Owned(owner, IMF.gameAuraFrames)
+        if ofGame then
+            hide = gameHidden and true or false
+        elseif (auraTip or (owner and IMF.ownAura[owner])) and IMF.OnController()
+            and not IMF.DB("general").auraTooltips then
+            hide = true
+        end
+    end
+    if hide ~= tipWatch.hidden then
+        tipWatch.hidden = hide
+        IMF.FadeFor(GameTooltip, "auraTips", hide)
+    end
+end)
+
+---------------------------------------------------------------------------
+-- /imf words
+---------------------------------------------------------------------------
+IMF.Command({ "sidebar", "toggle" }, function()
+    if IMF.Sidebar and IMF.Sidebar.Toggle then IMF.Sidebar.Toggle() end
+end, "/imf sidebar - collapse / expand the sidebar")
+IMF.Command("test", function()
+    if IMF.CastBar and IMF.CastBar.Demo then IMF.CastBar.Demo() end
+    if IMF.PlayerFrame and IMF.PlayerFrame.Demo then IMF.PlayerFrame.Demo() end
+    if IMF.Nameplates and IMF.Nameplates.Demo then IMF.Nameplates.Demo() end
+    IMF.Print("Showing a test cast.")
+end, "/imf test - a test cast on the cast bar")
+IMF.Command("arrow", function()
+    if IMF.QuestArrow and IMF.QuestArrow.Probe then IMF.QuestArrow.Probe() end
+end, "/imf arrow - where the arrow points and why")
+IMF.Command({ "tooltip", "tip" }, function()
+    IMF.Print("last buff tooltip came from: " .. tostring(IMF.lastAuraTip or "none yet"))
+    IMF.Print("on the controller: " .. tostring(IMF.OnController()))
+end, "/imf tooltip - what popped the last buff tooltip")
+
+---------------------------------------------------------------------------
+-- Login: old settings moved to new names, and a word if Immersion is on too
+---------------------------------------------------------------------------
+IMF.OnLogin(function()
+    local db = _G.ImmersedForeverDB
+    -- (0.4's two aura sizes are one now: the debuffs' carries over)
+    local tg = db.target
+    if tg and tg.debuffSize then
+        tg.auraSize = tg.debuffSize
+        tg.debuffSize, tg.buffSize = nil, nil
+    end
+    -- (0.8.0's bar had a smaller D-pad and tight tiles: 0.8.1's even layout)
+    local bar = db.bar
+    if bar and (bar.layout or 1) < 2 then
+        if bar.faceSize == 34 and bar.dpadSize == 28 then bar.faceSize, bar.dpadSize = 32, 32 end
+        if bar.gap == 70 then bar.gap = 60 end
+        bar.layout = 2
+    end
+    -- (0.8.2: glyphs the size of the game's footer glyphs, spacing by the borders)
+    if bar and (bar.layout or 1) < 3 then
+        if bar.glyphSize == 28 then bar.glyphSize = 36 end
+        if bar.spacing == 8 then bar.spacing = 4 end
+        bar.layout = 3
+    end
+    -- (0.9.0: 0.8.1's step never ran for a bar saved by 0.8.0, its old sizes kept)
+    if bar and (bar.layout or 1) < 4 then
+        if bar.faceSize == 34 and bar.dpadSize == 28 then bar.faceSize, bar.dpadSize = 32, 32 end
+        bar.layout = 4
+    end
+    -- (0.3's chords are gone: their players move to the View double-tap)
+    local sb = db.sidebar
+    if sb and (sb.toggleChord == "lr_left" or sb.toggleChord == "lr_right" or sb.toggleChord == "sticks") then
+        sb.toggleChord = "view_double"
+    end
+    if C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("ImprovedForever_Immersion") then
+        IMF.Print("Improved Forever: Immersion is also on. Turn off its quest arrow, cast bar and nameplates "
+            .. "(or the module) so they don't show twice.")
+    end
+end)

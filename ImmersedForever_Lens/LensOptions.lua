@@ -1,119 +1,13 @@
--- The settings: Options > AddOns > Immersed Forever, in the game's own
--- settings window (which the controller already drives): a page per piece,
--- with switches, sliders (also for placing each piece) and colour lists.
+-- Lens's settings: its switches on the main Immersed Forever page, a page
+-- per piece below it
 local IMF = ImmersedForever
+local O = IMF.Options
+local Checkbox, Slider, Dropdown = O.Checkbox, O.Slider, O.Dropdown
+local Colors, FontList, Header, Position = O.Colors, O.FontList, O.Header, O.Position
+local NAME_FORMATS = O.NAME_FORMATS
 
-local O = {}
-IMF.Options = O
-
-local VT = Settings and Settings.VarType or {}
-
--- A setting bound to IMF.DB(section)[field], every change applied at once
-local function Register(cat, section, field, label, default)
-    local variable = "ImmersedForever_" .. section .. "_" .. field
-    local vtype = type(default) == "boolean" and (VT.Boolean or "boolean")
-        or type(default) == "number" and (VT.Number or "number") or (VT.String or "string")
-    local get = function()
-        local v = IMF.DB(section)[field]
-        if v == nil then return default end
-        return v
-    end
-    local set = function(v)
-        IMF.DB(section)[field] = v
-        IMF.ApplyAll()
-    end
-    -- (the 11.x signature, then the 10.x one)
-    local ok, setting = pcall(Settings.RegisterProxySetting, cat, variable, vtype, label, default, get, set)
-    if not (ok and type(setting) == "table") then
-        ok, setting = pcall(Settings.RegisterProxySetting, cat, variable, {}, vtype, label, default, get, set)
-    end
-    if not (ok and type(setting) == "table") then error("couldn't register " .. variable) end
-    return setting
-end
-
-local function Checkbox(cat, section, field, label, tip)
-    local s = Register(cat, section, field, label, IMF.DEFAULTS[section][field])
-    local make = Settings.CreateCheckbox or Settings.CreateCheckBox
-    make(cat, s, tip)
-end
-
-local function Slider(cat, section, field, label, min, max, step, tip, decimals)
-    local s = Register(cat, section, field, label, IMF.DEFAULTS[section][field])
-    local opts = Settings.CreateSliderOptions(min, max, step)
-    local fmt = decimals and ("%." .. decimals .. "f") or "%d"
-    if MinimalSliderWithSteppersMixin and MinimalSliderWithSteppersMixin.Label then
-        opts:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, function(v) return fmt:format(v) end)
-    end
-    Settings.CreateSlider(cat, s, opts, tip)
-end
-
-local function Dropdown(cat, section, field, label, choices, tip)
-    local s = Register(cat, section, field, label, IMF.DEFAULTS[section][field])
-    local function Options()
-        local c = Settings.CreateControlTextContainer()
-        for _, choice in ipairs(type(choices) == "function" and choices() or choices) do
-            c:Add(choice[1], choice[2])
-        end
-        return c:GetData()
-    end
-    local make = Settings.CreateDropdown or Settings.CreateDropDown
-    make(cat, s, Options, tip)
-end
-
--- A colour list: the presets, "class colour" where asked, and the custom one
--- set with /imf color (shown once it exists)
-local function Colors(section, field, withClass)
-    return function()
-        local list = {}
-        if withClass then list[#list + 1] = { "class", "Class colour" } end
-        for _, c in ipairs(IMF.COLORS) do list[#list + 1] = { c.key, c.name } end
-        local key = section .. "." .. field
-        if IMF.DB("custom")[key] then list[#list + 1] = { "custom:" .. key, "Custom (/imf color)" } end
-        return list
-    end
-end
-
--- (one control that fails to build is said once and skipped, the rest still built)
-local function Guarded(fn)
-    return function(...)
-        local ok, err = pcall(fn, ...)
-        if not ok and not O.warned then
-            O.warned = true
-            IMF.Print("settings: " .. tostring(err))
-        end
-    end
-end
-Checkbox, Slider, Dropdown = Guarded(Checkbox), Guarded(Slider), Guarded(Dropdown)
-
-local function FontList()
-    local list = {}
-    for _, f in ipairs(IMF.FONTS) do list[#list + 1] = { f.key, f.name } end
-    return list
-end
-local NAME_FORMATS = { { "first", "First name" }, { "full", "First and last name" },
-    { "firstInitial", "First name, last initial (Chata R.)" }, { "initialLast", "First initial, last name (C. Rogfire)" } }
-
-local function Header(layout, text)
-    if layout and CreateSettingsListSectionHeaderInitializer then
-        layout:AddInitializer(CreateSettingsListSectionHeaderInitializer(text))
-    end
-end
-
-local function Position(cat, layout, section)
-    Header(layout, "Position (or /imf unlock and drag with the touchpad)")
-    Slider(cat, section, "x", "Left / right", -1000, 1000, 5, "Pixels from the middle of the screen.")
-    Slider(cat, section, "y", "Down / up", -600, 600, 5, "Pixels from the middle of the screen.")
-    Slider(cat, section, "scale", "Size", 0.5, 2, 0.05, nil, 2)
-end
-
-function O.Build()
-    if not (Settings and Settings.RegisterVerticalLayoutCategory and Settings.RegisterProxySetting) then
-        IMF.Print("this client has no settings window for add-ons; use /imf.")
-        return
-    end
-    local root, rootLayout = Settings.RegisterVerticalLayoutCategory("Immersed Forever")
-    O.category = root
-    Header(rootLayout, "Turn pieces on and off here; each has its own page below.")
+function IMF.Lens.Options(root, rootLayout)
+    Header(rootLayout, "Lens, the HUD: turn pieces on and off here; each has its own page below.")
     Checkbox(root, "arrow", "enabled", "Quest arrow", "The gem pointing the way to your focused quest.")
     Checkbox(root, "compass", "enabled", "Compass", "A strip that turns with you, with your quests and party.")
     Checkbox(root, "cast", "enabled", "Cast bar", "Your casts as a line with the spell's icon in a diamond.")
@@ -121,12 +15,9 @@ function O.Build()
     Checkbox(root, "target", "enabled", "Target frame", "Your target's health, power, cast, buffs and debuffs.")
     Checkbox(root, "player", "enabled", "Player and pet frame", "You and your pet in the target frame's look.")
     Checkbox(root, "sidebar", "enabled", "Sidebar", "Your quests and the world tooltip as cards, anywhere on screen.")
-    Dropdown(root, "glyphs", "style", "Controller glyphs", IMF.Glyphs.STYLES,
-        "Which button art this addon draws. Automatic follows the game, which can read a DualSense on the Deck as Xbox.")
     Checkbox(root, "bar", "enabled", "Gamepad action bar", "The game's gamepad bar in diamonds, centred.")
     Checkbox(root, "general", "auraTooltips", "Buff tooltips while on the controller",
         "Off: a tooltip popped by the hidden cursor over a buff icon stays hidden. The mouse always shows them.")
-    Header(rootLayout, "/imf unlock: drag pieces with the touchpad. /imf color: any colour. /imf reset all.")
 
     -- Quest arrow
     local cat, layout = Settings.RegisterVerticalLayoutSubcategory(root, "Quest arrow")
@@ -315,7 +206,7 @@ function O.Build()
     Checkbox(cat, "bar", "glyphs", "Button glyphs")
     Checkbox(cat, "bar", "cooldownText", "Cooldown time on the icons")
     Checkbox(cat, "bar", "classActions", "Class actions (L1 + L2, R1 + R2)")
-    Header(layout, "Glyph style: on the main Immersed Forever page")
+    Header(layout, "Glyph style: at the top of the main Immersed Forever page")
     Position(cat, layout, "bar")
 
     -- Sidebar
@@ -367,5 +258,4 @@ function O.Build()
     Slider(cat, "sidebar", "textSize", "Text size", 9, 20, 1)
     Position(cat, layout, "sidebar")
 
-    Settings.RegisterAddOnCategory(root)
 end

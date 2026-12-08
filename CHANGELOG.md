@@ -1,5 +1,18 @@
 # Changelog
 
+Each component has its own versions: `## Core x.y.z` for the core, `## Lens x.y.z` for the HUD.
+Entries before 0.9.0 are from when everything was one addon.
+
+## Core 0.9.0
+- Immersed Forever is now a core plus components, like Improved Forever. The core holds the settings page, button glyphs, movers and `/imf`, and shows nothing on its own. Components are separate addons (`ImmersedForever_<Name>`) that need it.
+- Every component gets its own GitHub release (tag `<Component>/<version>`) with a zip and a `release.json` for WoW Forever, so Lightforge can install and update each one: `adrianrov/ImmersedForever@Core`, `adrianrov/ImmersedForever@Lens`.
+- New `/imf components` lists what's installed. `/imf reset` lists every section the installed components have.
+- Your settings stay where they were (`ImmersedForeverDB`), so nothing needs setting again.
+
+## Lens 0.9.0
+- The HUD (arrow, compass, cast bar, nameplates, target, player and pet frames, gamepad bar, sidebar) is now **Immersed Forever: Lens**, its own addon on top of the core. Its switches are on the main Immersed Forever settings page as before, and its pages are below.
+- Fix: a gamepad bar saved by 0.8.0 kept its old uneven sizes (face 34, D-pad 28), because 0.8.1's update step never ran. It now moves to 32 and 32 once.
+
 ## 0.8.3
 - Gamepad bar: the glyph in empty buttons is bigger and clearer (a soft grey at 70%), closer to the game's own bar.
 

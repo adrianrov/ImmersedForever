@@ -1,0 +1,37 @@
+# A release per component. Push a tag named <Component>/<version>, e.g.
+#   git tag Lens/0.9.0 && git push origin Lens/0.9.0
+# and this builds ImmersedForever_Lens-0.9.0.zip and release.json and
+# publishes them as a GitHub release, which Lightforge installs and updates
+# from (add adrianrov/ImmersedForever@Lens, and @Core for the core).
+name: Release
+
+on:
+  push:
+    tags:
+      - "*/*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Package
+        id: pkg
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          component="${tag%%/*}"
+          version="${tag#*/}"
+          scripts/package.sh "$component" "$version"
+          if [ "$component" = "Core" ]; then title="Immersed Forever (core) $version"; else title="Immersed Forever: $component $version"; fi
+          echo "title=$title" >> "$GITHUB_OUTPUT"
+      - name: Publish
+        uses: softprops/action-gh-release@v2
+        with:
+          name: ${{ steps.pkg.outputs.title }}
+          body_path: dist/notes.md
+          files: |
+            dist/*.zip
+            dist/release.json

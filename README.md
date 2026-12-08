@@ -1,9 +1,40 @@
 # Immersed Forever
 
-An immersive HUD for **WoW Forever**, built for playing on the **Steam Deck** with a controller.
-Inspired by (and partly adapted from) [Improved Forever: Immersion](https://github.com/markgravity/ImprovedForever).
+A modular, controller-first UI for **WoW Forever**, built for playing on the **Steam Deck**.
+Like [Improved Forever](https://github.com/markgravity/ImprovedForever), it's a **core** plus
+**components**: install the core, then only the components you want.
 
-## What's in it
+| Component | Folder | What it does |
+|---|---|---|
+| **Immersed Forever** (core) | `ImmersedForever` | Settings page, button glyphs (PlayStation / Xbox / Switch / automatic), movers, `/imf`. Required; shows nothing by itself. |
+| **Immersed Forever: Lens** | `ImmersedForever_Lens` | The HUD: quest arrow, compass, cast bar, nameplates, target frame, player and pet frame, gamepad action bar, sidebar. Inspired by (and partly adapted from) Improved Forever: Immersion. |
+
+More components will follow: forks and reworks of addons that are worth having on a controller,
+each in its own `ImmersedForever_<Name>` folder.
+
+## Install with Lightforge (recommended)
+
+Every component has its own GitHub release, so Lightforge installs and updates each one separately.
+In Lightforge, open WoW: Forever's **Addons**, go to **Browse** and type each of these exactly:
+
+```
+adrianrov/ImmersedForever@Core
+adrianrov/ImmersedForever@Lens
+```
+
+Install both (the core is required). Lightforge then shows updates for each one when a new release
+comes out.
+
+> Coming from an earlier version (one `ImmersedForever` folder with everything in it)? Install the
+> two above: `@Core` replaces the old folder, and your settings are kept.
+
+## Install by hand
+
+Download the zips from the [Releases](https://github.com/adrianrov/ImmersedForever/releases) page
+(`ImmersedForever-x.y.z.zip`, `ImmersedForever_Lens-x.y.z.zip`) and extract each into
+`World of Warcraft/_forever_/Interface/AddOns`. Each zip holds a single folder with the right name.
+
+## Lens: what's in it
 
 - **Quest arrow**: a gem that turns to point the way to your focused quest (or your first tracked
   quest when none is focused). It shows the quest's name and the yards left, goes green when you're
@@ -31,25 +62,6 @@ Inspired by (and partly adapted from) [Improved Forever: Immersion](https://gith
 
 Every piece can be turned off, recoloured, resized and moved anywhere.
 
-## Install on the Steam Deck
-
-1. Switch to **Desktop Mode** and open **Konsole**.
-2. Go to your AddOns folder (the one that already holds Improved Forever, EllesmereUI and the rest).
-   It's inside your Battle.net Proton prefix, ending in
-   `World of Warcraft/_forever_/Interface/AddOns`.
-3. Clone it there:
-   ```
-   git clone https://github.com/adrianrov/ImmersedForever.git
-   ```
-   The folder must be named exactly `ImmersedForever`.
-4. Start the game and enable **Immersed Forever** on the character screen's AddOns list.
-
-**Updating:** in that same folder, `cd ImmersedForever && git pull`, then `/reload` in game.
-
-*Private repo?* `git clone` will ask for a GitHub login: use a personal access token as the password.
-Or download the ZIP from GitHub, extract it into AddOns and rename `ImmersedForever-main` to
-`ImmersedForever`.
-
 ## Avoid doubles
 
 Turn off the same pieces in **Improved Forever: Immersion**: its quest arrow (Body > Sidebar >
@@ -58,13 +70,14 @@ Nameplates). If EllesmereUI draws nameplates or a quest tracker too, keep only o
 
 ## Settings
 
-- **Options > AddOns > Immersed Forever** (works with the controller): a page per piece.
+- **Options > AddOns > Immersed Forever** (works with the controller): glyph style at the top, each
+  component's switches below it, and a page per piece.
 - `/imf unlock`: blue boxes appear; drag them with the touchpad. `/imf lock` when done.
 - `/imf color <setting> <rrggbb>`: any colour you like, e.g. `/imf color compass.questColor 33ccff`.
-- `/imf reset <arrow|compass|cast|plates|target|player|bar|sidebar|all>`
-- `/imf sidebar`: collapse / expand the sidebar.
-- `/imf test`: a test cast on the cast bar and nameplates.
-- `/imf arrow`: prints what the arrow points at and why (handy for bug reports).
+- `/imf reset <section|all>`: back to the defaults.
+- `/imf components`: what's installed, with versions.
+- Lens: `/imf sidebar` (collapse / expand), `/imf test` (a test cast), `/imf arrow` (what the arrow
+  points at and why), `/imf tooltip` (what showed the last buff tooltip).
 
 ## Reporting a problem
 
@@ -77,3 +90,22 @@ screenshot (Steam + R1) helps when something looks wrong.
 - Cast times are hidden by the game in a fight, so the cast bar's timer only shows outside combat.
   The fill still works.
 - Party members only show on the compass when the game reports their position (same zone, outdoors).
+
+## For developers: adding a component
+
+A component is an addon folder `ImmersedForever_<Name>` with `## Dependencies: ImmersedForever` in
+its TOC. Through the shared `ImmersedForever` table it uses:
+
+- `IMF.Component{ key, title, addon, notes }`: registers it (its version is read from its TOC).
+  Set `.Options = function(root, rootLayout) ... end` to add switches and pages, using
+  `IMF.Options.Checkbox / Slider / Dropdown / Colors / Header / Position`.
+- `IMF.RegisterDefaults{ section = { ... } }`: its settings, saved in the shared `ImmersedForeverDB`.
+- `IMF.Module(name)` with `.Apply()`: re-run whenever a setting changes.
+- `IMF.Command(words, fn, help)`, `IMF.ColorSettings{ ... }`, `IMF.OnLogin(fn)`.
+- Helpers: `IMF.DB`, `IMF.Fade`, `IMF.FadeFor`, `IMF.Place`, `IMF.Movable`, `IMF.Glyphs`, fonts and
+  colours.
+
+**Releasing:** bump `## Version` in the component's TOC, add a `## <Component> <version>` section to
+`CHANGELOG.md`, then push a tag `<Component>/<version>` (for example `Lens/0.9.1`; the core is
+`Core`). The Release workflow zips the folder, adds a `release.json` for the WoW Forever flavor and
+publishes the GitHub release that Lightforge picks up.
