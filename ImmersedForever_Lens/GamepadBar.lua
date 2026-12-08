@@ -26,6 +26,39 @@ local DIRS = { { -1, 0 }, { 0, 1 }, { 1, 0 }, { 0, -1 } }   -- (the game's clust
 local FACE_KEYS = { "PAD3", "PAD4", "PAD2", "PAD1" }
 local DPAD_KEYS = { "PADDLEFT", "PADDUP", "PADDRIGHT", "PADDDOWN" }
 local GOLD = { 1, 0.82, 0.3 }
+-- The game bar's own empty-slot art (Blizzard_GamepadActionBars,
+-- ActionBarButton.lua): the D-pad's arrows, the face buttons' letters or
+-- shapes, in the cluster order left, up, right, down
+local EMPTY_DPAD = { "gamepad-actionbar-squareslot-generic-dpadleft-normal",
+    "gamepad-actionbar-squareslot-generic-dpadup-normal",
+    "gamepad-actionbar-squareslot-generic-dpadright-normal",
+    "gamepad-actionbar-squareslot-generic-dpaddown-normal" }
+local EMPTY_FACE = {
+    xbox = { "x", "y", "b", "a" },
+    playstation = { "ps-square", "ps-triangle", "ps-circle", "ps-cross" },
+    switch = { "y", "x", "a", "b" },     -- (Nintendo's order: the game's "Reverse" set)
+}
+local function EmptyArt(cluster, i)
+    if cluster == "dpad" then return EMPTY_DPAD[i] end
+    local set = EMPTY_FACE[IMF.Glyphs.Style()] or EMPTY_FACE.xbox
+    local name = set[i]
+    if not name:find("^ps%-") then name = "xbox-" .. name end
+    return "gamepad-actionbar-circleslot-" .. name .. "-normal"
+end
+-- The bumpers: the game bar's target plates (friendly left, hostile right)
+local SHOULDER = {
+    { bg = "gamepad-targeting-left-shoulder-bg", lit = "gamepad-targeting-left-shoulder-pressed",
+      icon = "gamepad-targeting-friendly", native = "LeftShoulder", key = "PADLSHOULDER" },
+    { bg = "gamepad-targeting-right-shoulder-bg", lit = "gamepad-targeting-right-shoulder-pressed",
+      icon = "gamepad-targeting-hostile", native = "RightShoulder", key = "PADRSHOULDER" },
+}
+local function AtlasSize(name, h)
+    local info = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(name)
+    if type(info) == "table" and type(info.width) == "number" and type(info.height) == "number" and info.height > 0 then
+        return h * info.width / info.height, h
+    end
+    return h * 1.3, h
+end
 local GCD = 1.6          -- (a cooldown this short is the global one: not shown)
 local STEP = 0.05
 
@@ -50,17 +83,17 @@ local function Tile(size, glyph, fit)
     b.size, b.side, b.width = size, side, side * ROOT2
     b:SetSize(b.width, b.width)
     b.bg = b:CreateTexture(nil, "BACKGROUND")
-    if not pcall(b.bg.SetAtlas, b.bg, "gamepad-actionbar-squareslot-bg") then b.bg:SetColorTexture(0, 0, 0, 0.8) end
+    b.bg:SetColorTexture(0.03, 0.03, 0.04, 0.85)
     b.bg:SetPoint("CENTER")
     b.bg:SetSize(side, side)
     b.bg:SetRotation(math.pi / 4)
     b.icon = b:CreateTexture(nil, "ARTWORK")
     b.icon:SetPoint("CENTER")
     b.icon:SetSize(b.width * fit, b.width * fit)
-    -- (an empty button: its glyph, faint, as the background)
+    -- (an empty button: the game bar's own empty-slot art, cut to the diamond)
     b.empty = b:CreateTexture(nil, "ARTWORK", nil, 1)
     b.empty:SetPoint("CENTER")
-    b.empty:SetSize(b.width * 0.56, b.width * 0.56)
+    b.empty:SetSize(b.width * 0.66, b.width * 0.66)
     b.empty:SetAlpha(0)
     pcall(function()
         local mask = b:CreateMaskTexture()
@@ -68,6 +101,7 @@ local function Tile(size, glyph, fit)
         mask:SetPoint("CENTER")
         mask:SetSize(b.width * 0.94, b.width * 0.94)
         b.icon:AddMaskTexture(mask)
+        b.empty:AddMaskTexture(mask)
     end)
     -- (lit: active, toggled on; a soft gold over the icon)
     b.lit = b:CreateTexture(nil, "ARTWORK", nil, 2)
@@ -111,14 +145,33 @@ local function Cluster(size, keys, s)
     c.classAt = (c.spread / ROOT2 + (t.side + cside) * BORDER * 0.47 + s.spacing + G * 0.25) / ROOT2
     c.classSize, c.classWidth = cs, cwidth
     c.classTop = c.classAt + cwidth / 2 + G * 0.85  -- (with its prompt over it)
-    c.outer = math.max(c.reach, c.classAt + cwidth / 2)
+    -- (the corners: bumper plate upper outer, trigger lower outer, class action upper inner)
+    c.plateH = G * 1.25
+    c.plateW = select(1, AtlasSize(SHOULDER[1].bg, c.plateH))
+    c.cornerAt = c.classAt
+    c.plateTop = c.cornerAt + c.plateH / 2
+    c.triggerBottom = c.cornerAt + G * 0.6
+    c.outer = math.max(c.reach, c.cornerAt + c.plateW / 2 + G * 0.9, c.cornerAt + c.classWidth / 2)
     return c
 end
 
 local dpad, face
 local classL, classR
 local pips = {}
-local triggers = {}
+local triggers, bumpers = {}, {}
+for i, sh in ipairs(SHOULDER) do
+    local bp = CreateFrame("Frame", nil, holder)
+    bp.info = sh
+    bp.bg = bp:CreateTexture(nil, "BACKGROUND")
+    bp.bg:SetPoint("CENTER")
+    bp.icon = bp:CreateTexture(nil, "ARTWORK")
+    bp.icon:SetPoint("CENTER")
+    bp.lit = bp:CreateTexture(nil, "OVERLAY")
+    bp.lit:SetPoint("CENTER")
+    bp.lit:SetAlpha(0)
+    bp.glyph = bp:CreateTexture(nil, "OVERLAY", nil, 2)
+    bumpers[i] = bp
+end
 for i, key in ipairs({ "PADLTRIGGER", "PADRTRIGGER" }) do
     local tr = CreateFrame("Frame", nil, holder)
     tr.keyName = key
@@ -152,8 +205,8 @@ local function Build(s)
     dpad, face = Cluster(s.dpadSize, DPAD_KEYS, s), Cluster(s.faceSize, FACE_KEYS, s)
     classL, classR = Tile(dpad.classSize, s.glyphSize, s.iconFit), Tile(face.classSize, s.glyphSize, s.iconFit)
     -- (both diamonds share one centre line; room over it for the tallest part)
-    local top = math.max(dpad.reach, face.reach, dpad.classTop, face.classTop)
-    local bottom = math.max(dpad.reach, face.reach)
+    local top = math.max(dpad.reach, face.reach, dpad.classTop, face.classTop, dpad.plateTop, face.plateTop)
+    local bottom = math.max(dpad.reach, face.reach, dpad.triggerBottom, face.triggerBottom)
     local W = dpad.outer + dpad.reach + s.gap + face.reach + face.outer
     holder:SetSize(W, top + bottom + 4)
     local cy = -top - 2
@@ -166,28 +219,43 @@ local function Build(s)
             t.glyph:ClearAllPoints()
             t.glyph:SetPoint("CENTER", t, "CENTER", d[1] * (c.glyphAt - c.spread), d[2] * (c.glyphAt - c.spread))
             t.keyName = c.keys[i]
+            t.emptyArt = EmptyArt(c == dpad and "dpad" or "face", i)
             t:Show()
         end
         c.cx, c.cy = cx, cy
     end
     Place(dpad, -(s.gap / 2 + dpad.reach))
     Place(face, s.gap / 2 + face.reach)
-    -- (the class actions over the diamonds' outer upper sides)
+    -- (the class actions in the diamonds' inner upper corners)
     classL:ClearAllPoints()
-    classL:SetPoint("CENTER", holder, "TOP", dpad.cx - dpad.classAt, dpad.cy + dpad.classAt)
+    classL:SetPoint("CENTER", holder, "TOP", dpad.cx + dpad.classAt, dpad.cy + dpad.classAt)
     classR:ClearAllPoints()
-    classR:SetPoint("CENTER", holder, "TOP", face.cx + face.classAt, face.cy + face.classAt)
+    classR:SetPoint("CENTER", holder, "TOP", face.cx - face.classAt, face.cy + face.classAt)
     classL.glyph:ClearAllPoints()
     classL.glyph:SetPoint("BOTTOM", classL, "TOP", 0, -4)
     classR.glyph:ClearAllPoints()
     classR.glyph:SetPoint("BOTTOM", classR, "TOP", 0, -4)
     classL.combo, classR.combo = { "LB", "LT" }, { "RB", "RT" }
-    -- (the triggers: in the diamonds' inner upper corners, lit while held)
+    -- (the bumpers: the game's target plates in the outer upper corners,
+    -- their glyph on the outside; the triggers in the outer lower corners)
+    for i, bp in ipairs(bumpers) do
+        local c = i == 1 and dpad or face
+        local out = i == 1 and -1 or 1
+        bp:ClearAllPoints()
+        bp:SetPoint("CENTER", holder, "TOP", c.cx + out * c.cornerAt, c.cy + c.cornerAt)
+        bp:SetSize(c.plateW, c.plateH)
+        bp.bg:SetSize(c.plateW, c.plateH)
+        bp.lit:SetSize(AtlasSize(bp.info.lit, c.plateH))
+        bp.glyph:SetSize(s.glyphSize * 0.8, s.glyphSize * 0.8)
+        bp.glyph:ClearAllPoints()
+        bp.glyph:SetPoint(i == 1 and "RIGHT" or "LEFT", bp, i == 1 and "LEFT" or "RIGHT", -out * 2, 0)
+        bp.iconH = c.plateH * 0.62
+    end
     for i, tr in ipairs(triggers) do
         local c = i == 1 and dpad or face
-        local side = i == 1 and 1 or -1
+        local out = i == 1 and -1 or 1
         tr:ClearAllPoints()
-        tr:SetPoint("CENTER", holder, "TOP", c.cx + side * c.classAt, c.cy + c.classAt)
+        tr:SetPoint("CENTER", holder, "TOP", c.cx + out * c.cornerAt, c.cy - c.cornerAt)
         tr:SetSize(s.glyphSize * 1.15, s.glyphSize * 1.15)
         tr.glow:SetSize(s.glyphSize * 2, s.glyphSize * 2)
     end
@@ -340,10 +408,30 @@ local function Glyphs()
         for _, t in ipairs(c.tiles) do
             local atlas = show and IMF.Glyphs.Atlas(t.keyName)
             if atlas then t.glyph:SetAtlas(atlas) else t.glyph:SetTexture(nil) end
-            local bg = IMF.DB("bar").emptyGlyphs and IMF.Glyphs.Atlas(t.keyName)
-            if bg then t.empty:SetAtlas(bg) else t.empty:SetTexture(nil) end
-            t.empty:SetDesaturated(true)
-            t.empty:SetVertexColor(0.8, 0.8, 0.8)
+            t.empty:SetTexture(nil)
+            if IMF.DB("bar").emptyGlyphs then
+                if t.emptyArt and pcall(t.empty.SetAtlas, t.empty, t.emptyArt) and t.empty:GetAtlas() then
+                    t.empty:SetDesaturated(false)
+                    t.empty:SetVertexColor(1, 1, 1)
+                else
+                    -- (that art missing from this client: our glyph, faint)
+                    local g = IMF.Glyphs.Atlas(t.keyName)
+                    if g then t.empty:SetAtlas(g) end
+                    t.empty:SetDesaturated(true)
+                    t.empty:SetVertexColor(0.8, 0.8, 0.8)
+                end
+            end
+        end
+    end
+    for i, bp in ipairs(bumpers) do
+        local on = IMF.DB("bar").bumpers
+        bp:SetShown(on and true or false)
+        if on then
+            pcall(bp.bg.SetAtlas, bp.bg, bp.info.bg)
+            pcall(bp.lit.SetAtlas, bp.lit, bp.info.lit)
+            local g = show and IMF.Glyphs.Atlas(i == 1 and "LB" or "RB")
+            if g then bp.glyph:SetAtlas(g) else bp.glyph:SetTexture(nil) end
+            bp.iconAtlas = nil
         end
     end
     for _, tr in ipairs(triggers) do
@@ -457,6 +545,23 @@ local function Tick(elapsed)
         if shown then Mirror(t, native) end
     end
     Pips(pu)
+    -- (a bumper: the game's own icon on its plate, lit while the game lights it or it's held)
+    for _, bp in ipairs(bumpers) do
+        if bp:IsShown() then
+            local nativeIcon = pu[bp.info.native .. "Icon"]
+            local atlas = type(nativeIcon) == "table" and nativeIcon.GetAtlas and nativeIcon:GetAtlas()
+            if not Has(atlas) or Secret(atlas) then atlas = bp.info.icon end
+            if atlas ~= bp.iconAtlas then
+                bp.iconAtlas = atlas
+                if pcall(bp.icon.SetAtlas, bp.icon, atlas) then bp.icon:SetSize(AtlasSize(atlas, bp.iconH or 24)) end
+            end
+            local nativeLit = pu[bp.info.native .. "Highlight"]
+            local on = (type(nativeLit) == "table" and nativeLit.IsShown and nativeLit:IsShown())
+                or (IsKeyDown and IsKeyDown(bp.info.key))
+            bp.lit:SetAlpha(on and 1 or 0)
+            bp:SetAlpha(on and 1 or 0.8)
+        end
+    end
     -- (a trigger lit: held, or its set up: L2 the left bar, R2 the right, both the bottom)
     local bars = pu.actionBars or {}
     local up = { bar ~= nil and (bar == bars.leftBar or bar == bars.bottomBar),

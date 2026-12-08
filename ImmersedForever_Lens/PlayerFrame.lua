@@ -493,7 +493,8 @@ local icon = Diamond(frame, 22)
 icon:SetFrameLevel(you.tile:GetFrameLevel() + 2)
 icon:SetAlpha(0)
 local spell = IMF.Text(frame, IMF.FONT, 13)
-local timer = IMF.Text(frame, IMF.FONT_PLAIN, 10, "OUTLINE")
+-- (the time drawn on the icon's own frame, so the icon never covers it)
+local timer = IMF.Text(icon, IMF.FONT_PLAIN, 12, "OUTLINE")
 local cs = { kind = nil, hold = nil, fade = nil, endMs = nil, rise = 0, demo = nil }
 
 local function Casting()
@@ -561,9 +562,9 @@ local function PlaceCast(side)
     local bar = IMF.GamepadBar
     if bar and bar.docked and side == "center" then
         -- (the gamepad bar docked over the frame: the icon rises into the gap
-        -- between its diamonds; its name over it, its time at its corner)
+        -- between its diamonds; its name over it, its time under it)
         spell:SetPoint("BOTTOM", icon, "TOP", 0, 4)
-        timer:SetPoint("TOPLEFT", icon, "BOTTOMRIGHT", -6, 8)
+        timer:SetPoint("TOP", icon, "BOTTOM", 0, -2)
     elseif side == "right" then
         spell:SetPoint("RIGHT", icon, "LEFT", -12, 0)
         timer:SetPoint("LEFT", icon, "RIGHT", 10, 0)
@@ -572,7 +573,7 @@ local function PlaceCast(side)
         timer:SetPoint("RIGHT", icon, "LEFT", -10, 0)
     end
     spell:SetAlpha(cs.rise)
-    timer:SetAlpha(cs.rise)
+    timer:SetAlpha(1)   -- (on the icon: it fades with it)
 end
 
 local function CastTick(elapsed, side)

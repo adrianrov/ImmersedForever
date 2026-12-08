@@ -3,6 +3,13 @@
 Each component has its own versions: `## Core x.y.z` for the core, `## Lens x.y.z` for the HUD.
 Entries before 0.9.0 are from when everything was one addon.
 
+## Lens 0.9.1
+- Gamepad bar: the bumpers (L1, R1) are now shown, using the game bar's own target plates (friendly left, hostile right). The icon follows the game, swapping if you swap the target modifiers, and lights up while held. They sit in the diamonds' outer upper corners, with their glyph on the outside ("Bumper plates").
+- The triggers (L2, R2) moved to the diamonds' outer lower corners. The class actions moved to the inner upper corners.
+- Empty buttons now use the game bar's own empty-slot art (the D-pad arrows; the face buttons' letters, or shapes on PlayStation, in Nintendo's order on Switch) instead of our glyphs.
+- The tiles have a real dark background again (it was drawing nothing).
+- Player frame: the cast timer sits under the rising spell icon and is drawn on it, so the icon no longer covers it. It's a little bigger, too.
+
 ## Core 0.9.0
 - Immersed Forever is now a core plus components, like Improved Forever. The core holds the settings page, button glyphs, movers and `/imf`, and shows nothing on its own. Components are separate addons (`ImmersedForever_<Name>`) that need it.
 - Every component gets its own GitHub release (tag `<Component>/<version>`, made automatically when its version changes) with a zip and a `release.json` for WoW Forever, so Lightforge can install and update each one: `adrianrov/ImmersedForever@Core`, `adrianrov/ImmersedForever@Lens`.
