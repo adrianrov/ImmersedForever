@@ -55,14 +55,15 @@ IMF.RegisterDefaults({
         numberLabels = "short", xpText = "both", showRested = true,
         namePos = "top", nameFormat = "first",
         auraSides = "buffsLeft", auraAt = "top", auraOrder = "debuffsNear", hideGameAuras = false,
-        auraAxis = "horizontal", auraGrowX = "auto", auraGrowY = "auto", auraSpacing = 3, auraPerLine = 8,
+        buffAxis = "horizontal", buffGrowX = "auto", buffGrowY = "auto",
+        debuffAxis = "horizontal", debuffGrowX = "auto", debuffGrowY = "auto", auraSpacing = 3, auraPerLine = 8,
         hpPctPos = "numbers",
         castInFrame = true, heartbeat = true, zzz = true,
     },
     sidebar = {
         enabled = true, x = 0, y = 0, placed = false, scale = 1.0,
         align = "right", grow = "up", gap = 14, deco = "left", minWidth = 240, tooltipAt = "top",
-        collapsed = false, showTab = true, tabOnlyCollapsed = false, toggleChord = "view_double", maxWidth = 360, overflow = "wrap", sameWidth = true, flourish = true,
+        collapsed = false, showTab = true, tabSize = 15, tabOnlyCollapsed = false, toggleChord = "view_double", maxWidth = 360, overflow = "wrap", sameWidth = true, flourish = true,
         collapseInCombat = false, tooltipWhenCollapsed = true,
         quests = true, allObjectives = true, showDistance = true, maxLines = 16, hideGameTracker = true,
         tooltip = true,
@@ -338,6 +339,14 @@ IMF.OnLogin(function()
     if bar and (bar.layout or 1) < 4 then
         if bar.faceSize == 34 and bar.dpadSize == 28 then bar.faceSize, bar.dpadSize = 32, 32 end
         bar.layout = 4
+    end
+    -- (0.9.2: buffs and debuffs grow each their own way; the one shared setting carries over to both)
+    local pl = db.player
+    if pl and pl.auraAxis then
+        for _, k in ipairs({ "buff", "debuff" }) do
+            pl[k .. "Axis"], pl[k .. "GrowX"], pl[k .. "GrowY"] = pl.auraAxis, pl.auraGrowX or "auto", pl.auraGrowY or "auto"
+        end
+        pl.auraAxis, pl.auraGrowX, pl.auraGrowY = nil, nil, nil
     end
     -- (0.3's chords are gone: their players move to the View double-tap)
     local sb = db.sidebar

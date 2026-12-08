@@ -417,19 +417,27 @@ local function Tab(s, hidden)
     local count = (focusContent and 1 or 0)
     local n = C_QuestLog and C_QuestLog.GetNumQuestWatches and C_QuestLog.GetNumQuestWatches()
     if IMF.Number(n) and n > count then count = n end
+    local size = s.tabSize or 15
+    if tab.size ~= size then
+        tab.size = size
+        IMF.SetFont(tabText, IMF.FONT_PLAIN, size)
+        tab:SetHeight(math.floor(size * 2 + 0.5))
+        tabGem:SetSize(size * 0.6, size * 0.6)
+        tabText:SetText("")
+    end
     local text = hidden and (("+  Show quests (%d)"):format(count)) or "-  Hide quests"
     -- (the View button's glyph first, in your glyph style, when it toggles)
-    if s.toggleChord ~= "none" and IMF.Glyphs then text = IMF.Glyphs.Markup("PADBACK", 14) .. " " .. text end
+    if s.toggleChord ~= "none" and IMF.Glyphs then text = IMF.Glyphs.Markup("PADBACK", math.floor(size * 1.4 + 0.5)) .. " " .. text end
     if tabText:GetText() ~= text then
         tabText:SetText(text)
-        local w = (tabText:GetStringWidth() or 60) + 30
+        local w = (tabText:GetStringWidth() or 60) + size * 2.6
         tab:SetWidth(math.max(80, w))
     end
     local right = s.align ~= "left"
     tabGem:ClearAllPoints()
     tabText:ClearAllPoints()
-    tabGem:SetPoint("LEFT", tab, "LEFT", 9, 0)
-    tabText:SetPoint("LEFT", tabGem, "RIGHT", 6, 0)
+    tabGem:SetPoint("LEFT", tab, "LEFT", size * 0.7, 0)
+    tabText:SetPoint("LEFT", tabGem, "RIGHT", size * 0.5, 0)
     tabGem:SetShown(true)
 end
 

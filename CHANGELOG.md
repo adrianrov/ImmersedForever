@@ -3,6 +3,14 @@
 Each component has its own versions: `## Core x.y.z` for the core, `## Lens x.y.z` for the HUD.
 Entries before 0.9.0 are from when everything was one addon.
 
+## Lens 0.9.2
+- Gamepad bar: the dots now show the action bar pages (the current one gold, an empty page dim) instead of the trigger sets, which the trigger icons already show.
+- New: page picker. While LB + RB is held (the game's shortcuts, where the D-pad turns the pages), numbered diamonds for pages 1, 2, 3 appear over the bar, the current page lit, with the D-pad's left and right glyphs either side.
+- Fix: the interact button (X) went black when its picture changed. It now makes the same choice as the game's bar: your weapon (auto attack, or auto shot for a hunter), the gear or speech bubble when you can interact, the loot bag when there's loot, greyed out when out of range. It also lights up while you auto-attack, like the game's.
+- The bumper plates are bigger, and their L1/R1 glyph is the same size as the trigger glyphs.
+- Player frame: buffs and debuffs each have their own orientation and growth direction. Growth can also be "toward the portrait" or "toward the frame", e.g. both rows growing in toward the player frame. Your current setting carries over to both.
+- Quest sidebar: the collapse tab and its text are bigger (new "Tab text size" setting, default 15, was 11).
+
 ## Lens 0.9.1
 - Gamepad bar: the bumpers (L1, R1) are now shown, using the game bar's own target plates (friendly left, hostile right). The icon follows the game, swapping if you swap the target modifiers, and lights up while held. They sit in the diamonds' outer upper corners, with their glyph on the outside ("Bumper plates").
 - The triggers (L2, R2) moved to the diamonds' outer lower corners. The class actions moved to the inner upper corners.

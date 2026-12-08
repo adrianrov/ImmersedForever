@@ -165,12 +165,14 @@ function IMF.Lens.Options(root, rootLayout)
         { "debuffsLeft", "Debuffs left, buffs right" } })
     Dropdown(cat, "player", "auraAt", "At a side of the screen", { { "top", "Over the frame" }, { "bottom", "Under the frame" } })
     Dropdown(cat, "player", "auraOrder", "Nearer the frame", { { "debuffsNear", "Debuffs" }, { "buffsNear", "Buffs" } })
-    Dropdown(cat, "player", "auraAxis", "Orientation", { { "horizontal", "Horizontal (rows)" },
-        { "vertical", "Vertical (columns)" } })
-    Dropdown(cat, "player", "auraGrowX", "Grow sideways", { { "auto", "Auto (away from the portrait)" },
-        { "left", "To the left" }, { "right", "To the right" } })
-    Dropdown(cat, "player", "auraGrowY", "Grow up or down", { { "auto", "Auto (away from the frame)" },
-        { "up", "Up" }, { "down", "Down" } })
+    for _, k in ipairs({ { "buff", "Buffs" }, { "debuff", "Debuffs" } }) do
+        Dropdown(cat, "player", k[1] .. "Axis", k[2] .. ": orientation", { { "horizontal", "Horizontal (rows)" },
+            { "vertical", "Vertical (columns)" } })
+        Dropdown(cat, "player", k[1] .. "GrowX", k[2] .. ": grow sideways", { { "auto", "Away from the portrait" },
+            { "toward", "Toward the portrait" }, { "left", "To the left" }, { "right", "To the right" } })
+        Dropdown(cat, "player", k[1] .. "GrowY", k[2] .. ": grow up or down", { { "auto", "Away from the frame" },
+            { "toward", "Toward the frame" }, { "up", "Up" }, { "down", "Down" } })
+    end
     Slider(cat, "player", "auraSpacing", "Space between icons", 0, 12, 1)
     Slider(cat, "player", "auraPerLine", "Icons per line", 2, 16, 1)
     Slider(cat, "player", "auraMax", "Most icons", 2, 32, 1)
@@ -235,6 +237,7 @@ function IMF.Lens.Options(root, rootLayout)
         return list
     end, "How the View button collapses or expands it. A keyboard key: Options > Key Bindings > AddOns.")
     Checkbox(cat, "sidebar", "showTab", "Show the tab to click", "A small tab at the stack's start: click it to collapse or expand.")
+    Slider(cat, "sidebar", "tabSize", "Tab text size", 10, 24, 1)
     Checkbox(cat, "sidebar", "tabOnlyCollapsed", "Tab only while collapsed")
     Checkbox(cat, "sidebar", "tooltipWhenCollapsed", "Keep the tooltip while collapsed")
     Checkbox(cat, "sidebar", "collapseInCombat", "Collapse in a fight")

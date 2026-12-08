@@ -146,12 +146,12 @@ local function Cluster(size, keys, s)
     c.classSize, c.classWidth = cs, cwidth
     c.classTop = c.classAt + cwidth / 2 + G * 0.85  -- (with its prompt over it)
     -- (the corners: bumper plate upper outer, trigger lower outer, class action upper inner)
-    c.plateH = G * 1.25
+    c.plateH = G * 1.6
     c.plateW = select(1, AtlasSize(SHOULDER[1].bg, c.plateH))
     c.cornerAt = c.classAt
     c.plateTop = c.cornerAt + c.plateH / 2
     c.triggerBottom = c.cornerAt + G * 0.6
-    c.outer = math.max(c.reach, c.cornerAt + c.plateW / 2 + G * 0.9, c.cornerAt + c.classWidth / 2)
+    c.outer = math.max(c.reach, c.cornerAt + c.plateW / 2 + G * 1.2, c.cornerAt + c.classWidth / 2)
     return c
 end
 
@@ -184,6 +184,38 @@ for i, key in ipairs({ "PADLTRIGGER", "PADRTRIGGER" }) do
     tr.tex:SetAllPoints()
     triggers[i] = tr
 end
+-- The page picker (LB + RB, then the D-pad): the game's page tracker
+-- redrawn as small numbered diamonds over the bar, the D-pad's arrows either side
+local pager = CreateFrame("Frame", nil, holder)
+pager:SetPoint("BOTTOM", holder, "TOP", 0, 6)
+pager:SetAlpha(0)
+pager.pages = {}
+for i = 1, 4 do
+    local pg = CreateFrame("Frame", nil, pager)
+    pg.bg = pg:CreateTexture(nil, "BACKGROUND")
+    pg.bg:SetColorTexture(0.03, 0.03, 0.04, 0.9)
+    pg.bg:SetPoint("CENTER")
+    pg.bg:SetRotation(math.pi / 4)
+    pg.lit = pg:CreateTexture(nil, "ARTWORK")
+    pg.lit:SetTexture(IMF.WHITE)
+    pg.lit:SetBlendMode("ADD")
+    pg.lit:SetPoint("CENTER")
+    pg.lit:SetRotation(math.pi / 4)
+    pg.lit:SetVertexColor(GOLD[1], GOLD[2], GOLD[3])
+    pg.border = pg:CreateTexture(nil, "OVERLAY")
+    if not pcall(pg.border.SetAtlas, pg.border, "gamepad-actionbar-squareslot-border-normal") then
+        pg.border:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.5)
+    end
+    pg.border:SetPoint("CENTER")
+    pg.border:SetRotation(math.pi / 4)
+    pg.num = IMF.Text(pg, IMF.FONT, 14, "OUTLINE")
+    pg.num:SetPoint("CENTER", 0, 1)
+    pg.num:SetText(i == 4 and "+" or tostring(i))
+    pager.pages[i] = pg
+end
+pager.left = pager:CreateTexture(nil, "OVERLAY")
+pager.right = pager:CreateTexture(nil, "OVERLAY")
+
 for i = 1, 4 do
     local p = holder:CreateTexture(nil, "ARTWORK")
     p:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
@@ -246,10 +278,10 @@ local function Build(s)
         bp:SetSize(c.plateW, c.plateH)
         bp.bg:SetSize(c.plateW, c.plateH)
         bp.lit:SetSize(AtlasSize(bp.info.lit, c.plateH))
-        bp.glyph:SetSize(s.glyphSize * 0.8, s.glyphSize * 0.8)
+        bp.glyph:SetSize(s.glyphSize * 1.15, s.glyphSize * 1.15)
         bp.glyph:ClearAllPoints()
         bp.glyph:SetPoint(i == 1 and "RIGHT" or "LEFT", bp, i == 1 and "LEFT" or "RIGHT", -out * 2, 0)
-        bp.iconH = c.plateH * 0.62
+        bp.iconH = c.plateH * 0.6
     end
     for i, tr in ipairs(triggers) do
         local c = i == 1 and dpad or face
@@ -259,6 +291,20 @@ local function Build(s)
         tr:SetSize(s.glyphSize * 1.15, s.glyphSize * 1.15)
         tr.glow:SetSize(s.glyphSize * 2, s.glyphSize * 2)
     end
+    -- (the page picker: diamonds the size of a glyph and a bit)
+    local ps = s.glyphSize * 0.95
+    local pside = ps / ROOT2
+    for _, pg in ipairs(pager.pages) do
+        pg:SetSize(ps, ps)
+        pg.bg:SetSize(pside, pside)
+        pg.lit:SetSize(pside * 0.86, pside * 0.86)
+        pg.border:SetSize(pside * BORDER, pside * BORDER)
+        IMF.SetFont(pg.num, IMF.FONT, math.floor(ps * 0.45 + 0.5), "OUTLINE")
+    end
+    pager.size = ps
+    pager.left:SetSize(s.glyphSize * 0.8, s.glyphSize * 0.8)
+    pager.right:SetSize(s.glyphSize * 0.8, s.glyphSize * 0.8)
+    pager.layoutKey = nil
     -- (the pips: at the top of the middle, over where your cast rises)
     B.promptSize = math.floor(s.glyphSize * 0.8 + 0.5)
     for i, p in ipairs(pips) do
@@ -298,15 +344,59 @@ local function Picture(native)
     return false
 end
 
--- (the interact button: the game draws a unit's cursor on it, which it
--- can't hand on: ours draws the same cursor itself)
-local function InteractCursor(t)
-    for _, unit in ipairs({ "softinteract", "target" }) do
-        if IMF.Flag(UnitExists, unit) and SetUnitCursorTexture then
-            local ok, drawn = pcall(SetUnitCursorTexture, t.icon, unit, nil, nil, false)
-            if ok and drawn and not Secret(drawn) then return true end
-        end
+-- The interact button (X by default): the same choice the game makes for
+-- its own (Blizzard_GamepadActionBars, ResolveNonBindableInteract), redone
+-- here because its picture can't be handed on: a unit's cursor (talk, loot,
+-- the gear on objects), or your attack, i.e. your weapon. Reads only.
+local function Try1(fn, ...)
+    if type(fn) ~= "function" then return nil end
+    local ok, v = pcall(fn, ...)
+    if ok and not Secret(v) then return v end
+end
+local function CursorIcon(unit, name)
+    local near = Try1(UnitIsInInteractRange, unit)
+    return "Interface\\Cursor\\" .. (near and "" or "Unable") .. name
+end
+local function AttackIcon()
+    local melee = _G.AUTO_ATTACK_SPELL_ID or 6603
+    local ranged = _G.AUTO_RANGED_ATTACK_SPELL_ID or 75
+    local id = melee
+    if Try1(UnitClassBase, "player") == "HUNTER" and C_Spell and Try1(C_Spell.IsAutoRepeatSpell, ranged) then
+        local cvar = C_CVar and C_CVar.GetCVarBool
+        local auto = not (GetBuildOption and Try1(GetBuildOption, "CanChangeAutoRangedCombatSpell"))
+            or (cvar and Try1(cvar, "autoRangedCombat"))
+        if auto then id = ranged end
     end
+    local get = (C_Spell and C_Spell.GetSpellTexture) or _G.GetSpellTexture
+    return Try1(get, id)
+end
+local function InteractIcon(t)
+    local softExists = Try1(UnitExists, "softinteract") or Try1(UnitIsGameObject, "softinteract")
+    local softNear = Try1(UnitIsInInteractRange, "softinteract")
+    local target = Try1(UnitExists, "target")
+    local cursorUnit, texture
+    if C_PetInfo and Try1(C_PetInfo.IsPetOrderMoveToPending) then
+        texture = _G.PET_MOVE_TO_TEXTURE
+    elseif softExists and softNear and Try1(UnitHasLootInteraction, "softinteract") then
+        texture = CursorIcon("softinteract", "LootAll")
+    elseif softExists and softNear then
+        cursorUnit, texture = "softinteract", CursorIcon("softinteract", "Interact")
+    elseif target and Try1(UnitHasLootInteraction, "target") then
+        texture = CursorIcon("target", "LootAll")
+    elseif target and Try1(UnitIsInteractable, "target") then
+        cursorUnit, texture = "target", CursorIcon("target", "Interact")
+    else
+        texture = AttackIcon()
+    end
+    t.icon:SetTexCoord(0, 1, 0, 1)
+    if cursorUnit and SetUnitCursorTexture then
+        local ok, drawn = pcall(SetUnitCursorTexture, t.icon, cursorUnit, nil, nil, false)
+        if ok and drawn and not Secret(drawn) then return true end
+    end
+    if not texture then return false end
+    t.icon:SetTexture(texture)
+    if not tostring(texture):find("Cursor") then t.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93) end
+    return true
 end
 
 local function Cooldown(t, native)
@@ -339,13 +429,16 @@ local function Flag(fn, ...)
 end
 
 local function Mirror(t, native, interact)
-    local has, texture, atlas, icon = Picture(native)
-    if not has and interact and InteractCursor(t) then
-        t.icon:SetTexCoord(0, 1, 0, 1)
+    if interact and native and native:IsShown() and InteractIcon(t) then
+        if t.empty then t.empty:SetAlpha(0) end
         t.icon:SetVertexColor(1, 1, 1)
+        t.icon:SetDesaturated(false)
         t.timer:SetText("")
         t.count:SetText("")
-        t.lit:SetAlpha(0)
+        -- (lit while you auto-attack, as the game flashes its own)
+        local checked = native.CheckedTexture
+        local on = type(checked) == "table" and checked.IsShown and checked:IsShown()
+        t.lit:SetAlpha(on and 0.35 or 0)
         return
     end
     if t.empty then t.empty:SetAlpha(has and 0 or 0.7) end
@@ -438,6 +531,9 @@ local function Glyphs()
         local atlas = IMF.DB("bar").triggers and IMF.Glyphs.Atlas(tr.keyName)
         if atlas then tr.tex:SetAtlas(atlas) tr:Show() else tr.tex:SetTexture(nil) tr:Hide() end
     end
+    local l, r = IMF.Glyphs.Atlas("PADDLEFT"), IMF.Glyphs.Atlas("PADDRIGHT")
+    if l then pager.left:SetAtlas(l) else pager.left:SetTexture(nil) end
+    if r then pager.right:SetAtlas(r) else pager.right:SetTexture(nil) end
     -- (the class actions: their two buttons as one prompt)
     for _, t in ipairs({ classL, classR }) do
         local a, b = IMF.Glyphs.Atlas(t.combo[1]), IMF.Glyphs.Atlas(t.combo[2])
@@ -457,13 +553,81 @@ local function Glyphs()
     B.glyphsDirty = false
 end
 
+-- The pips: the action bar pages, the current one gold, a page with
+-- nothing on it dim (the game's own page tracker read, not touched)
+local PAGE_ACTIVE, PAGE_EMPTY_OK, PAGE_DISABLED = 1, 2, 3
+local function PageStates(pu)
+    local tr = type(pu.PageTracker) == "table" and pu.PageTracker or nil
+    local cur = tr and (tr.tempCurrentPage or tr.currentPage)
+    if type(cur) ~= "number" then cur = nil end
+    local slots = tr and type(tr.slots) == "table" and tr.slots or nil
+    local list = {}
+    for i = 1, 4 do
+        local slot = slots and type(slots[i]) == "table" and slots[i] or nil
+        local shown
+        if slot and type(slot.IsShown) == "function" then shown = slot:IsShown() else shown = i <= 3 end
+        if i <= 3 and not slot then shown = true end
+        if shown then
+            local st = slot and type(slot.currentState) == "number" and slot.currentState or nil
+            if i == cur then st = PAGE_ACTIVE
+            elseif st == PAGE_ACTIVE then st = PAGE_EMPTY_OK end
+            list[#list + 1] = { i = i, state = st or (i == (cur or 1) and PAGE_ACTIVE or PAGE_EMPTY_OK) }
+        end
+    end
+    return list, tr
+end
+
 local function Pips(pu)
-    local bars = pu.actionBars or {}
-    local order = { bars.topBar, bars.leftBar, bars.rightBar, bars.bottomBar }
-    for i, p in ipairs(pips) do
-        local on = order[i] ~= nil and order[i] == pu.activeBar
-        p:SetVertexColor(on and GOLD[1] or 0.45, on and GOLD[2] or 0.45, on and GOLD[3] or 0.45, on and 1 or 0.7)
-        p:SetSize(on and 8 or 6, on and 8 or 6)
+    local list, tr = PageStates(pu)
+    -- (the picker eases in while LB + RB is held, the game's shortcuts bar up,
+    -- whose D-pad left and right turn the pages; or the game's page tracker shown)
+    local sc = type(pu.actionBars) == "table" and pu.actionBars.shortcutsBar
+    if type(sc) ~= "table" then sc = nil end
+    local picking = (sc ~= nil and (pu.activeBar == sc or (sc.IsVisible and sc:IsVisible())))
+        or (tr and type(tr.IsShown) == "function" and tr:IsShown()) or false
+    local goal = picking and 1 or 0
+    pager.alpha = (pager.alpha or 0) + (goal - (pager.alpha or 0)) * 0.35
+    if math.abs(pager.alpha - goal) < 0.02 then pager.alpha = goal end
+    pager:SetAlpha(pager.alpha)
+    local key = #list
+    for _, e in ipairs(list) do key = key .. e.i .. e.state end
+    if pager.layoutKey ~= key then
+        pager.layoutKey = key
+        local ps = pager.size or 34
+        local step = ps * 1.15
+        local w = step * #list
+        pager:SetSize(w + ps * 2, ps)
+        for _, pg in ipairs(pager.pages) do pg:Hide() end
+        for n, e in ipairs(list) do
+            local pg = pager.pages[e.i]
+            pg:ClearAllPoints()
+            pg:SetPoint("CENTER", pager, "CENTER", (n - (#list + 1) / 2) * step, 0)
+            pg:Show()
+            local active, disabled = e.state == PAGE_ACTIVE, e.state == PAGE_DISABLED
+            pg.lit:SetAlpha(active and 0.45 or 0)
+            pg.num:SetTextColor(active and 1 or (disabled and 0.45 or 0.85), active and 0.9 or (disabled and 0.45 or 0.85),
+                active and 0.6 or (disabled and 0.45 or 0.85))
+            pg:SetAlpha(disabled and 0.55 or 1)
+            pg:SetScale(active and 1.12 or 1)
+        end
+        pager.left:ClearAllPoints()
+        pager.left:SetPoint("RIGHT", pager, "CENTER", -(w / 2) - 4, 0)
+        pager.right:ClearAllPoints()
+        pager.right:SetPoint("LEFT", pager, "CENTER", (w / 2) + 4, 0)
+    end
+    -- (the pips, while not picking: one per page)
+    for n, p in ipairs(pips) do
+        local e = list[n]
+        if e and not picking then
+            local on, off = e.state == PAGE_ACTIVE, e.state == PAGE_DISABLED
+            p:Show()
+            p:SetVertexColor(on and GOLD[1] or 0.6, on and GOLD[2] or 0.6, on and GOLD[3] or 0.6, on and 1 or (off and 0.3 or 0.75))
+            p:SetSize(on and 8 or 6, on and 8 or 6)
+            p:ClearAllPoints()
+            p:SetPoint("CENTER", holder, "TOP", (n - (#list + 1) / 2) * 12, -6)
+        else
+            p:Hide()
+        end
     end
 end
 

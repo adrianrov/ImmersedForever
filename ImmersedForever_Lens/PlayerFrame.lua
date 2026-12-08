@@ -655,14 +655,19 @@ end
 
 -- (which way a row grows: "auto" away from the diamond, and away from the
 -- frame vertically: up when over it, down when under it)
-local function Grow(s, awayX, awayY)
-    local gx = s.auraGrowX == "auto" and awayX or s.auraGrowX
-    local gy = s.auraGrowY == "auto" and awayY or s.auraGrowY
+-- (buffs and debuffs each have their own: "toward" grows in to the diamond)
+local function Kind(row) return row == buffs and "buff" or "debuff" end
+local FLIP = { left = "right", right = "left", up = "down", down = "up" }
+local function Grow(s, row, awayX, awayY)
+    local k = Kind(row)
+    local wantX, wantY = s[k .. "GrowX"] or "auto", s[k .. "GrowY"] or "auto"
+    local gx = (wantX == "auto" and awayX) or (wantX == "toward" and FLIP[awayX]) or wantX
+    local gy = (wantY == "auto" and awayY) or (wantY == "toward" and FLIP[awayY]) or wantY
     return gx, gy
 end
 
 local function Anchor(row, s, gx, gy, x, y)
-    local corner = IMF.AuraFlow(row, s.auraAxis, gx, gy, s.auraPerLine, s.auraSize, s.auraSpacing)
+    local corner = IMF.AuraFlow(row, s[Kind(row) .. "Axis"] or "horizontal", gx, gy, s.auraPerLine, s.auraSize, s.auraSpacing)
     row:ClearAllPoints()
     row:SetPoint(corner, frame, "TOPLEFT", x, y)
 end
@@ -670,7 +675,8 @@ end
 local function PlaceAuras(s, side, W, blockH, top)
     local key = table.concat({ side, W, s.auraSize, tostring(debuffs), tostring(buffs), tostring(s.debuffs),
         tostring(s.buffs), tostring(s.auraSides), tostring(s.auraAt), tostring(s.auraOrder), blockH, top,
-        tostring(s.auraAxis), tostring(s.auraGrowX), tostring(s.auraGrowY), s.auraSpacing, s.auraPerLine }, "|")
+        tostring(s.buffAxis), tostring(s.buffGrowX), tostring(s.buffGrowY), tostring(s.debuffAxis),
+        tostring(s.debuffGrowX), tostring(s.debuffGrowY), s.auraSpacing, s.auraPerLine }, "|")
     if frame.auraKey == key then return end
     frame.auraKey = key
     local size = s.auraSize
@@ -681,11 +687,11 @@ local function PlaceAuras(s, side, W, blockH, top)
         if s.auraSides == "debuffsLeft" then leftRow, rightRow = debuffs, buffs end
         local y = -(top + you.across / 2) + 9
         if leftRow then
-            local gx, gy = Grow(s, "left", "up")
+            local gx, gy = Grow(s, leftRow, "left", "up")
             Anchor(leftRow, s, gx, gy, gx == "left" and (W / 2 - you.radius - 4) or 0, y)
         end
         if rightRow then
-            local gx, gy = Grow(s, "right", "up")
+            local gx, gy = Grow(s, rightRow, "right", "up")
             Anchor(rightRow, s, gx, gy, gx == "right" and (W / 2 + you.radius + 4) or W, y)
         end
         return
@@ -695,10 +701,10 @@ local function PlaceAuras(s, side, W, blockH, top)
     local x = side == "left" and (you.across + 4) or (W - you.across - 4)
     for i, row in ipairs(Listed(s)) do
         if s.auraAt == "bottom" then
-            local gx, gy = Grow(s, awayX, "down")
+            local gx, gy = Grow(s, row, awayX, "down")
             Anchor(row, s, gx, gy, x, -(blockH + 2 + (i - 1) * (size + gap)))
         else
-            local gx, gy = Grow(s, awayX, "up")
+            local gx, gy = Grow(s, row, awayX, "up")
             Anchor(row, s, gx, gy, x, -top + 4 + (i - 1) * (size + gap))
         end
     end
