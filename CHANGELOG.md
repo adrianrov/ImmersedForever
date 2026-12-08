@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.1
+- Fix: clicking buff icons works again (0.8.0 turned the mouse off on them, which also blocked an option). Now only the tooltip is hidden, and only while you play on the controller. The mouse still shows it. The setting is "Buff tooltips while on the controller".
+- Gamepad bar: the D-pad and face buttons are the same size (32), with space between the tiles (new "Space between buttons" setting). Each glyph now sits just outside its button instead of over it, and is much bigger (new "Glyph size" setting, default 28). The class actions moved clear of the diamonds, and their prompts grew with the glyphs. If you kept 0.8.0's default sizes, they move to the new ones.
+
 ## 0.8.0
 - New: Gamepad action bar, centred as the game keeps it, in Improved Forever's diamond look. The D-pad's four tiles form a diamond on the left, the face buttons' four a bigger one on the right, with a gap between them. It docks right over your player frame and follows it, and your cast's icon rises into the gap with the spell name above it.
 - It only displays. The game's own bar still handles every press and keeps every slot, so your bindings and the game's editor are unchanged. Ours mirrors whichever set is up (no trigger, L2, R2, both, vehicles, stances): icons, unusable and out-of-range tints, counts, cooldown times, lit while active, a dip while the button is held, the class actions (L1 + L2, R1 + R2), and four pips showing which set is up. The game's crosses are hidden while ours shows.

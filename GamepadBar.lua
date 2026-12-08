@@ -20,7 +20,7 @@ local Secret, Number, Try = IMF.Secret, IMF.Number, IMF.Try
 local B = IMF.Module("GamepadBar")
 
 local ROOT2 = math.sqrt(2)
-local VISIBLE, TILE_GAP = 1.2, 3
+local VISIBLE = 1.2
 local DIRS = { { -1, 0 }, { 0, 1 }, { 1, 0 }, { 0, -1 } }   -- (the game's cluster order: left, up, right, down)
 local FACE_KEYS = { "PAD3", "PAD4", "PAD2", "PAD1" }
 local DPAD_KEYS = { "PADDLEFT", "PADDUP", "PADDRIGHT", "PADDDOWN" }
@@ -43,7 +43,7 @@ end
 ---------------------------------------------------------------------------
 -- A tile: the game's square slot turned into a diamond, the icon cut to it
 ---------------------------------------------------------------------------
-local function Tile(size)
+local function Tile(size, glyph)
     local b = CreateFrame("Frame", nil, holder)
     local side = size * VISIBLE
     b.size, b.side, b.width = size, side, side * ROOT2
@@ -84,16 +84,27 @@ local function Tile(size)
     b.timer = IMF.Text(b, IMF.FONT_PLAIN, math.max(10, math.floor(size * 0.42)), "OUTLINE")
     b.timer:SetPoint("CENTER")
     b.glyph = b:CreateTexture(nil, "OVERLAY", nil, 3)
-    b.glyph:SetSize(math.max(14, size * 0.55), math.max(14, size * 0.55))
+    b.glyph:SetSize(glyph, glyph)
     return b
 end
 
-local function Cluster(size, keys)
+-- A diamond of four tiles, `spacing` between their facing sides; each glyph
+-- just past its tile's outer point (never over a tile)
+local function Cluster(size, keys, s)
     local c = { tiles = {}, size = size, keys = keys }
-    for i = 1, 4 do c.tiles[i] = Tile(size) end
+    local G = s.glyphSize
+    for i = 1, 4 do c.tiles[i] = Tile(size, G) end
     local t = c.tiles[1]
-    c.spread = (t.side + TILE_GAP) / ROOT2
-    c.extent = 2 * c.spread + t.width       -- (point to point)
+    c.spread = (t.side + s.spacing) / ROOT2
+    c.glyphAt = c.spread + t.width / 2 + G * 0.45 + 1
+    c.reach = c.glyphAt + G / 2                 -- (centre to a glyph's far edge)
+    -- (a class action in the upper outer corner, clear of the side glyphs)
+    local cs = size * 0.8
+    local cside, cwidth = cs * VISIBLE, cs * VISIBLE * ROOT2
+    c.classAt = (c.spread / ROOT2 + t.side / 2 + s.spacing + cside / 2 + G * 0.25) / ROOT2
+    c.classSize, c.classWidth = cs, cwidth
+    c.classTop = c.classAt + cwidth / 2 + G * 0.85  -- (with its prompt over it)
+    c.outer = math.max(c.reach, c.classAt + cwidth / 2)
     return c
 end
 
@@ -111,48 +122,55 @@ end
 -- D-pad's diamond left of the middle, the face buttons' right, `gap` apart
 local built
 local function Build(s)
-    local key = s.faceSize .. "|" .. s.dpadSize .. "|" .. s.gap
+    local key = table.concat({ s.faceSize, s.dpadSize, s.gap, s.spacing, s.glyphSize }, "|")
     if built == key then return end
     built = key
     for _, c in ipairs({ dpad, face }) do
         if c then for _, t in ipairs(c.tiles) do t:Hide() end end
     end
     if classL then classL:Hide() classR:Hide() end
-    dpad, face = Cluster(s.dpadSize, DPAD_KEYS), Cluster(s.faceSize, FACE_KEYS)
-    classL, classR = Tile(s.dpadSize * 0.8), Tile(s.dpadSize * 0.8)
-    local H = math.max(face.extent, dpad.extent)
-    local W = dpad.extent + s.gap + face.extent
-    holder:SetSize(W, H + 10)
+    dpad, face = Cluster(s.dpadSize, DPAD_KEYS, s), Cluster(s.faceSize, FACE_KEYS, s)
+    classL, classR = Tile(dpad.classSize, s.glyphSize), Tile(face.classSize, s.glyphSize)
+    -- (both diamonds share one centre line; room over it for the tallest part)
+    local top = math.max(dpad.reach, face.reach, dpad.classTop, face.classTop)
+    local bottom = math.max(dpad.reach, face.reach)
+    local W = dpad.outer + dpad.reach + s.gap + face.reach + face.outer
+    holder:SetSize(W, top + bottom + 4)
+    local cy = -top - 2
     local function Place(c, cx)
-        local cy = -(H / 2) - 4 + (H - c.extent) / 2 * 0
         for i, t in ipairs(c.tiles) do
             local d = DIRS[i]
             t:ClearAllPoints()
             t:SetPoint("CENTER", holder, "TOP", cx + d[1] * c.spread, cy + d[2] * c.spread)
             -- (each glyph at its tile's outer point)
             t.glyph:ClearAllPoints()
-            t.glyph:SetPoint("CENTER", t, "CENTER", d[1] * t.width * 0.5, d[2] * t.width * 0.5)
+            t.glyph:SetPoint("CENTER", t, "CENTER", d[1] * (c.glyphAt - c.spread), d[2] * (c.glyphAt - c.spread))
             t.keyName = c.keys[i]
             t:Show()
         end
         c.cx, c.cy = cx, cy
     end
-    Place(dpad, -(s.gap / 2 + dpad.extent / 2))
-    Place(face, s.gap / 2 + face.extent / 2)
+    Place(dpad, -(s.gap / 2 + dpad.reach))
+    Place(face, s.gap / 2 + face.reach)
     -- (the class actions over the diamonds' outer upper sides)
     classL:ClearAllPoints()
-    classL:SetPoint("CENTER", holder, "TOP", dpad.cx - dpad.spread * 1.6, dpad.cy + dpad.spread * 1.6)
+    classL:SetPoint("CENTER", holder, "TOP", dpad.cx - dpad.classAt, dpad.cy + dpad.classAt)
     classR:ClearAllPoints()
-    classR:SetPoint("CENTER", holder, "TOP", face.cx + face.spread * 1.6, face.cy + face.spread * 1.6)
+    classR:SetPoint("CENTER", holder, "TOP", face.cx + face.classAt, face.cy + face.classAt)
     classL.glyph:ClearAllPoints()
     classL.glyph:SetPoint("BOTTOM", classL, "TOP", 0, -4)
     classR.glyph:ClearAllPoints()
     classR.glyph:SetPoint("BOTTOM", classR, "TOP", 0, -4)
     classL.combo, classR.combo = { "LB", "LT" }, { "RB", "RT" }
-    -- (the pips: under the gap's top, which set is up)
+    -- (the pips: at the top of the middle, over where your cast rises)
+    B.promptSize = math.floor(s.glyphSize * 0.8 + 0.5)
     for i, p in ipairs(pips) do
         p:ClearAllPoints()
-        p:SetPoint("CENTER", holder, "TOP", (i - 2.5) * 10, -6)
+        p:SetPoint("CENTER", holder, "TOP", (i - 2.5) * 12, -6)
+    end
+    for _, t in ipairs({ classL, classR }) do
+        if t.prompt then t.prompt:Hide() end
+        t.prompt = nil
     end
     B.glyphsDirty = true
 end
@@ -301,9 +319,11 @@ local function Glyphs()
         if show and a and b then
             if not t.prompt then
                 t.prompt = IMF.Text(t, IMF.FONT_PLAIN, 10, "OUTLINE")
-                t.prompt:SetPoint("BOTTOM", t, "TOP", 0, -2)
+                t.prompt:SetPoint("BOTTOM", t, "TOP", 0, 1)
             end
-            t.prompt:SetText(("|A:%s:14:14|a|A:%s:14:14|a"):format(a, b))
+            local n = B.promptSize or 22
+            t.prompt:SetText(("|A:%s:%d:%d|a|A:%s:%d:%d|a"):format(a, n, n, b, n, n))
+            t.prompt:Show()
         elseif t.prompt then
             t.prompt:SetText("")
         end

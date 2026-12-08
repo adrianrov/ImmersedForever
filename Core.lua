@@ -11,7 +11,7 @@ local ADDON = ...
 local IMF = {}
 _G.ImmersedForever = IMF
 IMF.name = ADDON or "ImmersedForever"
-IMF.version = "0.8.0"
+IMF.version = "0.8.1"
 
 ---------------------------------------------------------------------------
 -- Settings
@@ -77,8 +77,8 @@ IMF.DEFAULTS = {
     glyphs = { style = "auto" },
     bar = {
         enabled = true, dock = true, dockGap = 4, x = 0, y = -250, scale = 1.0,
-        faceSize = 34, dpadSize = 28, gap = 70, glyphs = true, cooldownText = true, classActions = true,
-        hideGame = true,
+        faceSize = 32, dpadSize = 32, spacing = 8, glyphSize = 28, gap = 60,
+        glyphs = true, cooldownText = true, classActions = true, hideGame = true, layout = 2,
     },
     custom = {},   -- custom colours set with /imf color: key -> { r, g, b }
 }
@@ -281,12 +281,14 @@ end
 -- icon its inner edge meets the icon's, as Improved Forever sizes it)
 local BORDER_OUT = 40 / 30
 IMF.auraButtons = {}
+IMF.ownAura = {}
 local function StyleAura(size, harmful)
     return function(b)
         b:SetSize(size, size)
-        -- (no tooltip under a parked cursor unless asked: General > tooltips)
+        -- (known as ours: its tooltip hidden while you play on the controller,
+        -- the icon still clickable; IMF tooltip watch below)
         IMF.auraButtons[#IMF.auraButtons + 1] = b
-        pcall(b.EnableMouse, b, IMF.DB("general").auraTooltips and true or false)
+        IMF.ownAura[b] = true
         local back = b:CreateTexture(nil, "BACKGROUND")
         back:SetAllPoints()
         back:SetColorTexture(0, 0, 0, 0.9)
@@ -443,6 +445,51 @@ function IMF.FadeFor(region, reason, on)
     IMF.Fade(region, next(r) ~= nil)
 end
 
+-- Playing on the controller (the game's own answer: its interface style)?
+function IMF.OnController()
+    local style = C_InputInterfaceStyle and C_InputInterfaceStyle.GetCurrentStyle
+    if style then
+        local ok, v = pcall(style)
+        if ok and type(v) == "number" and not Secret(v) then
+            local pad = Enum and Enum.InputDeviceInterfaceType and Enum.InputDeviceInterfaceType.Gamepad or 1
+            return v == pad
+        end
+    end
+    return C_GamePad and C_GamePad.IsEnabled and C_GamePad.IsEnabled() or false
+end
+
+-- The tooltip watch: a buff icon's tooltip, popped by a cursor parked over it
+-- while you play on the controller, is hidden (only read who owns the
+-- tooltip; the icons keep the mouse for clicks). Ours unless General's
+-- setting says show; the game's when hidden by the player frame's setting.
+IMF.gameAuraFrames = {}
+local function Owned(owner, set)
+    for _ = 1, 5 do
+        if not owner then return false end
+        if set[owner] then return true end
+        local ok, parent = pcall(owner.GetParent, owner)
+        owner = ok and parent or nil
+    end
+    return false
+end
+local tipWatch = CreateFrame("Frame")
+tipWatch:SetScript("OnUpdate", function()
+    local hide = false
+    if GameTooltip and GameTooltip:IsShown() then
+        local ok, owner = pcall(GameTooltip.GetOwner, GameTooltip)
+        if ok and owner then
+            local pad = IMF.OnController()
+            if IMF.ownAura[owner] and pad and not IMF.DB("general").auraTooltips then hide = true end
+            local p = IMF.DB("player")
+            if not hide and p.enabled and p.hideGameAuras and Owned(owner, IMF.gameAuraFrames) then hide = true end
+        end
+    end
+    if hide ~= tipWatch.hidden then
+        tipWatch.hidden = hide
+        IMF.FadeFor(GameTooltip, "auraTips", hide)
+    end
+end)
+
 ---------------------------------------------------------------------------
 -- Modules: each registers Apply() (settings changed) and runs after login
 ---------------------------------------------------------------------------
@@ -455,8 +502,6 @@ function IMF.Module(name)
 end
 
 function IMF.ApplyAll()
-    local mouse = IMF.DB("general").auraTooltips and true or false
-    for _, b in ipairs(IMF.auraButtons) do pcall(b.EnableMouse, b, mouse) end
     for _, m in ipairs(IMF.modules) do
         if m.Apply then
             local ok, err = pcall(m.Apply)
@@ -636,6 +681,13 @@ boot:SetScript("OnEvent", function(self, event, name)
         if tg and tg.debuffSize then
             tg.auraSize = tg.debuffSize
             tg.debuffSize, tg.buffSize = nil, nil
+        end
+        -- (0.8.0's bar had a smaller D-pad and tight tiles: 0.8.1's even layout)
+        local bar = _G.ImmersedForeverDB.bar
+        if bar and (bar.layout or 1) < 2 then
+            if bar.faceSize == 34 and bar.dpadSize == 28 then bar.faceSize, bar.dpadSize = 32, 32 end
+            if bar.gap == 70 then bar.gap = 60 end
+            bar.layout = 2
         end
         -- (0.3's chords are gone: their players move to the View double-tap)
         local sb = _G.ImmersedForeverDB.sidebar

@@ -793,34 +793,10 @@ local function GameAuras(hide)
     for _, f in ipairs({ _G.BuffFrame, _G.DebuffFrame, _G.TemporaryEnchantFrame }) do IMF.Fade(f, hide) end
 end
 
--- (with the game's buffs hidden, a tooltip of one of its icons, under a parked
--- cursor, is hidden too: only read who owns the tooltip, never touched)
-local GAME_AURAS = {}
-local function OwnedByGameAuras(owner)
-    for _ = 1, 5 do
-        if not owner then return false end
-        if GAME_AURAS[owner] then return true end
-        local ok, parent = pcall(owner.GetParent, owner)
-        owner = ok and parent or nil
-    end
-    return false
-end
-local tipWatch = CreateFrame("Frame")
-tipWatch:SetScript("OnUpdate", function()
-    local s = IMF.DB("player")
-    local hide = false
-    if s.enabled and s.hideGameAuras and GameTooltip and GameTooltip:IsShown() then
-        local ok, owner = pcall(GameTooltip.GetOwner, GameTooltip)
-        hide = ok and OwnedByGameAuras(owner) or false
-    end
-    if hide ~= tipWatch.hidden then
-        tipWatch.hidden = hide
-        IMF.FadeFor(GameTooltip, "gameAuras", hide)
-    end
-end)
-
 function P.Apply()
-    for _, f in ipairs({ _G.BuffFrame, _G.DebuffFrame, _G.TemporaryEnchantFrame }) do GAME_AURAS[f] = true end
+    for _, f in ipairs({ _G.BuffFrame, _G.DebuffFrame, _G.TemporaryEnchantFrame }) do
+        if f then IMF.gameAuraFrames[f] = true end
+    end
     local s = IMF.DB("player")
     if not s.placed then DefaultPlace(s) end
     IMF.Place(frame, "player")

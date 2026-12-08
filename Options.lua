@@ -124,8 +124,8 @@ function O.Build()
     Dropdown(root, "glyphs", "style", "Controller glyphs", IMF.Glyphs.STYLES,
         "Which button art this addon draws. Automatic follows the game, which can read a DualSense on the Deck as Xbox.")
     Checkbox(root, "bar", "enabled", "Gamepad action bar", "The game's gamepad bar in diamonds, centred.")
-    Checkbox(root, "general", "auraTooltips", "Tooltips when hovering buff icons",
-        "Off: our buff and debuff icons ignore the mouse, so a parked cursor never pops their tooltip.")
+    Checkbox(root, "general", "auraTooltips", "Buff tooltips while on the controller",
+        "Off: a tooltip popped by the hidden cursor over a buff icon stays hidden. The mouse always shows them.")
     Header(rootLayout, "/imf unlock: drag pieces with the touchpad. /imf color: any colour. /imf reset all.")
 
     -- Quest arrow
@@ -304,7 +304,9 @@ function O.Build()
     Checkbox(cat, "bar", "hideGame", "Hide the game's gamepad bar", "Ours only shows: the game's still does every press.")
     Header(layout, "Look")
     Slider(cat, "bar", "faceSize", "Face button size", 20, 60, 1)
-    Slider(cat, "bar", "dpadSize", "D-pad size", 16, 60, 1)
+    Slider(cat, "bar", "dpadSize", "D-pad size", 20, 60, 1, "Same as the face buttons by default.")
+    Slider(cat, "bar", "spacing", "Space between buttons", 0, 30, 1)
+    Slider(cat, "bar", "glyphSize", "Glyph size", 14, 48, 1, "Each glyph sits just outside its button.")
     Slider(cat, "bar", "gap", "Gap in the middle", 0, 300, 2, "Room between the diamonds, where your cast's icon rises.")
     Checkbox(cat, "bar", "glyphs", "Button glyphs")
     Checkbox(cat, "bar", "cooldownText", "Cooldown time on the icons")
