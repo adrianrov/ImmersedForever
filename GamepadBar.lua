@@ -21,6 +21,7 @@ local B = IMF.Module("GamepadBar")
 
 local ROOT2 = math.sqrt(2)
 local VISIBLE = 1.2
+local BORDER = 64 / 46   -- (the border atlas past the slot: a tile's real footprint)
 local DIRS = { { -1, 0 }, { 0, 1 }, { 1, 0 }, { 0, -1 } }   -- (the game's cluster order: left, up, right, down)
 local FACE_KEYS = { "PAD3", "PAD4", "PAD2", "PAD1" }
 local DPAD_KEYS = { "PADDLEFT", "PADDUP", "PADDRIGHT", "PADDDOWN" }
@@ -43,7 +44,7 @@ end
 ---------------------------------------------------------------------------
 -- A tile: the game's square slot turned into a diamond, the icon cut to it
 ---------------------------------------------------------------------------
-local function Tile(size, glyph)
+local function Tile(size, glyph, fit)
     local b = CreateFrame("Frame", nil, holder)
     local side = size * VISIBLE
     b.size, b.side, b.width = size, side, side * ROOT2
@@ -55,7 +56,12 @@ local function Tile(size, glyph)
     b.bg:SetRotation(math.pi / 4)
     b.icon = b:CreateTexture(nil, "ARTWORK")
     b.icon:SetPoint("CENTER")
-    b.icon:SetSize(b.width * 0.72, b.width * 0.72)
+    b.icon:SetSize(b.width * fit, b.width * fit)
+    -- (an empty button: its glyph, faint, as the background)
+    b.empty = b:CreateTexture(nil, "ARTWORK", nil, 1)
+    b.empty:SetPoint("CENTER")
+    b.empty:SetSize(b.width * 0.5, b.width * 0.5)
+    b.empty:SetAlpha(0)
     pcall(function()
         local mask = b:CreateMaskTexture()
         mask:SetAtlas("progress-bar-diamond-pip-mask")
@@ -77,7 +83,7 @@ local function Tile(size, glyph)
         b.border:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.5)
     end
     b.border:SetPoint("CENTER")
-    b.border:SetSize(size * 64 / 46 * VISIBLE, size * 64 / 46 * VISIBLE)
+    b.border:SetSize(side * BORDER, side * BORDER)
     b.border:SetRotation(math.pi / 4)
     b.count = b:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
     b.count:SetPoint("BOTTOM", b, "BOTTOM", 0, b.width * 0.14)
@@ -93,15 +99,16 @@ end
 local function Cluster(size, keys, s)
     local c = { tiles = {}, size = size, keys = keys }
     local G = s.glyphSize
-    for i = 1, 4 do c.tiles[i] = Tile(size, G) end
+    for i = 1, 4 do c.tiles[i] = Tile(size, G, s.iconFit) end
     local t = c.tiles[1]
-    c.spread = (t.side + s.spacing) / ROOT2
+    -- (spaced by the border's edge, not the slot's: borders never overlap)
+    c.spread = (t.side * BORDER * 0.94 + s.spacing) / ROOT2
     c.glyphAt = c.spread + t.width / 2 + G * 0.45 + 1
     c.reach = c.glyphAt + G / 2                 -- (centre to a glyph's far edge)
     -- (a class action in the upper outer corner, clear of the side glyphs)
     local cs = size * 0.8
     local cside, cwidth = cs * VISIBLE, cs * VISIBLE * ROOT2
-    c.classAt = (c.spread / ROOT2 + t.side / 2 + s.spacing + cside / 2 + G * 0.25) / ROOT2
+    c.classAt = (c.spread / ROOT2 + (t.side + cside) * BORDER * 0.47 + s.spacing + G * 0.25) / ROOT2
     c.classSize, c.classWidth = cs, cwidth
     c.classTop = c.classAt + cwidth / 2 + G * 0.85  -- (with its prompt over it)
     c.outer = math.max(c.reach, c.classAt + cwidth / 2)
@@ -111,6 +118,19 @@ end
 local dpad, face
 local classL, classR
 local pips = {}
+local triggers = {}
+for i, key in ipairs({ "PADLTRIGGER", "PADRTRIGGER" }) do
+    local tr = CreateFrame("Frame", nil, holder)
+    tr.keyName = key
+    tr.glow = tr:CreateTexture(nil, "BACKGROUND")
+    tr.glow:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
+    tr.glow:SetPoint("CENTER")
+    tr.glow:SetBlendMode("ADD")
+    tr.glow:SetAlpha(0)
+    tr.tex = tr:CreateTexture(nil, "ARTWORK")
+    tr.tex:SetAllPoints()
+    triggers[i] = tr
+end
 for i = 1, 4 do
     local p = holder:CreateTexture(nil, "ARTWORK")
     p:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
@@ -122,7 +142,7 @@ end
 -- D-pad's diamond left of the middle, the face buttons' right, `gap` apart
 local built
 local function Build(s)
-    local key = table.concat({ s.faceSize, s.dpadSize, s.gap, s.spacing, s.glyphSize }, "|")
+    local key = table.concat({ s.faceSize, s.dpadSize, s.gap, s.spacing, s.glyphSize, s.iconFit }, "|")
     if built == key then return end
     built = key
     for _, c in ipairs({ dpad, face }) do
@@ -130,7 +150,7 @@ local function Build(s)
     end
     if classL then classL:Hide() classR:Hide() end
     dpad, face = Cluster(s.dpadSize, DPAD_KEYS, s), Cluster(s.faceSize, FACE_KEYS, s)
-    classL, classR = Tile(dpad.classSize, s.glyphSize), Tile(face.classSize, s.glyphSize)
+    classL, classR = Tile(dpad.classSize, s.glyphSize, s.iconFit), Tile(face.classSize, s.glyphSize, s.iconFit)
     -- (both diamonds share one centre line; room over it for the tallest part)
     local top = math.max(dpad.reach, face.reach, dpad.classTop, face.classTop)
     local bottom = math.max(dpad.reach, face.reach)
@@ -162,6 +182,15 @@ local function Build(s)
     classR.glyph:ClearAllPoints()
     classR.glyph:SetPoint("BOTTOM", classR, "TOP", 0, -4)
     classL.combo, classR.combo = { "LB", "LT" }, { "RB", "RT" }
+    -- (the triggers: in the diamonds' inner upper corners, lit while held)
+    for i, tr in ipairs(triggers) do
+        local c = i == 1 and dpad or face
+        local side = i == 1 and 1 or -1
+        tr:ClearAllPoints()
+        tr:SetPoint("CENTER", holder, "TOP", c.cx + side * c.classAt, c.cy + c.classAt)
+        tr:SetSize(s.glyphSize * 1.15, s.glyphSize * 1.15)
+        tr.glow:SetSize(s.glyphSize * 2, s.glyphSize * 2)
+    end
     -- (the pips: at the top of the middle, over where your cast rises)
     B.promptSize = math.floor(s.glyphSize * 0.8 + 0.5)
     for i, p in ipairs(pips) do
@@ -251,6 +280,7 @@ local function Mirror(t, native, interact)
         t.lit:SetAlpha(0)
         return
     end
+    if t.empty then t.empty:SetAlpha(has and 0 or 0.4) end
     if not has then
         t.icon:SetTexture(nil)
         t.count:SetText("")
@@ -310,7 +340,14 @@ local function Glyphs()
         for _, t in ipairs(c.tiles) do
             local atlas = show and IMF.Glyphs.Atlas(t.keyName)
             if atlas then t.glyph:SetAtlas(atlas) else t.glyph:SetTexture(nil) end
+            local bg = IMF.DB("bar").emptyGlyphs and IMF.Glyphs.Atlas(t.keyName)
+            if bg then t.empty:SetAtlas(bg) else t.empty:SetTexture(nil) end
+            t.empty:SetDesaturated(true)
         end
+    end
+    for _, tr in ipairs(triggers) do
+        local atlas = IMF.DB("bar").triggers and IMF.Glyphs.Atlas(tr.keyName)
+        if atlas then tr.tex:SetAtlas(atlas) tr:Show() else tr.tex:SetTexture(nil) tr:Hide() end
     end
     -- (the class actions: their two buttons as one prompt)
     for _, t in ipairs({ classL, classR }) do
@@ -419,6 +456,17 @@ local function Tick(elapsed)
         if shown then Mirror(t, native) end
     end
     Pips(pu)
+    -- (a trigger lit: held, or its set up: L2 the left bar, R2 the right, both the bottom)
+    local bars = pu.actionBars or {}
+    local up = { bar ~= nil and (bar == bars.leftBar or bar == bars.bottomBar),
+                 bar ~= nil and (bar == bars.rightBar or bar == bars.bottomBar) }
+    for i, tr in ipairs(triggers) do
+        local on = up[i] or (IsKeyDown and IsKeyDown(tr.keyName))
+        tr:SetAlpha(on and 1 or 0.5)
+        tr.tex:SetDesaturated(not on)
+        tr.glow:SetAlpha(on and 0.35 or 0)
+        tr.glow:SetVertexColor(GOLD[1], GOLD[2], GOLD[3])
+    end
 end
 
 holder:SetScript("OnUpdate", function(_, elapsed) guard(Tick, elapsed) end)

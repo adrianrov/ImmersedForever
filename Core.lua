@@ -11,7 +11,7 @@ local ADDON = ...
 local IMF = {}
 _G.ImmersedForever = IMF
 IMF.name = ADDON or "ImmersedForever"
-IMF.version = "0.8.1"
+IMF.version = "0.8.2"
 
 ---------------------------------------------------------------------------
 -- Settings
@@ -77,8 +77,9 @@ IMF.DEFAULTS = {
     glyphs = { style = "auto" },
     bar = {
         enabled = true, dock = true, dockGap = 4, x = 0, y = -250, scale = 1.0,
-        faceSize = 32, dpadSize = 32, spacing = 8, glyphSize = 28, gap = 60,
-        glyphs = true, cooldownText = true, classActions = true, hideGame = true, layout = 2,
+        faceSize = 32, dpadSize = 32, spacing = 4, glyphSize = 36, iconFit = 0.62, gap = 60,
+        glyphs = true, emptyGlyphs = true, triggers = true, cooldownText = true, classActions = true,
+        hideGame = true, layout = 3,
     },
     custom = {},   -- custom colours set with /imf color: key -> { r, g, b }
 }
@@ -452,19 +453,20 @@ function IMF.OnController()
         local ok, v = pcall(style)
         if ok and type(v) == "number" and not Secret(v) then
             local pad = Enum and Enum.InputDeviceInterfaceType and Enum.InputDeviceInterfaceType.Gamepad or 1
-            return v == pad
+            if v == pad then return true end
         end
     end
     return C_GamePad and C_GamePad.IsEnabled and C_GamePad.IsEnabled() or false
 end
 
--- The tooltip watch: a buff icon's tooltip, popped by a cursor parked over it
--- while you play on the controller, is hidden (only read who owns the
--- tooltip; the icons keep the mouse for clicks). Ours unless General's
--- setting says show; the game's when hidden by the player frame's setting.
+-- The tooltip watch. A buff's tooltip under a parked cursor while you play on
+-- the controller is hidden, whoever owns it: we learn a tooltip is a buff's
+-- from the game filling it (post-hooks only, nothing changed), not from the
+-- icon, so a frame we can't see popping it is caught too. The game's own buff
+-- frame, while shown, keeps its tooltips (its gamepad browsing uses them).
 IMF.gameAuraFrames = {}
 local function Owned(owner, set)
-    for _ = 1, 5 do
+    for _ = 1, 8 do
         if not owner then return false end
         if set[owner] then return true end
         local ok, parent = pcall(owner.GetParent, owner)
@@ -472,16 +474,56 @@ local function Owned(owner, set)
     end
     return false
 end
+local function Describe(owner)
+    local names = {}
+    for _ = 1, 6 do
+        if not owner then break end
+        local ok, n = pcall(owner.GetDebugName or owner.GetName, owner)
+        names[#names + 1] = (ok and type(n) == "string" and not Secret(n)) and n or "?"
+        local okp, parent = pcall(owner.GetParent, owner)
+        owner = okp and parent or nil
+    end
+    return table.concat(names, " < ")
+end
+local auraTip = false
+IMF.lastAuraTip = nil
+local function MarkAura()
+    auraTip = true
+    local ok, owner = pcall(GameTooltip.GetOwner, GameTooltip)
+    IMF.lastAuraTip = ok and owner and Describe(owner) or "no owner"
+end
+if GameTooltip then
+    for _, m in ipairs({ "SetUnitAura", "SetUnitBuff", "SetUnitDebuff", "SetUnitBuffByAuraInstanceID",
+        "SetUnitDebuffByAuraInstanceID", "SetUnitAuraByAuraInstanceID", "SetPlayerBuff" }) do
+        if type(GameTooltip[m]) == "function" and hooksecurefunc then
+            pcall(hooksecurefunc, GameTooltip, m, MarkAura)
+        end
+    end
+    local tdp = _G.TooltipDataProcessor
+    local types = Enum and Enum.TooltipDataType
+    if tdp and tdp.AddTooltipPostCall and types and types.UnitAura then
+        pcall(tdp.AddTooltipPostCall, types.UnitAura, function(tip)
+            if tip == GameTooltip then MarkAura() end
+        end)
+    end
+    local function Clear() auraTip = false end
+    pcall(GameTooltip.HookScript, GameTooltip, "OnHide", Clear)
+    pcall(GameTooltip.HookScript, GameTooltip, "OnTooltipCleared", Clear)
+end
 local tipWatch = CreateFrame("Frame")
 tipWatch:SetScript("OnUpdate", function()
     local hide = false
     if GameTooltip and GameTooltip:IsShown() then
         local ok, owner = pcall(GameTooltip.GetOwner, GameTooltip)
-        if ok and owner then
-            local pad = IMF.OnController()
-            if IMF.ownAura[owner] and pad and not IMF.DB("general").auraTooltips then hide = true end
-            local p = IMF.DB("player")
-            if not hide and p.enabled and p.hideGameAuras and Owned(owner, IMF.gameAuraFrames) then hide = true end
+        owner = ok and owner or nil
+        local p = IMF.DB("player")
+        local gameHidden = p.enabled and p.hideGameAuras
+        local ofGame = owner and Owned(owner, IMF.gameAuraFrames)
+        if ofGame then
+            hide = gameHidden and true or false
+        elseif (auraTip or (owner and IMF.ownAura[owner])) and IMF.OnController()
+            and not IMF.DB("general").auraTooltips then
+            hide = true
         end
     end
     if hide ~= tipWatch.hidden then
@@ -651,6 +693,9 @@ SlashCmdList.IMMERSEDFOREVER = function(msg)
         if IMF.PlayerFrame and IMF.PlayerFrame.Demo then IMF.PlayerFrame.Demo() end
         if IMF.Nameplates and IMF.Nameplates.Demo then IMF.Nameplates.Demo() end
         IMF.Print("Showing a test cast.")
+    elseif cmd == "tooltip" or cmd == "tip" then
+        IMF.Print("last buff tooltip came from: " .. tostring(IMF.lastAuraTip or "none yet"))
+        IMF.Print("on the controller: " .. tostring(IMF.OnController()))
     elseif cmd == "arrow" then
         if IMF.QuestArrow and IMF.QuestArrow.Probe then IMF.QuestArrow.Probe() end
     else
@@ -662,6 +707,7 @@ SlashCmdList.IMMERSEDFOREVER = function(msg)
         IMF.Print("/imf sidebar - collapse / expand the sidebar")
         IMF.Print("/imf test - a test cast on the cast bar")
         IMF.Print("/imf arrow - where the arrow points and why")
+        IMF.Print("/imf tooltip - what popped the last buff tooltip")
     end
 end
 
@@ -688,6 +734,12 @@ boot:SetScript("OnEvent", function(self, event, name)
             if bar.faceSize == 34 and bar.dpadSize == 28 then bar.faceSize, bar.dpadSize = 32, 32 end
             if bar.gap == 70 then bar.gap = 60 end
             bar.layout = 2
+        end
+        -- (0.8.2: glyphs the size of the game's footer glyphs, spacing by the borders)
+        if bar and bar.layout < 3 then
+            if bar.glyphSize == 28 then bar.glyphSize = 36 end
+            if bar.spacing == 8 then bar.spacing = 4 end
+            bar.layout = 3
         end
         -- (0.3's chords are gone: their players move to the View double-tap)
         local sb = _G.ImmersedForeverDB.sidebar

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.2
+- Gamepad bar: glyphs default to 36, about the size of the game's footer glyphs. Tiles are now spaced by the outer edge of their borders, so borders no longer overlap. Icons sit smaller in the diamond, so less is cropped (new "Icon size in the diamond" setting).
+- New: empty buttons show their glyph faintly as the background, like the game's bar ("Glyph inside empty buttons").
+- New: L2 and R2 trigger icons in the diamonds' inner upper corners. They light up while held or while their set is up ("Trigger icons").
+- Tooltip fix, second try: a buff's tooltip is now recognized from what the game puts in it, not from which icon owns it, so a frame we can't see popping it gets caught too. While you play on the controller it's hidden. The game's own buff frame, when shown, keeps its tooltips. New `/imf tooltip` command reports what popped the last buff tooltip.
+
 ## 0.8.1
 - Fix: clicking buff icons works again (0.8.0 turned the mouse off on them, which also blocked an option). Now only the tooltip is hidden, and only while you play on the controller. The mouse still shows it. The setting is "Buff tooltips while on the controller".
 - Gamepad bar: the D-pad and face buttons are the same size (32), with space between the tiles (new "Space between buttons" setting). Each glyph now sits just outside its button instead of over it, and is much bigger (new "Glyph size" setting, default 28). The class actions moved clear of the diamonds, and their prompts grew with the glyphs. If you kept 0.8.0's default sizes, they move to the new ones.
