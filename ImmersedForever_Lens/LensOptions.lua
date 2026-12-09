@@ -62,7 +62,6 @@ function IMF.Lens.Options(root, rootLayout)
     Slider(cat, "tracker", "barWidth", "Bar width", 120, 360, 10)
     Checkbox(cat, "tracker", "dock", "Over the gamepad bar", "Off: placed on its own (/imf unlock, or the sliders).")
     Slider(cat, "tracker", "dockGap", "Space over the bar", 0, 80, 1)
-    Slider(cat, "tracker", "scale", "Scale", 0.5, 2, 0.05, nil, 2)
     Position(cat, layout, "tracker")
     Header(layout, "Alerts, right of your character")
     Dropdown(cat, "tracker", "alertStyle", "Cooldown alerts", { { "ready", "When ready again" },
@@ -85,7 +84,6 @@ function IMF.Lens.Options(root, rootLayout)
     Dropdown(cat, "notices", "font", "Title font", FontList)
     Slider(cat, "notices", "titleSize", "Title size", 11, 24, 1)
     Slider(cat, "notices", "textSize", "Text size", 9, 18, 1)
-    Slider(cat, "notices", "scale", "Scale", 0.5, 2, 0.05, nil, 2)
     Position(cat, layout, "notices")
 
     -- Party frames
@@ -110,7 +108,6 @@ function IMF.Lens.Options(root, rootLayout)
         { "all", "All" }, { "none", "None" } })
     Checkbox(cat, "party", "inRaid", "Keep them in a raid", "Off: in a raid the game's raid frames take over.")
     Checkbox(cat, "party", "hideGame", "Hide the game's party frames")
-    Slider(cat, "party", "scale", "Scale", 0.5, 2, 0.05, nil, 2)
     Position(cat, layout, "party")
 
     -- Banners and notices

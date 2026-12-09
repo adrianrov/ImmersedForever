@@ -49,8 +49,12 @@ function O.Page(root, name)
 end
 
 -- A setting bound to IMF.DB(section)[field], every change applied at once
+-- (one setting per variable: the game refuses a second; a control added
+-- twice shares the first)
+local registered = {}
 local function Register(cat, section, field, label, default)
     local variable = "ImmersedForever_" .. section .. "_" .. field
+    if registered[variable] then return registered[variable] end
     local vtype = type(default) == "boolean" and (VT.Boolean or "boolean")
         or type(default) == "number" and (VT.Number or "number") or (VT.String or "string")
     local get = function()
@@ -67,7 +71,10 @@ local function Register(cat, section, field, label, default)
     if not (ok and type(setting) == "table") then
         ok, setting = pcall(Settings.RegisterProxySetting, cat, variable, {}, vtype, label, default, get, set)
     end
-    if not (ok and type(setting) == "table") then error("couldn't register " .. variable) end
+    if not (ok and type(setting) == "table" and type(setting.GetVariableType) == "function") then
+        error("couldn't register " .. variable)
+    end
+    registered[variable] = setting
     return setting
 end
 
@@ -122,11 +129,11 @@ end
 
 -- (one control that fails to build is said once and skipped, the rest still built)
 local function Guarded(fn)
-    return function(...)
-        local ok, err = pcall(fn, ...)
+    return function(cat, section, field, label, ...)
+        local ok, err = pcall(fn, cat, section, field, label, ...)
         if not ok and not O.warned then
             O.warned = true
-            IMF.Print("settings: " .. tostring(err))
+            IMF.Print(("settings (%s.%s): %s"):format(tostring(section), tostring(field), tostring(err)))
         end
     end
 end

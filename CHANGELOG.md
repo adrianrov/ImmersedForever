@@ -3,6 +3,9 @@
 From 1.0.0 the whole suite (the core and every component) has one version and one release.
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
+## 1.2.1
+- Fix: "settings: ... Blizzard_Settings.lua:370: attempt to call a nil value" in the chat at login. Three pages (spell tracker, buff notices, party frames) added their size slider twice, and the game refuses a setting registered twice. Each is there once now, and a control added twice can no longer break the settings window: it shares the first. If a settings error ever shows again, it names the setting.
+
 ## 1.2.0
 - Satchel, L3 clean-up fixed: it bound L3 with Shift, Ctrl and Alt too. On the pad L2 and R2 act as those modifiers, so it swallowed L2 + L3 (Improved Forever's junk mark, and now Satchel's). It's now the stick press alone, sorting on the release, ignored while a shoulder or trigger is held, and left to Improved Forever when its own L3 clean-up is on.
 - Satchel, smart junk: one verdict for selling, the bag marks and the discard picks. Junk is greys, plus (smart junk, on by default) white gear or bound green gear you can't use, of a lighter armour than you wear, outgrown or cheap. The game's junk coin marks it in the bags and the tooltip says why.
