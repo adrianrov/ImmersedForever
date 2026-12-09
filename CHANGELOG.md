@@ -3,6 +3,9 @@
 Each component has its own versions: `## Core x.y.z` for the core, `## Lens x.y.z` for the HUD.
 Entries before 0.9.0 are from when everything was one addon.
 
+## Core 0.9.4
+- `/imf gamestyle`: when no pad has saved settings, it names every pad the game sees and points to turning off Steam Input, which lets the game see a PlayStation pad as itself.
+
 ## Lens 0.11.2
 - Fix: the flight path bar froze half-faded and stayed after landing. Asking the game for its timer's time by our flight's name made it error, which stopped the timer bars. Only the game's own timers are asked now, and an error no longer freezes the bars.
 - The flight bar shows minutes and seconds: "1m 05s left of 2m 10s" on a route you've flown, "~1m 05s left of ~2m 10s" on a new one, and the time flown so far until there's enough to guess.

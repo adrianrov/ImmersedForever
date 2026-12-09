@@ -178,7 +178,11 @@ local function ActiveConfig()
     local pads = Pads()
     if #pads == 0 then return nil, "the game lists no pad with readable settings" end
     for _, p in ipairs(pads) do if p.config then return p.config, p.name end end
-    return nil, "the game has no saved settings for " .. pads[1].name .. ", so nothing can be changed safely"
+    local names = {}
+    for _, p in ipairs(pads) do names[#names + 1] = p.name end
+    return nil, "the game has no saved settings for " .. table.concat(names, ", ")
+        .. ", so nothing can be changed safely. With Steam Input off for WoW, the game sees a PlayStation pad"
+        .. " as itself and draws shapes on its own (/imf gamestyle check lists the pads it sees)"
 end
 function G.ApplyToGame(reset)
     if InCombatLockdown and InCombatLockdown() then IMF.Print("not in a fight; try again after.") return end

@@ -2,7 +2,7 @@
 ## Title: Immersed Forever
 ## Notes: The core of Immersed Forever, a modular, controller-first UI for WoW Forever: settings, button glyphs, movers and /imf. Add components (Immersed Forever: Lens, the HUD) for what you want on screen.
 ## Author: adrianrov
-## Version: 0.9.3
+## Version: 0.9.4
 ## SavedVariables: ImmersedForeverDB
 ## X-License: MIT
 ## X-Website: https://github.com/adrianrov/ImmersedForever
