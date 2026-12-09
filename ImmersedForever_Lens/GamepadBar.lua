@@ -698,6 +698,81 @@ local function Place(s)
 end
 
 ---------------------------------------------------------------------------
+-- The other sets, small, over the bar (an option): what L2, L2 + R2 and R2
+-- hold, as the game's own bar shows them round its main set; the one up lit
+---------------------------------------------------------------------------
+local previews = CreateFrame("Frame", nil, holder)
+previews:SetPoint("BOTTOM", holder, "TOP", 0, 4)
+previews:SetSize(1, 1)
+previews:Hide()
+local SETS = { { key = "leftBar", tag = { "LT" } }, { key = "bottomBar", tag = { "LT", "RT" } },
+    { key = "rightBar", tag = { "RT" } } }
+local panels = {}
+for n, set in ipairs(SETS) do
+    local p = CreateFrame("Frame", nil, previews)
+    p.set = set
+    p.tiles = {}
+    for i = 1, 8 do p.tiles[i] = IMF.BannerDiamond(p, 12) end
+    p.tags = {}
+    for j = 1, #set.tag do p.tags[j] = p:CreateTexture(nil, "OVERLAY") end
+    p.plus = IMF.Text(p, IMF.FONT_PLAIN, 11, "OUTLINE")
+    p.plus:SetText(#set.tag > 1 and "+" or "")
+    panels[n] = p
+end
+B.previewHeight = 0
+
+local function LayoutPreviews(s)
+    local m = s.previewSize or 12
+    local spread = m * 0.78
+    local cw = 2 * spread + m           -- (a little diamond of four, point to point)
+    local pw = cw * 2 + m * 0.7         -- (the D-pad's and the face buttons' side by side)
+    local gap = m * 1.6
+    local tagH = m * 1.1
+    local total = pw * 3 + gap * 2
+    previews:SetSize(total, cw + tagH + 4)
+    for n, p in ipairs(panels) do
+        p:ClearAllPoints()
+        p:SetSize(pw, cw + tagH + 4)
+        p:SetPoint("BOTTOMLEFT", previews, "BOTTOMLEFT", (n - 1) * (pw + gap), 0)
+        for i, t in ipairs(p.tiles) do
+            t:Resize(m)
+            local d = DIRS[(i - 1) % 4 + 1]
+            local cx = (i <= 4) and (cw / 2) or (pw - cw / 2)
+            t:ClearAllPoints()
+            t:SetPoint("CENTER", p, "BOTTOMLEFT", cx + d[1] * spread, cw / 2 + d[2] * spread)
+        end
+        local tw = #p.tags * tagH + (#p.tags > 1 and tagH * 0.6 or 0)
+        for j, tg in ipairs(p.tags) do
+            tg:SetSize(tagH, tagH)
+            tg:ClearAllPoints()
+            tg:SetPoint("BOTTOMLEFT", p, "BOTTOM", -tw / 2 + (j - 1) * tagH * 1.6, cw + 3)
+            local atlas = IMF.Glyphs.Atlas(p.set.tag[j])
+            if atlas then tg:SetAtlas(atlas) else tg:SetTexture(nil) end
+        end
+        p.plus:ClearAllPoints()
+        p.plus:SetPoint("CENTER", p, "BOTTOM", 0, cw + 3 + tagH / 2)
+    end
+    B.previewHeight = cw + tagH + 8
+end
+
+local function FillPreviews(pu, s)
+    local barsT = pu.actionBars or {}
+    for _, p in ipairs(panels) do
+        local bar = barsT[p.set.key]
+        local up = bar ~= nil and pu.activeBar == bar
+        p:SetAlpha(up and 1 or 0.7)
+        for i, t in ipairs(p.tiles) do
+            local has, texture, atlas = Picture(Native(bar, i))
+            t.icon:SetTexture(nil)
+            if has and atlas then pcall(t.icon.SetAtlas, t.icon, atlas)
+            elseif has then IMF.Try(t.icon.SetTexture, t.icon, texture) t.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93) end
+            t.glow:SetVertexColor(GOLD[1], GOLD[2], GOLD[3])
+            t.glow:SetAlpha(up and 0.25 or 0)
+        end
+    end
+end
+
+---------------------------------------------------------------------------
 -- The watch: a few dozen times a second
 ---------------------------------------------------------------------------
 local guard = IMF.Guard("The gamepad bar")
@@ -727,6 +802,7 @@ local function Tick(elapsed)
         local native = Native(bar, i)
         if native then Mirror(t, native, native == interactBtn) else Mirror(t, nil) end
     end
+    if previews:IsShown() then FillPreviews(pu, s) end
     for _, pair in ipairs({ { classL, pu.LeftClassAction }, { classR, pu.RightClassAction } }) do
         local t, native = pair[1], pair[2]
         local shown = native ~= nil and native:IsShown() and s.classActions
@@ -770,6 +846,9 @@ function B.Apply()
     local s = IMF.DB("bar")
     built, placedKey = nil, nil
     B.glyphsDirty = true
+    local show = s.enabled and s.previews and true or false
+    previews:SetShown(show)
+    if show then LayoutPreviews(s) else B.previewHeight = 0 end
     holder:SetShown(s.enabled and true or false)
     if not s.enabled then
         local pu = PageUnit()

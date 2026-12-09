@@ -73,6 +73,16 @@ IMF.RegisterDefaults({
         font = "friz", outline = "", lowHealth = true, rangeFade = true, roles = true,
         debuffs = "dispel", inRaid = false, hideGame = true,
     },
+    notices = {
+        enabled = true, x = 0, y = 0, placed = false, scale = 1.0, buffs = true, debuffs = true,
+        minDuration = 0, hold = 5, gap = 8, font = "morpheus", titleSize = 15, textSize = 12,
+    },
+    tracker = {
+        enabled = true, hideGame = true, dock = true, dockGap = 26, x = 0, y = -120, scale = 1.0,
+        essential = true, utility = true, buffs = true, bars = true, size = 30, barWidth = 200, rowGap = 6,
+        alertStyle = "ready", alertEssential = true, alertUtility = false, alertBuffs = true, alertMin = 8,
+        alertHold = 3, alertX = 260, alertY = 60, gap = 8, font = "morpheus", titleSize = 15, textSize = 12,
+    },
     sidebar = {
         enabled = true, x = 0, y = 0, placed = false, scale = 1.0,
         align = "right", grow = "up", gap = 14, deco = "left", minWidth = 240, tooltipAt = "top",
@@ -87,7 +97,7 @@ IMF.RegisterDefaults({
         enabled = true, dock = true, dockGap = 4, x = 0, y = -250, scale = 1.0,
         faceSize = 32, dpadSize = 32, spacing = 4, glyphSize = 36, iconFit = 0.62, gap = 60,
         glyphs = true, emptyGlyphs = true, triggers = true, bumpers = true,
-        pressAnim = "shrink", pressGlow = true, pressColor = "gold", cooldownText = true, classActions = true,
+        pressAnim = "shrink", pressGlow = true, pressColor = "gold", previews = false, previewSize = 12, cooldownText = true, classActions = true,
         hideGame = true,  -- (layout: set by the login step below, never a default)
     },
 })
@@ -359,6 +369,10 @@ end, "/imf banner - one of each banner, and a breath bar")
 IMF.Command({ "softicon", "prompt" }, function()
     if IMF.SoftTarget and IMF.SoftTarget.Probe then IMF.SoftTarget.Probe() end
 end, "/imf softicon - the game's interact prompt over a target, and ours")
+IMF.Command({ "tracker", "notices" }, function()
+    if IMF.Notices and IMF.Notices.Demo then IMF.Notices.Demo() end
+    if IMF.Tracker and IMF.Tracker.Demo then IMF.Tracker.Demo() end
+end, "/imf tracker - a buff notice and spell alerts, to see them")
 IMF.Command("party", function()
     if IMF.PartyFrames and IMF.PartyFrames.Preview then IMF.PartyFrames.Preview() end
 end, "/imf party - preview the party frames (you in every place)")

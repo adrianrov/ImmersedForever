@@ -3,6 +3,18 @@
 Each component has its own versions: `## Core x.y.z` for the core, `## Lens x.y.z` for the HUD.
 Entries before 0.9.0 are from when everything was one addon.
 
+## Lens 0.13.0
+- New: **spell tracker**, the game's Cooldown Manager in our look. It shows what you pick in the Cooldown Manager's own settings (which spells, their order), read from its frames, which keep running unseen:
+  - Essential cooldowns as a row of diamonds, the time sweeping round each, with its seconds, charges, and the game's grey or tint when a spell isn't usable or is out of range. Utility cooldowns in a smaller row, tracked buffs as diamonds while they're on you, tracked bars in the timer bars' look.
+  - Docked over the gamepad bar, between its bumper plates, by default, or placed anywhere.
+  - Alerts as cards right of your character: a cooldown ready again (Essential, optionally Utility, only ones of at least 8 seconds by default), a tracked buff worn off. Or instead, a card from the cast with the time running down until it's ready.
+  - In a fight the sweeps and alerts run on the game's duration objects, made for addons, so they keep working while the numbers are secret.
+  - The game's Cooldown Manager is hidden by default and keeps working unseen; its sound alerts still play. "Hide the game's Cooldown Manager" brings it back.
+- New: **buff and debuff notices**, a card left of your character for each one you gain, with its time and what it does (its tooltip's words). Out of combat only: the game keeps auras secret in a fight.
+- New, optional: **preview of the other sets** over the gamepad bar: L2, L2 + R2 and R2, small, with the set that's up lit.
+- `/imf tracker` shows a buff notice and the alerts.
+- The alerts and notices are adapted from Improved Forever: Immersion's SpellTracker and AuraNotice (MIT).
+
 ## Lens 0.12.0
 - New: **party frames**, in the player frame's look. Each member has a portrait diamond on a health line, a power line, their name, and their level on its badge. They sit top left by default, one under another and growing down, 120 wide like the game's, with the portrait on the left. Settings cover orientation (one under another or in a row), growth direction, portrait side, width, spacing, scale and position (drag with /imf unlock, or the sliders).
   - Low health: under 30% the diamond beats red and the portrait reddens. Dead and ghost are said in words, and an offline member fades with "Offline". Out-of-range members fade.
