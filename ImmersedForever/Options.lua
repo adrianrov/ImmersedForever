@@ -7,6 +7,46 @@ local O = {}
 IMF.Options = O
 
 local VT = Settings and Settings.VarType or {}
+local HAS_SETTINGS = Settings and Settings.RegisterVerticalLayoutCategory and Settings.RegisterProxySetting
+
+---------------------------------------------------------------------------
+-- The schema: every control any component adds is also written down here,
+-- tab (the core, each component) > page > items, so our own controller
+-- window (Menu.lua) shows exactly the same settings as the game's window.
+---------------------------------------------------------------------------
+O.tabs = {}
+local pageOf = {}          -- (a category or a layout object -> its page)
+local currentTab
+local function NewTab(name)
+    currentTab = { name = name, pages = {} }
+    O.tabs[#O.tabs + 1] = currentTab
+    return currentTab
+end
+local function NewPage(name, ...)
+    local page = { name = name, items = {} }
+    currentTab.pages[#currentTab.pages + 1] = page
+    for _, key in ipairs({ ... }) do if key ~= nil then pageOf[key] = page end end
+    return page
+end
+local function Record(key, item)
+    local page = key ~= nil and pageOf[key]
+    if not page then return end
+    page.items[#page.items + 1] = item
+end
+O.Record = Record
+
+-- A page of settings: a subcategory in the game's window, a page in ours
+function O.Page(root, name)
+    local cat, layout
+    if HAS_SETTINGS then
+        local ok, c, l = pcall(Settings.RegisterVerticalLayoutSubcategory, root, name)
+        if ok then cat, layout = c, l end
+    end
+    cat = cat or { name = name }
+    layout = layout or { layoutOf = name }
+    NewPage(name, cat, layout)
+    return cat, layout
+end
 
 -- A setting bound to IMF.DB(section)[field], every change applied at once
 local function Register(cat, section, field, label, default)
@@ -32,12 +72,17 @@ local function Register(cat, section, field, label, default)
 end
 
 local function Checkbox(cat, section, field, label, tip)
+    Record(cat, { kind = "check", section = section, field = field, label = label, tip = tip })
+    if not HAS_SETTINGS then return end
     local s = Register(cat, section, field, label, IMF.DEFAULTS[section][field])
     local make = Settings.CreateCheckbox or Settings.CreateCheckBox
     make(cat, s, tip)
 end
 
 local function Slider(cat, section, field, label, min, max, step, tip, decimals)
+    Record(cat, { kind = "slider", section = section, field = field, label = label, tip = tip,
+        min = min, max = max, step = step, decimals = decimals })
+    if not HAS_SETTINGS then return end
     local s = Register(cat, section, field, label, IMF.DEFAULTS[section][field])
     local opts = Settings.CreateSliderOptions(min, max, step)
     local fmt = decimals and ("%." .. decimals .. "f") or "%d"
@@ -48,6 +93,8 @@ local function Slider(cat, section, field, label, min, max, step, tip, decimals)
 end
 
 local function Dropdown(cat, section, field, label, choices, tip)
+    Record(cat, { kind = "dropdown", section = section, field = field, label = label, tip = tip, choices = choices })
+    if not HAS_SETTINGS then return end
     local s = Register(cat, section, field, label, IMF.DEFAULTS[section][field])
     local function Options()
         local c = Settings.CreateControlTextContainer()
@@ -94,7 +141,8 @@ local NAME_FORMATS = { { "first", "First name" }, { "full", "First and last name
     { "firstInitial", "First name, last initial (Chata R.)" }, { "initialLast", "First initial, last name (C. Rogfire)" } }
 
 local function Header(layout, text)
-    if layout and CreateSettingsListSectionHeaderInitializer then
+    Record(layout, { kind = "header", label = text })
+    if HAS_SETTINGS and layout and layout.AddInitializer and CreateSettingsListSectionHeaderInitializer then
         layout:AddInitializer(CreateSettingsListSectionHeaderInitializer(text))
     end
 end
@@ -113,26 +161,40 @@ O.Colors, O.FontList, O.Header, O.Position = Colors, FontList, Header, Position
 O.NAME_FORMATS = NAME_FORMATS
 
 function O.Build()
-    if not (Settings and Settings.RegisterVerticalLayoutCategory and Settings.RegisterProxySetting) then
-        IMF.Print("this client has no settings window for add-ons; use /imf.")
-        return
+    O.tabs = {}
+    local root, rootLayout
+    if HAS_SETTINGS then
+        root, rootLayout = Settings.RegisterVerticalLayoutCategory("Immersed Forever")
     end
-    local root, rootLayout = Settings.RegisterVerticalLayoutCategory("Immersed Forever")
+    root, rootLayout = root or { name = "Immersed Forever" }, rootLayout or { layoutOf = "root" }
     O.category = root
+    -- (the core's tab: its general page, the window's own page)
+    NewTab("Immersed Forever")
+    NewPage("General", root, rootLayout)
     Header(rootLayout, "Immersed Forever " .. IMF.version)
     Dropdown(root, "glyphs", "style", "Controller glyphs", IMF.Glyphs.STYLES,
         "Which button art every component draws. Automatic follows the game, which can read a DualSense on the Deck as Xbox.")
     Header(rootLayout, "/imf unlock: drag pieces with the touchpad. /imf color: any colour. /imf reset all.")
-    -- (each component's own settings: its switches here, its pages below)
+    local wcat, wlayout = O.Page(root, "Settings window")
+    Header(wlayout, "This window: double-tap Start (or /imf) to open it.")
+    Dropdown(wcat, "menu", "accent", "Accent colour", Colors("menu", "accent"),
+        "The colour of what's picked: the row, the tab, the section, the sliders and ticks.")
+    Checkbox(wcat, "menu", "doubleStart", "Double-tap Start to open it", "Out of a fight.")
+    Slider(wcat, "menu", "scale", "Window size", 0.7, 1.5, 0.05, nil, 2)
+    -- (each component's tab: its switches on the main game page and its own
+    -- general page here, then its pages)
     for _, c in ipairs(IMF.components) do
         if c.Options then
+            NewTab(c.title)
+            NewPage("General", root, rootLayout)
             local ok, err = pcall(c.Options, root, rootLayout)
             if not ok then IMF.Print(c.title .. " settings: " .. tostring(err)) end
         end
     end
+    -- (the core's general page back on the root, for anything added later)
+    pageOf[root], pageOf[rootLayout] = O.tabs[1].pages[1], O.tabs[1].pages[1]
     if #IMF.components == 0 then
         Header(rootLayout, "No component installed yet: add Immersed Forever: Lens for the HUD.")
     end
-    Settings.RegisterAddOnCategory(root)
+    if HAS_SETTINGS then Settings.RegisterAddOnCategory(root) end
 end
-

@@ -14,13 +14,14 @@ local ADDON = ...
 local IMF = {}
 _G.ImmersedForever = IMF
 IMF.name = ADDON or "ImmersedForever"
-IMF.version = "0.9.4"
+IMF.version = "0.10.0"
 
 ---------------------------------------------------------------------------
 -- Settings
 ---------------------------------------------------------------------------
 IMF.DEFAULTS = {
     glyphs = { style = "auto" },
+    menu = { accent = "gold", doubleStart = true, scale = 1.0 },
     custom = {},   -- custom colours set with /imf color: key -> { r, g, b }
 }
 

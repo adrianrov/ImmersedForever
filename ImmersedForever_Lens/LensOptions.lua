@@ -5,6 +5,9 @@ local O = IMF.Options
 local Checkbox, Slider, Dropdown = O.Checkbox, O.Slider, O.Dropdown
 local Colors, FontList, Header, Position = O.Colors, O.FontList, O.Header, O.Position
 local NAME_FORMATS = O.NAME_FORMATS
+-- (a page: in the game's window and in the core's own window; an older core
+-- has only the game's)
+local Page = O.Page or function(root, name) return Settings.RegisterVerticalLayoutSubcategory(root, name) end
 
 function IMF.Lens.Options(root, rootLayout)
     Header(rootLayout, "Lens, the HUD: turn pieces on and off here; each has its own page below.")
@@ -30,7 +33,7 @@ function IMF.Lens.Options(root, rootLayout)
         "Off: a tooltip popped by the hidden cursor over a buff icon stays hidden. The mouse always shows them.")
 
     -- Quest arrow
-    local cat, layout = Settings.RegisterVerticalLayoutSubcategory(root, "Quest arrow")
+    local cat, layout = Page(root, "Quest arrow")
     Dropdown(cat, "arrow", "colorMode", "Gem colour", {
         { "direction", "By direction (green ahead, red behind)" }, { "fixed", "One colour" } })
     Dropdown(cat, "arrow", "color", "Gem colour (one colour)", Colors("arrow", "color"))
@@ -48,7 +51,7 @@ function IMF.Lens.Options(root, rootLayout)
     Position(cat, layout, "arrow")
 
     -- Spell tracker
-    cat, layout = Settings.RegisterVerticalLayoutSubcategory(root, "Spell tracker")
+    cat, layout = Page(root, "Spell tracker")
     Header(layout, "Shows what you pick in the game's Cooldown Manager (its own settings: which spells, their order). /imf tracker to see the alerts.")
     Checkbox(cat, "tracker", "hideGame", "Hide the game's Cooldown Manager", "Ours takes its place; the game's keeps running unseen, its sounds too.")
     Checkbox(cat, "tracker", "essential", "Essential cooldowns")
@@ -73,7 +76,7 @@ function IMF.Lens.Options(root, rootLayout)
     Slider(cat, "tracker", "alertY", "Alerts: down / up", -500, 500, 5)
 
     -- Buff and debuff notices
-    cat, layout = Settings.RegisterVerticalLayoutSubcategory(root, "Buff notices")
+    cat, layout = Page(root, "Buff notices")
     Header(layout, "A card left of your character for each buff or debuff you gain (not in a fight: the game keeps them secret then).")
     Checkbox(cat, "notices", "buffs", "Buffs")
     Checkbox(cat, "notices", "debuffs", "Debuffs")
@@ -86,7 +89,7 @@ function IMF.Lens.Options(root, rootLayout)
     Position(cat, layout, "notices")
 
     -- Party frames
-    cat, layout = Settings.RegisterVerticalLayoutSubcategory(root, "Party frames")
+    cat, layout = Page(root, "Party frames")
     Header(layout, "/imf party shows them with you in every place, to arrange them. Changes in a fight wait for its end.")
     Dropdown(cat, "party", "orientation", "Orientation", { { "vertical", "One under another" }, { "horizontal", "In a row" } })
     Dropdown(cat, "party", "growY", "Grow (one under another)", { { "down", "Down" }, { "up", "Up" } })
@@ -111,7 +114,7 @@ function IMF.Lens.Options(root, rootLayout)
     Position(cat, layout, "party")
 
     -- Banners and notices
-    cat, layout = Settings.RegisterVerticalLayoutSubcategory(root, "Banners and notices")
+    cat, layout = Page(root, "Banners and notices")
     Header(layout, "In the quest arrow's place, one at a time; the arrow steps out while one shows. /imf banner to see them.")
     Checkbox(cat, "banners", "zones", "Zone names", "Ours in place of the game's zone text.")
     Checkbox(cat, "banners", "subzones", "Subzone names too", "Smaller, as you walk into a town or area.")
@@ -137,7 +140,7 @@ function IMF.Lens.Options(root, rootLayout)
     Checkbox(cat, "player", "bubbles", "Bubbles on the player frame under water", "Like the z's of rest, while your breath runs down.")
 
     -- Compass
-    cat, layout = Settings.RegisterVerticalLayoutSubcategory(root, "Compass")
+    cat, layout = Page(root, "Compass")
     Header(layout, "What it shows")
     Checkbox(cat, "compass", "showOtherQuests", "Other tracked quests")
     Checkbox(cat, "compass", "showParty", "Party members")
@@ -160,7 +163,7 @@ function IMF.Lens.Options(root, rootLayout)
     Position(cat, layout, "compass")
 
     -- Cast bar
-    cat, layout = Settings.RegisterVerticalLayoutSubcategory(root, "Cast bar")
+    cat, layout = Page(root, "Cast bar")
     Checkbox(cat, "cast", "matchTarget", "Same width as the target frame",
         "At the same size, the cast bar's line and the target's health line are equally long.")
     Slider(cat, "cast", "width", "Width (when not matched)", 200, 1000, 10)
@@ -173,7 +176,7 @@ function IMF.Lens.Options(root, rootLayout)
     Position(cat, layout, "cast")
 
     -- Nameplates
-    cat, layout = Settings.RegisterVerticalLayoutSubcategory(root, "Nameplates")
+    cat, layout = Page(root, "Nameplates")
     Dropdown(cat, "plates", "combatLook", "Detailed look", {
         { "combat", "In a fight" }, { "always", "Always (on what you can attack)" }, { "never", "Never" } })
     Header(layout, "In the detailed look")
@@ -198,7 +201,7 @@ function IMF.Lens.Options(root, rootLayout)
     Checkbox(cat, "plates", "friendlyBars", "Health line on friendly NPCs too")
 
     -- Target frame
-    cat, layout = Settings.RegisterVerticalLayoutSubcategory(root, "Target frame")
+    cat, layout = Page(root, "Target frame")
     Dropdown(cat, "target", "showFor", "Show for", { { "all", "Every target" }, { "enemies", "Enemies only" } })
     Checkbox(cat, "target", "hideGame", "Hide the game's target frame", "Only while ours shows.")
     Header(layout, "What it shows")
@@ -232,7 +235,7 @@ function IMF.Lens.Options(root, rootLayout)
     Position(cat, layout, "target")
 
     -- Player and pet
-    cat, layout = Settings.RegisterVerticalLayoutSubcategory(root, "Player and pet")
+    cat, layout = Page(root, "Player and pet")
     Dropdown(cat, "player", "align", "Shape", { { "auto", "Auto (from where it sits)" },
         { "left", "For the left side (portrait at the left)" }, { "center", "For the middle (lines both ways)" },
         { "right", "For the right side (portrait at the right)" } })
@@ -290,7 +293,7 @@ function IMF.Lens.Options(root, rootLayout)
     Position(cat, layout, "player")
 
     -- Gamepad bar
-    cat, layout = Settings.RegisterVerticalLayoutSubcategory(root, "Gamepad bar")
+    cat, layout = Page(root, "Gamepad bar")
     Checkbox(cat, "bar", "dock", "Dock over the player frame",
         "Sits centred right over your frame and follows it. Dragging it with /imf unlock undocks it.")
     Slider(cat, "bar", "dockGap", "Space over the frame", -40, 60, 1)
@@ -319,7 +322,7 @@ function IMF.Lens.Options(root, rootLayout)
     Position(cat, layout, "bar")
 
     -- Sidebar
-    cat, layout = Settings.RegisterVerticalLayoutSubcategory(root, "Sidebar")
+    cat, layout = Page(root, "Sidebar")
     Header(layout, "How it grows")
     Dropdown(cat, "sidebar", "grow", "Grows", { { "up", "Up (from the bottom)" }, { "down", "Down (from the top)" } })
     Dropdown(cat, "sidebar", "align", "Alignment", { { "right", "Right-aligned (cards and tab hug the right)" },

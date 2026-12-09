@@ -1,0 +1,580 @@
+-- The settings window: every setting of the core and of each component, in a
+-- window in the game's own look (its flat panel, an inset list, its tabs),
+-- made for the controller and working with the mouse too.
+--   * a tab per component along the bottom (L1 / R1)
+--   * its pages down the left (L2 / R2)
+--   * the page's settings on the right (the D-pad up / down), each changed in
+--     place: left / right (a slider's step, a list's next choice), A to flip
+--     a switch or step a list; B or Escape closes
+-- What it lists is what the components gave the game's settings window
+-- (Options.lua writes both from one call), so nothing is missing from either.
+-- What's picked shows in the accent colour (Settings window page).
+-- Opened by double-tapping Start, or /imf; out of combat only: the pad's
+-- presses are lent to it (override bindings) while it's up.
+-- The idea is Improved Forever's configuration panel (Menu.lua, MIT,
+-- markgravity); this one is written for Immersed Forever.
+local IMF = ImmersedForever
+local O = IMF.Options
+
+local M = {}
+IMF.Menu = M
+
+local W, H = 760, 500
+local CAT_W = 190
+local ROW_H = 28
+local PAD = 12
+
+local function Accent()
+    return IMF.Color(IMF.DB("menu").accent, "gold")
+end
+
+---------------------------------------------------------------------------
+-- The window
+---------------------------------------------------------------------------
+local frame
+local state = { tab = 1, page = 1, row = 1, scroll = 0 }
+
+local function NewFrame(kind, name, parent, template)
+    if template then
+        local ok, f = pcall(CreateFrame, kind, name, parent, template)
+        if ok and f then return f end
+    end
+    return CreateFrame(kind, name, parent)
+end
+
+local function Backdrop(f, bg, edge)
+    if not f.SetBackdrop then return end
+    f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+        edgeSize = 14, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+    f:SetBackdropColor(bg[1], bg[2], bg[3], bg[4] or 0.92)
+    f:SetBackdropBorderColor(edge[1], edge[2], edge[3], edge[4] or 1)
+end
+
+-- (an inset: the game's dark well, or a plain dark box where that's missing)
+local function Inset(parent)
+    local f = NewFrame("Frame", nil, parent, "InsetFrameTemplate")
+    if not f.Bg and not f.NineSlice then
+        f = NewFrame("Frame", nil, parent, "BackdropTemplate")
+        Backdrop(f, { 0.03, 0.03, 0.04, 0.85 }, { 0.35, 0.3, 0.22 })
+    end
+    return f
+end
+
+local function Text(parent, template, size)
+    local fs = parent:CreateFontString(nil, "OVERLAY", template or "GameFontHighlight")
+    if size then
+        local file, _, flags = fs:GetFont()
+        if file then fs:SetFont(file, size, flags) end
+    end
+    return fs
+end
+
+local rows, cats, tabs = {}, {}, {}
+local Render
+
+---------------------------------------------------------------------------
+-- Values: read and written straight in the saved settings, applied at once
+---------------------------------------------------------------------------
+local function Get(item)
+    local v = IMF.DB(item.section)[item.field]
+    if v == nil then v = IMF.DEFAULTS[item.section] and IMF.DEFAULTS[item.section][item.field] end
+    return v
+end
+local function Set(item, v)
+    IMF.DB(item.section)[item.field] = v
+    IMF.ApplyAll()
+    PlaySound(SOUNDKIT and SOUNDKIT.U_CHAT_SCROLL_BUTTON or 1115)
+end
+local function Choices(item)
+    local c = item.choices
+    if type(c) == "function" then
+        local ok, list = pcall(c)
+        c = ok and list or {}
+    end
+    return type(c) == "table" and c or {}
+end
+local function ChoiceLabel(item, v)
+    for _, c in ipairs(Choices(item)) do if c[1] == v then return c[2] end end
+    return tostring(v)
+end
+
+-- Change an item: dir -1 / 1 (left / right), 0 (A)
+local function Change(item, dir)
+    if item.kind == "check" then
+        Set(item, not Get(item))
+    elseif item.kind == "slider" then
+        local v = tonumber(Get(item)) or item.min
+        local step = item.step or 1
+        if dir == 0 then dir = 1 end
+        v = math.max(item.min, math.min(item.max, v + dir * step))
+        v = math.floor(v / step + 0.5) * step
+        if item.decimals then v = tonumber(("%." .. item.decimals .. "f"):format(v)) end
+        Set(item, v)
+    elseif item.kind == "dropdown" then
+        local list = Choices(item)
+        if #list == 0 then return end
+        local cur = Get(item)
+        local at = 1
+        for i, c in ipairs(list) do if c[1] == cur then at = i end end
+        if dir == 0 then dir = 1 end
+        at = (at - 1 + dir) % #list + 1
+        Set(item, list[at][1])
+    end
+end
+
+---------------------------------------------------------------------------
+-- The pieces: a settings row, a page button, a tab
+---------------------------------------------------------------------------
+local function Row(i)
+    local r = rows[i]
+    if r then return r end
+    r = CreateFrame("Button", nil, frame.right)
+    r:SetHeight(ROW_H)
+    r:RegisterForClicks("AnyUp")
+    r.focus = r:CreateTexture(nil, "BACKGROUND")
+    r.focus:SetAllPoints()
+    r.focus:SetTexture("Interface\\Buttons\\WHITE8X8")
+    r.bar = r:CreateTexture(nil, "ARTWORK")
+    r.bar:SetPoint("TOPLEFT")
+    r.bar:SetPoint("BOTTOMLEFT")
+    r.bar:SetWidth(3)
+    r.bar:SetTexture("Interface\\Buttons\\WHITE8X8")
+    r.label = Text(r, "GameFontHighlight")
+    r.label:SetPoint("LEFT", 12, 0)
+    r.label:SetJustifyH("LEFT")
+    r.value = Text(r, "GameFontNormal")
+    r.value:SetPoint("RIGHT", -40, 0)
+    r.value:SetJustifyH("RIGHT")
+    r.left = CreateFrame("Button", nil, r)
+    r.left:SetSize(22, 22)
+    r.left:SetNormalTexture("Interface\\Buttons\\UI-SpellbookIcon-PrevPage-Up")
+    r.left:SetPushedTexture("Interface\\Buttons\\UI-SpellbookIcon-PrevPage-Down")
+    r.right = CreateFrame("Button", nil, r)
+    r.right:SetSize(22, 22)
+    r.right:SetNormalTexture("Interface\\Buttons\\UI-SpellbookIcon-NextPage-Up")
+    r.right:SetPushedTexture("Interface\\Buttons\\UI-SpellbookIcon-NextPage-Down")
+    r.right:SetPoint("RIGHT", -8, 0)
+    r.check = r:CreateTexture(nil, "ARTWORK")
+    r.check:SetSize(24, 24)
+    r.check:SetPoint("RIGHT", -12, 0)
+    r.check:SetTexture("Interface\\Buttons\\UI-CheckBox-Up")
+    r.tick = r:CreateTexture(nil, "OVERLAY")
+    r.tick:SetSize(24, 24)
+    r.tick:SetPoint("CENTER", r.check)
+    r.tick:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
+    -- (a slider's line under its value)
+    r.track = r:CreateTexture(nil, "ARTWORK")
+    r.track:SetTexture("Interface\\Buttons\\WHITE8X8")
+    r.track:SetVertexColor(0, 0, 0, 0.6)
+    r.track:SetHeight(4)
+    r.fill = r:CreateTexture(nil, "ARTWORK", nil, 1)
+    r.fill:SetTexture("Interface\\Buttons\\WHITE8X8")
+    r.fill:SetHeight(4)
+    r:SetScript("OnClick", function(self, button)
+        state.row = self.index
+        Change(self.item, button == "RightButton" and -1 or 0)
+        Render()
+    end)
+    r.left:SetScript("OnClick", function() state.row = r.index Change(r.item, -1) Render() end)
+    r.right:SetScript("OnClick", function() state.row = r.index Change(r.item, 1) Render() end)
+    r:SetScript("OnEnter", function(self)
+        if self.item and self.item.tip then
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(self.item.label, 1, 1, 1)
+            GameTooltip:AddLine(self.item.tip, nil, nil, nil, true)
+            GameTooltip:Show()
+        end
+    end)
+    r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    rows[i] = r
+    return r
+end
+
+local function Cat(i)
+    local b = cats[i]
+    if b then return b end
+    b = CreateFrame("Button", nil, frame.left)
+    b:SetHeight(26)
+    b:RegisterForClicks("AnyUp")
+    b.focus = b:CreateTexture(nil, "BACKGROUND")
+    b.focus:SetAllPoints()
+    b.focus:SetTexture("Interface\\Buttons\\WHITE8X8")
+    b.hl = b:CreateTexture(nil, "HIGHLIGHT")
+    b.hl:SetAllPoints()
+    b.hl:SetTexture("Interface\\Buttons\\WHITE8X8")
+    b.hl:SetVertexColor(1, 1, 1, 0.06)
+    b.text = Text(b, "GameFontNormal")
+    b.text:SetPoint("LEFT", 12, 0)
+    b.text:SetPoint("RIGHT", -6, 0)
+    b.text:SetJustifyH("LEFT")
+    b:SetScript("OnClick", function(self)
+        state.page, state.row, state.scroll = self.index, 1, 0
+        PlaySound(SOUNDKIT and SOUNDKIT.IG_MAINMENU_OPTION or 852)
+        Render()
+    end)
+    cats[i] = b
+    return b
+end
+
+local function Tab(i)
+    local t = tabs[i]
+    if t then return t end
+    t = NewFrame("Button", "ImmersedForeverMenuTab" .. i, frame, "PanelTabButtonTemplate")
+    if not t.GetFontString or not t:GetFontString() then
+        t = NewFrame("Button", nil, frame, "UIPanelButtonTemplate")
+        t:SetSize(140, 24)
+    end
+    t:SetScript("OnClick", function(self)
+        state.tab, state.page, state.row, state.scroll = self.index, 1, 1, 0
+        PlaySound(SOUNDKIT and SOUNDKIT.IG_CHARACTER_INFO_TAB or 841)
+        Render()
+    end)
+    t.mark = t:CreateTexture(nil, "OVERLAY")
+    t.mark:SetHeight(2)
+    t.mark:SetPoint("BOTTOMLEFT", 10, 6)
+    t.mark:SetPoint("BOTTOMRIGHT", -10, 6)
+    t.mark:SetTexture("Interface\\Buttons\\WHITE8X8")
+    tabs[i] = t
+    return t
+end
+
+---------------------------------------------------------------------------
+-- Drawing
+---------------------------------------------------------------------------
+local function CurrentPage()
+    local tab = O.tabs[state.tab]
+    return tab, tab and tab.pages[state.page]
+end
+
+local function Focusable(item) return item and item.kind ~= "header" end
+
+local function VisibleRows()
+    return math.floor((frame.right:GetHeight() - 8) / ROW_H)
+end
+
+Render = function()
+    if not (frame and frame:IsShown()) then return end
+    local ar, ag, ab = Accent()
+    local tab, page = CurrentPage()
+    if not page then return end
+    -- tabs
+    local x = 14
+    for i, t in ipairs(O.tabs) do
+        local b = Tab(i)
+        b.index = i
+        b:SetText(t.name)
+        if PanelTemplates_TabResize then pcall(PanelTemplates_TabResize, b, 10) end
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", x, 2)
+        x = x + (b:GetWidth() or 120) - 2
+        local on = i == state.tab
+        if PanelTemplates_SelectTab and PanelTemplates_DeselectTab then
+            pcall(on and PanelTemplates_SelectTab or PanelTemplates_DeselectTab, b)
+        end
+        b.mark:SetVertexColor(ar, ag, ab, on and 1 or 0)
+        b:Show()
+    end
+    for i = #O.tabs + 1, #tabs do tabs[i]:Hide() end
+    -- pages
+    for i, p in ipairs(tab.pages) do
+        local b = Cat(i)
+        b.index = i
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", frame.left, "TOPLEFT", 4, -4 - (i - 1) * 26)
+        b:SetPoint("TOPRIGHT", frame.left, "TOPRIGHT", -4, -4 - (i - 1) * 26)
+        b.text:SetText(p.name)
+        local on = i == state.page
+        b.focus:SetVertexColor(ar, ag, ab, on and 0.22 or 0)
+        b.text:SetTextColor(on and 1 or 0.85, on and 1 or 0.78, on and 1 or 0.55)
+        b:Show()
+    end
+    for i = #tab.pages + 1, #cats do cats[i]:Hide() end
+    -- rows, scrolled to keep the focused one in view
+    local items = page.items
+    if not Focusable(items[state.row]) then
+        for i = state.row, #items do if Focusable(items[i]) then state.row = i break end end
+    end
+    local vis = VisibleRows()
+    if state.row - state.scroll > vis then state.scroll = state.row - vis end
+    if state.row - 1 < state.scroll then state.scroll = math.max(0, state.row - 2) end
+    state.scroll = math.max(0, math.min(state.scroll, math.max(0, #items - vis)))
+    local width = frame.right:GetWidth() - 8
+    for n = 1, vis do
+        local i = n + state.scroll
+        local item = items[i]
+        local r = Row(n)
+        if item then
+            r.index, r.item = i, item
+            r:ClearAllPoints()
+            r:SetPoint("TOPLEFT", frame.right, "TOPLEFT", 4, -4 - (n - 1) * ROW_H)
+            r:SetWidth(width)
+            local focused = i == state.row
+            r.focus:SetVertexColor(ar, ag, ab, focused and 0.18 or 0)
+            r.bar:SetVertexColor(ar, ag, ab, focused and 1 or 0)
+            r.label:SetText(item.label or "")
+            r.check:Hide() r.tick:Hide() r.left:Hide() r.right:Hide() r.track:Hide() r.fill:Hide()
+            r.value:SetText("")
+            if item.kind == "header" then
+                r.label:SetFontObject("GameFontNormalSmall")
+                r.label:SetTextColor(ar, ag, ab)
+                r.label:SetWidth(width - 20)
+                r.label:SetWordWrap(false)
+                r:EnableMouse(false)
+            else
+                r.label:SetFontObject("GameFontHighlight")
+                r.label:SetTextColor(1, 1, 1)
+                r.label:SetWidth(width * 0.55)
+                r:EnableMouse(true)
+                local v = Get(item)
+                if item.kind == "check" then
+                    r.check:Show()
+                    r.tick:SetShown(v and true or false)
+                    r.tick:SetVertexColor(ar, ag, ab)
+                elseif item.kind == "slider" then
+                    r.left:Show() r.right:Show()
+                    r.left:ClearAllPoints()
+                    r.left:SetPoint("RIGHT", r, "RIGHT", -150, 0)
+                    local fmt = item.decimals and ("%." .. item.decimals .. "f") or "%d"
+                    r.value:ClearAllPoints()
+                    r.value:SetPoint("BOTTOM", r, "RIGHT", -84, 1)
+                    r.value:SetText(fmt:format(tonumber(v) or 0))
+                    r.track:ClearAllPoints()
+                    r.track:SetPoint("LEFT", r.left, "RIGHT", 4, -7)
+                    r.track:SetPoint("RIGHT", r.right, "LEFT", -4, -7)
+                    r.track:Show()
+                    local span = (item.max - item.min)
+                    local f = span > 0 and ((tonumber(v) or item.min) - item.min) / span or 0
+                    r.fill:ClearAllPoints()
+                    r.fill:SetPoint("LEFT", r.track, "LEFT")
+                    r.fill:SetWidth(math.max(1, (r.track:GetWidth() or 100) * math.max(0, math.min(1, f))))
+                    r.fill:SetVertexColor(ar, ag, ab)
+                    r.fill:Show()
+                elseif item.kind == "dropdown" then
+                    r.left:Show() r.right:Show()
+                    r.left:ClearAllPoints()
+                    r.left:SetPoint("RIGHT", r, "RIGHT", -190, 0)
+                    r.value:ClearAllPoints()
+                    r.value:SetPoint("LEFT", r.left, "RIGHT", 2, 0)
+                    r.value:SetPoint("RIGHT", r.right, "LEFT", -2, 0)
+                    r.value:SetJustifyH("CENTER")
+                    r.value:SetText(ChoiceLabel(item, v))
+                    r.value:SetTextColor(ar, ag, ab)
+                end
+                if item.kind ~= "dropdown" then r.value:SetTextColor(1, 0.82, 0) end
+            end
+            r:Show()
+        else
+            r:Hide()
+        end
+    end
+    for n = vis + 1, #rows do rows[n]:Hide() end
+    -- the title, the scroll hint, the tip of the focused one
+    if frame.SetTitle then pcall(frame.SetTitle, frame, "Immersed Forever: " .. tab.name)
+    elseif frame.title then frame.title:SetText("Immersed Forever: " .. tab.name) end
+    local more = #items > vis and ("%d / %d"):format(state.row, #items) or ""
+    frame.scrollText:SetText(more)
+    local item = items[state.row]
+    frame.tip:SetText(item and item.tip or "")
+    frame.tip:SetTextColor(0.8, 0.8, 0.8)
+end
+
+---------------------------------------------------------------------------
+-- The pad's presses (and the keyboard's), lent while the window is up
+---------------------------------------------------------------------------
+local function Step(dir)
+    local _, page = CurrentPage()
+    if not page then return end
+    local i = state.row
+    repeat i = i + dir until i < 1 or i > #page.items or Focusable(page.items[i])
+    if i >= 1 and i <= #page.items then
+        state.row = i
+        PlaySound(SOUNDKIT and SOUNDKIT.U_CHAT_SCROLL_BUTTON or 1115)
+    end
+end
+
+local function Press(name)
+    local tab, page = CurrentPage()
+    if name == "UP" then Step(-1)
+    elseif name == "DOWN" then Step(1)
+    elseif name == "LEFT" or name == "RIGHT" or name == "A" then
+        local item = page and page.items[state.row]
+        if item and Focusable(item) then Change(item, name == "LEFT" and -1 or name == "RIGHT" and 1 or 0) end
+    elseif name == "B" then M.Close() return
+    elseif name == "TABPREV" or name == "TABNEXT" then
+        state.tab = (state.tab - 1 + (name == "TABNEXT" and 1 or -1)) % #O.tabs + 1
+        state.page, state.row, state.scroll = 1, 1, 0
+        PlaySound(SOUNDKIT and SOUNDKIT.IG_CHARACTER_INFO_TAB or 841)
+    elseif name == "PAGEPREV" or name == "PAGENEXT" then
+        state.page = (state.page - 1 + (name == "PAGENEXT" and 1 or -1)) % #tab.pages + 1
+        state.row, state.scroll = 1, 0
+        PlaySound(SOUNDKIT and SOUNDKIT.IG_MAINMENU_OPTION or 852)
+    end
+    Render()
+end
+
+local NAV = {
+    PADDUP = "UP", PADDDOWN = "DOWN", PADDLEFT = "LEFT", PADDRIGHT = "RIGHT", PAD1 = "A", PAD2 = "B",
+    PADLSHOULDER = "TABPREV", PADRSHOULDER = "TABNEXT", PADLTRIGGER = "PAGEPREV", PADRTRIGGER = "PAGENEXT",
+    UP = "UP", DOWN = "DOWN", LEFT = "LEFT", RIGHT = "RIGHT", ENTER = "A", SPACE = "A", ESCAPE = "B",
+    TAB = "PAGENEXT", ["SHIFT-TAB"] = "PAGEPREV", PAGEUP = "TABPREV", PAGEDOWN = "TABNEXT",
+}
+local REPEAT = { UP = true, DOWN = true, LEFT = true, RIGHT = true }
+local PREFIXES = { "", "SHIFT-", "CTRL-", "ALT-" }
+local buttons = {}
+local held = { name = nil, at = 0 }
+
+local function MakeButtons()
+    for key, name in pairs(NAV) do
+        local b = CreateFrame("Button", "ImmersedForeverMenuKey" .. key:gsub("%-", ""), UIParent)
+        b:SetSize(1, 1)
+        b:RegisterForClicks("AnyDown", "AnyUp")
+        b:SetScript("OnClick", function(_, _, down)
+            if down == false then
+                if held.name == name then held.name = nil end
+                return
+            end
+            if REPEAT[name] then held.name, held.at = name, GetTime() + 0.35 end
+            Press(name)
+        end)
+        buttons[key] = b
+    end
+end
+
+local function Bind()
+    if InCombatLockdown() or not frame then return end
+    ClearOverrideBindings(frame)
+    for key, b in pairs(buttons) do
+        if key:find("^PAD") then
+            for _, p in ipairs(PREFIXES) do SetOverrideBindingClick(frame, true, p .. key, b:GetName()) end
+        else
+            SetOverrideBindingClick(frame, true, key, b:GetName())
+        end
+    end
+end
+local function Unbind()
+    if frame and not InCombatLockdown() then ClearOverrideBindings(frame) end
+end
+
+---------------------------------------------------------------------------
+-- Making the window
+---------------------------------------------------------------------------
+local function Make()
+    frame = NewFrame("Frame", "ImmersedForeverMenu", UIParent, "DefaultPanelFlatTemplate")
+    if not frame.NineSlice and not frame.Bg then
+        frame = NewFrame("Frame", "ImmersedForeverMenu2", UIParent, "BackdropTemplate")
+        Backdrop(frame, { 0.06, 0.05, 0.04, 0.96 }, { 0.6, 0.5, 0.3 })
+        frame.title = Text(frame, "GameFontNormal")
+        frame.title:SetPoint("TOP", 0, -8)
+    end
+    frame:SetSize(W, H)
+    frame:SetPoint("CENTER")
+    frame:SetFrameStrata("DIALOG")
+    frame:SetToplevel(true)
+    frame:EnableMouse(true)
+    frame:SetMovable(true)
+    frame:SetClampedToScreen(true)
+    frame:RegisterForDrag("LeftButton")
+    frame:SetScript("OnDragStart", frame.StartMoving)
+    frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+    frame:Hide()
+    local close = NewFrame("Button", nil, frame, "UIPanelCloseButtonDefaultAnchors")
+    if not close.GetNormalTexture or not close:GetNormalTexture() then
+        close = NewFrame("Button", nil, frame, "UIPanelCloseButton")
+        close:SetPoint("TOPRIGHT", 0, 0)
+    end
+    close:SetScript("OnClick", function() M.Close() end)
+    frame.left = Inset(frame)
+    frame.left:SetPoint("TOPLEFT", PAD, -30)
+    frame.left:SetPoint("BOTTOMLEFT", PAD, 54)
+    frame.left:SetWidth(CAT_W)
+    frame.right = Inset(frame)
+    frame.right:SetPoint("TOPLEFT", frame.left, "TOPRIGHT", 6, 0)
+    frame.right:SetPoint("BOTTOMRIGHT", -PAD, 54)
+    frame.right:EnableMouseWheel(true)
+    frame.right:SetScript("OnMouseWheel", function(_, delta) Step(-delta) Render() end)
+    frame.tip = Text(frame, "GameFontHighlightSmall")
+    frame.tip:SetPoint("TOPLEFT", frame.right, "BOTTOMLEFT", 6, -6)
+    frame.tip:SetPoint("TOPRIGHT", frame.right, "BOTTOMRIGHT", -60, -6)
+    frame.tip:SetJustifyH("LEFT")
+    frame.tip:SetWordWrap(true)
+    frame.tip:SetHeight(26)
+    frame.scrollText = Text(frame, "GameFontDisableSmall")
+    frame.scrollText:SetPoint("TOPRIGHT", frame.right, "BOTTOMRIGHT", -6, -6)
+    frame.legend = Text(frame, "GameFontHighlightSmall")
+    frame.legend:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", PAD + 4, 12)
+    frame:SetScript("OnShow", function() Bind() end)
+    frame:SetScript("OnHide", function() Unbind() held.name = nil end)
+    frame:SetScript("OnUpdate", function()
+        if held.name and GetTime() >= held.at then
+            held.at = GetTime() + 0.08
+            Press(held.name)
+        end
+    end)
+    MakeButtons()
+end
+
+local function Legend()
+    local G = IMF.Glyphs
+    local function g(key) return G.Markup(key, 16) end
+    frame.legend:SetText(("%s Change    %s Close    %s%s Move    %s%s Value    %s %s Tab    %s %s Section"):format(
+        g("PAD1"), g("PAD2"), g("PADDUP"), g("PADDDOWN"), g("PADDLEFT"), g("PADDRIGHT"),
+        g("PADLSHOULDER"), g("PADRSHOULDER"), g("PADLTRIGGER"), g("PADRTRIGGER")))
+end
+
+function M.Open()
+    if InCombatLockdown() then IMF.Print("the settings window opens out of a fight.") return false end
+    if not O.tabs or #O.tabs == 0 then return false end
+    if not frame then Make() end
+    frame:SetScale(IMF.DB("menu").scale or 1)
+    state.tab = math.min(state.tab, #O.tabs)
+    Legend()
+    frame:Show()
+    PlaySound(SOUNDKIT and SOUNDKIT.IG_CHARACTER_INFO_OPEN or 839)
+    Render()
+    return true
+end
+
+function M.Close()
+    if frame and frame:IsShown() then
+        frame:Hide()
+        PlaySound(SOUNDKIT and SOUNDKIT.IG_CHARACTER_INFO_CLOSE or 840)
+    end
+end
+
+function M.Toggle()
+    if frame and frame:IsShown() then M.Close() else M.Open() end
+end
+
+-- /imf with nothing after it opens this window
+O.Open = M.Open
+IMF.ColorSettings({ "menu.accent" })
+
+-- A setting changed elsewhere (the game's window, /imf): drawn again
+function M.Refresh() if frame and frame:IsShown() then Render() end end
+
+---------------------------------------------------------------------------
+-- Double-tap Start (out of a fight): the game's menu opens and closes with
+-- the two presses, this window opens after
+---------------------------------------------------------------------------
+local watch = CreateFrame("Frame")
+local wasDown, lastPress = false, 0
+watch:SetScript("OnUpdate", function()
+    local down = IsKeyDown and IsKeyDown("PADFORWARD") and true or false
+    if down and not wasDown then
+        local now = GetTime()
+        if now - lastPress < 0.35 then
+            lastPress = 0
+            if IMF.DB("menu").doubleStart and not InCombatLockdown() then
+                -- (the game's own menu took both presses: open, then closed)
+                M.Toggle()
+            end
+        else
+            lastPress = now
+        end
+    end
+    wasDown = down
+end)
+
+local events = CreateFrame("Frame")
+events:RegisterEvent("PLAYER_REGEN_DISABLED")
+events:SetScript("OnEvent", function() M.Close() end)

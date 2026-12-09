@@ -3,6 +3,17 @@
 Each component has its own versions: `## Core x.y.z` for the core, `## Lens x.y.z` for the HUD.
 Entries before 0.9.0 are from when everything was one addon.
 
+## Core 0.10.0
+- New: **the settings window**, made for the controller, in the game's own look: its flat panel, inset lists and bottom tabs. Double-tap Start to open it (out of combat), or type `/imf`.
+  - A tab per component along the bottom (L1 / R1), its pages down the left (L2 / R2), the page's settings on the right (D-pad up / down).
+  - Each setting changes in place: left / right moves a slider by its step or picks a list's next choice, A flips a switch. B or Escape closes. A legend shows the buttons in your glyph style, and the focused setting's explanation sits under the list.
+  - Mouse works too: click a tab, a page or a setting (right-click steps back), the arrows, the wheel to scroll, drag the window by its title.
+  - Every setting is there: each control a component adds goes to both this window and the game's settings window from the same call (269 of them today), so the two can't drift apart.
+  - Accent colour: what's picked (the row, the page, the tab, sliders and ticks) shows in a colour you choose, any preset or your own with `/imf color menu.accent rrggbb`. Also on its page: window size, and the Start double-tap on or off.
+
+## Lens 0.13.1
+- Its settings pages go to the core's new settings window as well as the game's.
+
 ## Lens 0.13.0
 - New: **spell tracker**, the game's Cooldown Manager in our look. It shows what you pick in the Cooldown Manager's own settings (which spells, their order), read from its frames, which keep running unseen:
   - Essential cooldowns as a row of diamonds, the time sweeping round each, with its seconds, charges, and the game's grey or tint when a spell isn't usable or is out of range. Utility cooldowns in a smaller row, tracked buffs as diamonds while they're on you, tracked bars in the timer bars' look.
