@@ -14,7 +14,7 @@ local ADDON = ...
 local IMF = {}
 _G.ImmersedForever = IMF
 IMF.name = ADDON or "ImmersedForever"
-IMF.version = "0.9.1"
+IMF.version = "0.9.2"
 
 ---------------------------------------------------------------------------
 -- Settings
@@ -439,6 +439,10 @@ SlashCmdList.IMMERSEDFOREVER = function(msg)
         IMF.DB(section)[field] = "custom:" .. key
         IMF.ApplyAll()
         IMF.Print(key .. " set to #" .. hex .. ".")
+    elseif cmd == "gamestyle" then
+        if rest == "reset" then IMF.Glyphs.ApplyToGame(true)
+        elseif rest == "check" then IMF.Glyphs.ProbeGame()
+        else IMF.Glyphs.ApplyToGame(false) end
     elseif cmd == "components" or cmd == "version" then
         IMF.Print("core " .. IMF.version)
         for _, c in ipairs(IMF.components) do IMF.Print(c.title .. " " .. tostring(c.version)) end
@@ -451,6 +455,7 @@ SlashCmdList.IMMERSEDFOREVER = function(msg)
         IMF.Print("/imf reset <" .. Sections() .. " | all>")
         IMF.Print("/imf color <setting> <rrggbb> - any colour you like")
         IMF.Print("/imf components - what's installed, with versions")
+        IMF.Print("/imf gamestyle [check | reset] - the game's own prompts in your glyph style (experimental)")
         for _, h in ipairs(IMF.commandHelp) do IMF.Print(h) end
     end
 end

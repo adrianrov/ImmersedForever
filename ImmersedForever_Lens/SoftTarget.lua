@@ -1,7 +1,8 @@
--- The button prompt the game floats over whoever or whatever you can
--- interact with (its soft target icon) drawn in your glyph style: the
--- game picks its own (an Xbox X even with a DualSense); after it does, the
--- same key's glyph in Immersed Forever's style takes its place. Read after
+-- The soft target icon on a nameplate (the game's cursor icon for what you
+-- can interact with, "talk", "mail"...) redrawn in your glyph style when it
+-- is a button prompt. The button floating over the target in gamepad mode
+-- is not this: the game draws that itself, from the pad's label style
+-- (Glyphs.lua, /imf gamestyle). Read after
 -- the game (a post-hook on its nameplate driver), only the icon's picture
 -- changed, never on a forbidden nameplate (in instances the game keeps its own).
 local IMF = ImmersedForever
@@ -47,4 +48,6 @@ end
 function ST.Probe()
     IMF.Print("soft target prompt: the game last drew " .. tostring(lastSeen or "nothing yet")
         .. "; restyle " .. (IMF.DB("general").softTargetGlyph and "on" or "off") .. ", style " .. IMF.Glyphs.Style())
+    IMF.Print("the button prompt floating over a target is drawn by the game itself, in the pad's label style: "
+        .. "/imf gamestyle sets that to yours (experimental), /imf gamestyle check shows what it reads.")
 end

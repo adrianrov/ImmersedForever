@@ -3,6 +3,12 @@
 Each component has its own versions: `## Core x.y.z` for the core, `## Lens x.y.z` for the HUD.
 Entries before 0.9.0 are from when everything was one addon.
 
+## Core 0.9.2
+- New, experimental: `/imf gamestyle` sets the game's own button prompts to your glyph style. That includes the button floating over whoever you can interact with, which the game draws itself, beyond any addon's reach. It changes the label style in the game's saved settings for your pad and only that field, so the button mapping is untouched. It only works out of combat and only for a pad the game has saved settings for. `/imf gamestyle check` shows what the game reads; `/imf gamestyle reset` puts the game's own back.
+
+## Lens 0.11.1
+- `/imf softicon` explains the difference: the nameplate icon is the game's cursor icon ("mail", "talk"), while the floating button prompt comes from the pad's label style (`/imf gamestyle`).
+
 ## Lens 0.11.0
 - Banners: bigger words by default (title 28, text 16, error line 18), with a diamond that grows with the title. Your sizes move up if they were the old defaults.
 - New: flight path bar, in the timer bars' look. It shows where you're flying and the time left: exact on a route you've flown before (its time is learned when you land), guessed from your pace on a new one ("~1m 20s").

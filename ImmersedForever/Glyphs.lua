@@ -131,6 +131,64 @@ function G.Atlas(key)
     if GENERIC[key] and HasAtlas(GENERIC[key]) then return GENERIC[key] end
 end
 
+-- The game's own prompts (the one it floats over what you can interact
+-- with, its menus' footers) follow the label style of the pad's config, not
+-- anything an addon draws. /imf gamestyle sets that config's label style to
+-- yours: only for a pad the game already has a config for (copied whole,
+-- one field changed, so its buttons stay as they are), never in a fight, and
+-- only when you type it (the game allows these calls on your own action).
+-- /imf gamestyle reset puts the game's own back.
+local TO_GAME = { playstation = "Shapes", xbox = "Letters", switch = "Reverse" }
+local function ActiveConfig()
+    if not (C_GamePad and C_GamePad.GetActiveDeviceID and C_GamePad.GetDeviceRawState and C_GamePad.GetConfig) then
+        return nil, "this client can't read the pad's settings"
+    end
+    local id = C_GamePad.GetActiveDeviceID()
+    local ok, raw = pcall(C_GamePad.GetDeviceRawState, id)
+    if not ok or type(raw) ~= "table" or not raw.vendorID then return nil, "no pad is active" end
+    local cid = { vendorID = raw.vendorID, productID = raw.productID }
+    local okC, config = pcall(C_GamePad.GetConfig, cid)
+    local name = (type(raw.name) == "string" and raw.name or "?") .. (" (%04x:%04x)"):format(raw.vendorID, raw.productID or 0)
+    if not okC or type(config) ~= "table" then
+        return nil, "the game has no saved settings for " .. name .. ", so nothing can be changed safely"
+    end
+    return config, name
+end
+function G.ApplyToGame(reset)
+    if InCombatLockdown and InCombatLockdown() then IMF.Print("not in a fight; try again after.") return end
+    local config, name = ActiveConfig()
+    if not config then IMF.Print("game prompts: " .. name .. ".") return end
+    local db = IMF.DB("glyphs")
+    db.gameOriginal = db.gameOriginal or {}
+    local key = name
+    local want
+    if reset then
+        want = db.gameOriginal[key]
+        if want == nil then IMF.Print("game prompts: nothing to put back for " .. name .. ".") return end
+        if want == false then want = nil end
+    else
+        want = TO_GAME[IMF.DB("glyphs").style]
+        if not want then IMF.Print("game prompts: pick a glyph style first (not Automatic).") return end
+        if db.gameOriginal[key] == nil then db.gameOriginal[key] = config.labelStyle or false end
+    end
+    config.labelStyle = want
+    local ok, err = pcall(C_GamePad.SetConfig, config)
+    if ok then ok, err = pcall(C_GamePad.ApplyConfigs) end
+    if ok then
+        IMF.Print(("game prompts: %s now uses %s labels%s."):format(name, tostring(want or "its own"),
+            reset and "" or " (/imf gamestyle reset puts them back)"))
+    else
+        IMF.Print("game prompts: the game refused (" .. tostring(err) .. ").")
+    end
+end
+function G.ProbeGame()
+    local config, name = ActiveConfig()
+    local mapped = C_GamePad and C_GamePad.GetDeviceMappedState and C_GamePad.GetDeviceMappedState()
+    IMF.Print(("game prompts: pad %s; the game draws %s labels; saved settings %s."):format(tostring(name),
+        tostring(type(mapped) == "table" and mapped.labelStyle or "?"),
+        config and ("found (" .. tostring(config.labelStyle or "default") .. ")") or "none"))
+end
+
 -- Which key an atlas of any style draws ("Gamepad_Ltr_X_64" -> "X"), or nil:
 -- to swap the game's own prompt for the same key in your style
 local reverse
