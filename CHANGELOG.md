@@ -3,6 +3,11 @@
 Each component has its own versions: `## Core x.y.z` for the core, `## Lens x.y.z` for the HUD.
 Entries before 0.9.0 are from when everything was one addon.
 
+## Lens 0.11.2
+- Fix: the flight path bar froze half-faded and stayed after landing. Asking the game for its timer's time by our flight's name made it error, which stopped the timer bars. Only the game's own timers are asked now, and an error no longer freezes the bars.
+- The flight bar shows minutes and seconds: "1m 05s left of 2m 10s" on a route you've flown, "~1m 05s left of ~2m 10s" on a new one, and the time flown so far until there's enough to guess.
+- The destination is read from the flight map's own points, in the same coordinates as your position, so the guess on a new route is closer.
+
 ## Core 0.9.3
 - Fix: `/imf gamestyle` said "no pad is active" when the game's active pad was its combined pad, which has no settings of its own. It now goes through every pad the game lists.
 - `/imf gamestyle check` lists each pad with its name and IDs, the labels the game draws for it, and whether the game has saved settings for it, plus the single-pad setting.

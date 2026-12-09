@@ -73,6 +73,10 @@ end
 
 
 -- (seconds with their unit: "42s", "1m 05s")
+local function MinSec(sec)
+    sec = math.max(0, math.floor(sec + 0.5))
+    return ("%dm %02ds"):format(math.floor(sec / 60), sec % 60)
+end
 local function Clock(sec)
     sec = math.max(0, math.ceil(sec))
     if sec < 60 then return sec .. "s" end
@@ -104,7 +108,19 @@ local function OnTakeTaxi(slot)
         if okT and kind == "CURRENT" then from = TaxiNodeName(i) break end
     end
     local mapID = GetTaxiMapID and GetTaxiMapID()
-    local okP, dx, dy = pcall(TaxiNodePosition, slot)
+    local okP, dx, dy = false, nil, nil
+    if C_TaxiMap and C_TaxiMap.GetAllTaxiNodes and mapID then
+        local okN, nodes = pcall(C_TaxiMap.GetAllTaxiNodes, mapID)
+        if okN and type(nodes) == "table" then
+            for _, n in ipairs(nodes) do
+                if n.slotIndex == slot and n.position and n.position.GetXY then
+                    dx, dy = n.position:GetXY()
+                    okP = true
+                end
+            end
+        end
+    end
+    if not okP then okP, dx, dy = pcall(TaxiNodePosition, slot) end
     local sx, sy = Pos(mapID)
     local key = tostring(from or "?") .. " > " .. dest
     flight = { key = key, dest = dest:match("^([^,]+)") or dest, mapID = mapID, sx = sx, sy = sy,
@@ -116,7 +132,7 @@ local wasOnTaxi = false
 local function FlightTick()
     local on = UnitOnTaxi and UnitOnTaxi("player") and true or false
     if on and not wasOnTaxi and flight then flight.start = GetTime() end
-    if not on and wasOnTaxi and flight and flight.start then
+    if not on and flight and flight.start and (GetTime() - flight.start) > 1 then
         -- (landed: the route's time kept for next time)
         local took = GetTime() - flight.start
         if took > 5 then IMF.DB("timers").flights[flight.key] = math.floor(took + 0.5) end
@@ -132,7 +148,7 @@ local function FlightTick()
     if flight.known then
         left = math.max(0, flight.known - gone)
         frac = left / flight.known
-        text = Clock(left)
+        text = MinSec(left) .. " left of " .. MinSec(flight.known)
     else
         local x, y = Pos(flight.mapID)
         if x and flight.dx and flight.sx then
@@ -142,9 +158,11 @@ local function FlightTick()
         end
         frac = flight.near
         if frac < 0.95 and gone > 3 then
-            text = "~" .. Clock(gone * frac / (1 - frac))
+            local est = gone * frac / (1 - frac)
+            text = "~" .. MinSec(est) .. " left of ~" .. MinSec(gone + est)
         else
-            text = ""
+            -- (no reading yet: how long you've flown, a first trip timed for next time)
+            text = MinSec(gone) .. " (first trip: timing it)"
         end
     end
     local kind = KINDS.FLIGHT
@@ -211,8 +229,13 @@ local function Tick(elapsed)
                 local label = (r.custom and r.label) or kind.name or (type(r.label) == "string" and not Secret(r.label) and r.label) or ""
                 b.label:SetText(label)
                 -- (the value straight from the game: a secret is fine for the bars)
-                local value, max = GetMirrorTimerProgress and GetMirrorTimerProgress(name), r.max
-                if value == nil or r.demo or r.custom then value = r.value end
+                -- (the game's own timers only: it errors on a name it doesn't run)
+                local value, max = nil, r.max
+                if not (r.demo or r.custom) and GetMirrorTimerProgress then
+                    local ok, v = pcall(GetMirrorTimerProgress, name)
+                    if ok then value = v end
+                end
+                if value == nil then value = r.value end
                 for _, half in ipairs({ b.left, b.right }) do
                     IMF.Try(half.SetMinMaxValues, half, 0, max or 1)
                     IMF.Try(half.SetValue, half, value or 0)
@@ -238,10 +261,18 @@ local function Tick(elapsed)
     IMF.underwater = under
 end
 
-local guard = IMF.Guard("The timer bars")
+-- (an error says so once and the bars keep going, rather than freezing on screen)
+local told = false
 holder:SetScript("OnUpdate", function(_, elapsed)
     if not IMF.DB("timers").enabled then return end
-    guard(Tick, elapsed)
+    local ok, err = pcall(Tick, elapsed)
+    if not ok then
+        running.FLIGHT, flight = nil, nil
+        if not told then
+            told = true
+            IMF.Print("The timer bars hit an error (they carry on): " .. tostring(err))
+        end
+    end
 end)
 
 local function Start(name, value, max, scale, paused, label)
