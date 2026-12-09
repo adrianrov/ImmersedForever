@@ -8,6 +8,7 @@ Like [Improved Forever](https://github.com/markgravity/ImprovedForever), it's a 
 |---|---|---|
 | **Immersed Forever** (core) | `ImmersedForever` | Settings page, button glyphs (PlayStation / Xbox / Switch / automatic), movers, `/imf`. Required; shows nothing by itself. |
 | **Immersed Forever: Lens** | `ImmersedForever_Lens` | The HUD: quest arrow, compass, cast bar, nameplates, target frame, player and pet frame, gamepad action bar, sidebar. Inspired by (and partly adapted from) Improved Forever: Immersion. |
+| **Immersed Forever: Satchel** | `ImmersedForever_Satchel` | Additions to the game's own bags: upgrade arrows (from Pawn or its own scoring), clean-up on a stick press, junk sold and gear repaired at merchants, and a helper that picks what to throw away when the bags fill up. |
 
 Lens also has banners and notices (zone, level up, quest progress, skill ups), timer bars (breath, fatigue) and bubbles on the player frame under water. Parts of Lens are adapted from Improved Forever (MIT, markgravity).
 
@@ -62,11 +63,30 @@ and extract it into `World of Warcraft/_forever_/Interface/AddOns`: it holds eve
 
 Every piece can be turned off, recoloured, resized and moved anywhere.
 
+## Satchel: what's in it
+
+Satchel adds to the game's bags and never replaces them; it only draws over the item buttons.
+
+- **Upgrade arrows** on gear that beats what you wear. Pick where the answer comes from:
+  **Automatic** (Pawn if installed; nothing if Upgrade Scout or Cheap Upgrades already mark the
+  bags; else Satchel), **Pawn** (your Pawn scales, through Pawn's public API), **Satchel's own
+  scoring** (stats weighted for your spec, or item level), or **None**.
+- **Clean-up**: press **L3** (or R3) while the bags are open for the game's own sort. The button
+  and your free slots show over the bag window.
+- **Merchants**: junk sold and gear repaired (from the guild bank first, if it pays) as soon as one
+  opens, with a chat line saying what it came to.
+- **Full bags**: when only a few slots are left, the items least worth keeping (grey first, then the
+  cheapest, by Auctionator's price when it has one) get a red cross in the bags and a card says
+  which. Nothing is thrown away for you: use the game's item menu (Y, then Destroy) or sell them.
+
 ## Avoid doubles
 
 Turn off the same pieces in **Improved Forever: Immersion**: its quest arrow (Body > Sidebar >
 Quests), its quest cards and tooltips (Body > Sidebar), its cast bar and its nameplates (Header >
 Nameplates). If EllesmereUI draws nameplates or a quest tracker too, keep only one of each.
+
+Satchel: if another addon sells junk or repairs (Auctionator doesn't; some bag addons do), turn
+that off in one of them. With Pawn, Satchel draws Pawn's answer itself, so you get one arrow.
 
 ## Settings
 
@@ -78,6 +98,8 @@ Nameplates). If EllesmereUI draws nameplates or a quest tracker too, keep only o
 - `/imf components`: what's installed, with versions.
 - Lens: `/imf sidebar` (collapse / expand), `/imf test` (a test cast), `/imf arrow` (what the arrow
   points at and why), `/imf tooltip` (what showed the last buff tooltip).
+- Satchel: `/imf satchel full` (what it would throw away), `/imf satchel sort`, `/imf satchel source`
+  (where the arrows come from and why).
 
 ## Reporting a problem
 

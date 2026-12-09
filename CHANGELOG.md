@@ -3,6 +3,15 @@
 From 1.0.0 the whole suite (the core and every component) has one version and one release.
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
+## 1.1.0
+- New component: **Satchel**, additions to the game's own bags (it never replaces them; it only draws over the item buttons). Its own tab in the settings window and pages in the game's.
+  - Upgrade arrows on gear that beats what you wear, from the source you pick: Automatic (Pawn if installed; nothing if Upgrade Scout or Cheap Upgrades already mark the bags; else Satchel's own), Pawn (your scales, through Pawn's public API: Pawn is told a bag addon draws its arrows, so there's one, not two), Satchel's own scoring (stats weighted for your spec, or item level; your armour type, your level, and what the game shows in red skipped), or None. Arrow colour, size and corner.
+  - Clean-up: L3 (or R3, or none) while the bags are open runs the game's own sort. The button and your free slots show over the bag window.
+  - At merchants: junk sold and gear repaired (from the guild bank first when it pays), with a chat line saying what it came to.
+  - Full bags: with few slots left, the items least worth keeping (grey first, then the cheapest; Auctionator's price when it has one, else the vendor's; never quest items, upgrades, items in an equipment set, and by default never food or potions or rare and better) get a red cross in the bags and a card says which. Nothing is thrown away for you: the game's item menu (Y, Destroy) does that.
+  - `/imf satchel full | sort | source`.
+- Upgrade Scout's code isn't used: its licence doesn't allow it. Satchel's scoring is its own.
+
 ## 1.0.1
 - Spell tracker fix: it froze. Comparing a value the game keeps secret in combat stopped its updates, so the sweeps never ran and the size and other settings never took. It now never stops on an error (it says it once and carries on), and the ready alerts come from the game itself: a hidden sweep fed the game's duration object ends, and if you cast the spell long enough ago, it's ready.
 - Spell tracker: moving it with the position sliders now works. Changing them takes it off the gamepad bar's dock and puts it where they say. The default diamond size is bigger (40, from 30).
