@@ -39,38 +39,45 @@ IMF.headerCover = 0
 ---------------------------------------------------------------------------
 local function Diamond(parent, size)
     local d = CreateFrame("Frame", nil, parent)
-    d:SetSize(size, size)
-    local side = size / ROOT2
     d.bg = d:CreateTexture(nil, "BACKGROUND")
     d.bg:SetColorTexture(0.03, 0.03, 0.04, 0.92)
     d.bg:SetPoint("CENTER")
-    d.bg:SetSize(side, side)
     d.bg:SetRotation(math.pi / 4)
     d.icon = d:CreateTexture(nil, "ARTWORK")
     d.icon:SetPoint("CENTER")
-    d.icon:SetSize(size * 0.66, size * 0.66)
     pcall(function()
-        local mask = d:CreateMaskTexture()
-        mask:SetAtlas("progress-bar-diamond-pip-mask")
-        mask:SetPoint("CENTER")
-        mask:SetSize(size * 0.94, size * 0.94)
-        d.icon:AddMaskTexture(mask)
+        d.mask = d:CreateMaskTexture()
+        d.mask:SetAtlas("progress-bar-diamond-pip-mask")
+        d.mask:SetPoint("CENTER")
+        d.icon:AddMaskTexture(d.mask)
     end)
     d.border = d:CreateTexture(nil, "OVERLAY")
     local ok, set = pcall(d.border.SetAtlas, d.border, "gamepad-actionbar-squareslot-border-normal")
     if not ok or set == false then d.border:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.6) end
     d.border:SetPoint("CENTER")
-    d.border:SetSize(side * 64 / 46, side * 64 / 46)
     d.border:SetRotation(math.pi / 4)
-    d.text = IMF.Text(d, IMF.FONT, math.floor(size * 0.42), "OUTLINE")
+    d.text = IMF.Text(d, IMF.FONT, 16, "OUTLINE")
     d.text:SetPoint("CENTER", 0, 1)
     d.glow = d:CreateTexture(nil, "BACKGROUND", nil, -1)
     d.glow:SetTexture(IMF.WHITE)
     d.glow:SetBlendMode("ADD")
     d.glow:SetPoint("CENTER")
-    d.glow:SetSize(side * 1.5, side * 1.5)
     d.glow:SetRotation(math.pi / 4)
     d.glow:SetAlpha(0)
+    -- (every part sized from the diamond's width, point to point)
+    function d:Resize(w)
+        if self.size == w then return end
+        self.size = w
+        local side = w / ROOT2
+        self:SetSize(w, w)
+        self.bg:SetSize(side, side)
+        self.icon:SetSize(w * 0.66, w * 0.66)
+        if self.mask then self.mask:SetSize(w * 0.94, w * 0.94) end
+        self.border:SetSize(side * 64 / 46, side * 64 / 46)
+        self.glow:SetSize(side * 1.5, side * 1.5)
+        IMF.SetFont(self.text, IMF.FONT, math.floor(w * 0.42), "OUTLINE")
+    end
+    d:Resize(size)
     return d
 end
 IMF.BannerDiamond = Diamond
@@ -159,8 +166,9 @@ extra2:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
 
 local function Layout(minor)
     local s = IMF.DB("banners")
+    DIAMOND = math.floor(math.max(36, s.titleSize * 1.6))
     local d = minor and DIAMOND * 0.75 or DIAMOND
-    diamond:SetSize(d, d)
+    diamond:Resize(d)
     diamond:ClearAllPoints()
     diamond:SetPoint("CENTER", frame, "CENTER", 0, 20)
     rule:Place(frame, 20, minor and RULE_W * 0.7 or RULE_W, minor and 2 or 3)

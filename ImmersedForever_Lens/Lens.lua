@@ -21,10 +21,10 @@ IMF.RegisterDefaults({
     },
     banners = {
         enabled = true, zones = true, subzones = true, levels = true, quests = true, questLog = true, skills = true,
-        copyErrors = true, hold = 3.5, scale = 1.0, font = "morpheus", titleSize = 22, textSize = 13,
-        noticeSize = 15, noticeOffset = 165,
+        copyErrors = true, hold = 3.5, scale = 1.0, font = "morpheus", titleSize = 28, textSize = 16,
+        noticeSize = 18, noticeOffset = 175,
     },
-    timers = { enabled = true, hideGame = true, scale = 1.0, offset = 90 },
+    timers = { enabled = true, hideGame = true, scale = 1.0, offset = 105, flight = true, flights = {} },
     compass = {
         enabled = true, x = 0, y = 330, width = 440, scale = 1.0, fov = 180,
         bgAlpha = 0.55, tickColor = "white", letterColor = "gold",
@@ -75,7 +75,7 @@ IMF.RegisterDefaults({
         tooltip = true,
         titleFont = "morpheus", titleSize = 20, textFont = "friz", textSize = 13,
     },
-    general = { auraTooltips = false },
+    general = { auraTooltips = false, units = "yards", softTargetGlyph = true, hideXPBar = true },
     bar = {
         enabled = true, dock = true, dockGap = 4, x = 0, y = -250, scale = 1.0,
         faceSize = 32, dpadSize = 32, spacing = 4, glyphSize = 36, iconFit = 0.62, gap = 60,
@@ -90,6 +90,26 @@ IMF.ColorSettings({
     "compass.tickColor", "compass.letterColor", "compass.questColor", "compass.otherQuestColor", "compass.partyColor",
     "cast.castColor", "cast.channelColor", "cast.textColor", "bar.pressColor",
 })
+
+-- Distances in the unit you pick (General: yards or metres), rounded to 5
+-- (the number alone, e.g. for the compass; and with its unit)
+local YD_TO_M = 0.9144
+function IMF.DistanceNumber(yards)
+    local metric = IMF.DB("general").units == "meters"
+    local v = metric and yards * YD_TO_M or yards
+    local r = math.floor(v / 5 + 0.5) * 5
+    return r < 1000 and tostring(r) or ("%.1fk"):format(r / 1000), metric
+end
+function IMF.Distance(yards)
+    local metric = IMF.DB("general").units == "meters"
+    local v = metric and yards * YD_TO_M or yards
+    if metric then
+        if v >= 1000 then return ("%.1f km"):format(v / 1000) end
+        return ("%d m"):format(math.floor(v / 5 + 0.5) * 5)
+    end
+    local r = math.floor(v / 5 + 0.5) * 5
+    return (r < 1000 and tostring(r) or ("%.1fk"):format(r / 1000)) .. " yds"
+end
 
 BINDING_HEADER_IMMERSEDFOREVER = "Immersed Forever"
 BINDING_NAME_IMMERSEDFOREVER_TOGGLESIDEBAR = "Collapse / expand the sidebar"
@@ -299,6 +319,21 @@ tipWatch:SetScript("OnUpdate", function()
 end)
 
 ---------------------------------------------------------------------------
+-- The game's experience and reputation bars, drawn at 0 while you'd rather
+-- (the player frame has your experience)
+---------------------------------------------------------------------------
+local GB = IMF.Module("GameBars")
+local GAME_XP = { "MainStatusTrackingBarContainer", "SecondaryStatusTrackingBarContainer", "StatusTrackingBarManager",
+    "MainMenuExpBar", "ReputationWatchBar", "MainMenuBarMaxLevelBar" }
+function GB.Apply()
+    local hide = IMF.DB("general").hideXPBar and true or false
+    for _, n in ipairs(GAME_XP) do
+        local f = _G[n]
+        if f then IMF.FadeFor(f, "xpbar", hide) end
+    end
+end
+
+---------------------------------------------------------------------------
 -- /imf words
 ---------------------------------------------------------------------------
 IMF.Command({ "sidebar", "toggle" }, function()
@@ -314,6 +349,9 @@ IMF.Command({ "banner", "banners" }, function()
     if IMF.Banners and IMF.Banners.Demo then IMF.Banners.Demo() end
     if IMF.Timers and IMF.Timers.Demo then IMF.Timers.Demo() end
 end, "/imf banner - one of each banner, and a breath bar")
+IMF.Command({ "softicon", "prompt" }, function()
+    if IMF.SoftTarget and IMF.SoftTarget.Probe then IMF.SoftTarget.Probe() end
+end, "/imf softicon - the game's interact prompt over a target, and ours")
 IMF.Command("arrow", function()
     if IMF.QuestArrow and IMF.QuestArrow.Probe then IMF.QuestArrow.Probe() end
 end, "/imf arrow - where the arrow points and why")
@@ -359,6 +397,16 @@ IMF.OnLogin(function()
         end
         pl.auraAxis, pl.auraGrowX, pl.auraGrowY = nil, nil, nil
     end
+    -- (Lens 0.11: the banners' words bigger; old defaults move up)
+    local bn = db.banners
+    if bn and not bn.v2 then
+        if bn.titleSize == 22 then bn.titleSize = 28 end
+        if bn.textSize == 13 then bn.textSize = 16 end
+        if bn.noticeSize == 15 then bn.noticeSize = 18 end
+        if bn.noticeOffset == 165 then bn.noticeOffset = 175 end
+        bn.v2 = true
+    end
+    if db.timers and db.timers.offset == 90 then db.timers.offset = 105 end
     -- (0.3's chords are gone: their players move to the View double-tap)
     local sb = db.sidebar
     if sb and (sb.toggleChord == "lr_left" or sb.toggleChord == "lr_right" or sb.toggleChord == "sticks") then

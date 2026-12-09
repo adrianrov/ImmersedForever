@@ -18,6 +18,11 @@ function IMF.Lens.Options(root, rootLayout)
     Checkbox(root, "player", "enabled", "Player and pet frame", "You and your pet in the target frame's look.")
     Checkbox(root, "sidebar", "enabled", "Sidebar", "Your quests and the world tooltip as cards, anywhere on screen.")
     Checkbox(root, "bar", "enabled", "Gamepad action bar", "The game's gamepad bar in diamonds, centred.")
+    Checkbox(root, "general", "hideXPBar", "Hide the game's experience and reputation bars",
+        "The player frame shows your experience.")
+    Checkbox(root, "general", "softTargetGlyph", "Interact prompt in your glyph style",
+        "The button the game floats over what you can interact with, drawn in the glyph style picked above.")
+    Dropdown(root, "general", "units", "Distances in", { { "yards", "Yards" }, { "meters", "Metres" } })
     Checkbox(root, "general", "auraTooltips", "Buff tooltips while on the controller",
         "Off: a tooltip popped by the hidden cursor over a buff icon stays hidden. The mouse always shows them.")
 
@@ -60,6 +65,7 @@ function IMF.Lens.Options(root, rootLayout)
     Slider(cat, "banners", "noticeOffset", "How far under the banners", 40, 300, 5)
     Header(layout, "Timer bars (breath, fatigue, feign death)")
     Checkbox(cat, "timers", "hideGame", "Hide the game's timer bars")
+    Checkbox(cat, "timers", "flight", "Flight path bar", "Where you're flying and the time left: exact on a route you've flown before, guessed on a new one.")
     Slider(cat, "timers", "offset", "How far under the banners", 0, 300, 5)
     Slider(cat, "timers", "scale", "Scale", 0.5, 2, 0.05, nil, 2)
     Checkbox(cat, "player", "bubbles", "Bubbles on the player frame under water", "Like the z's of rest, while your breath runs down.")

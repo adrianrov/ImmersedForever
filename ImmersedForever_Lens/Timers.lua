@@ -19,6 +19,7 @@ local KINDS = {
     EXHAUSTION = { name = "Fatigue", color = { 1, 0.55, 0.15 }, icon = "Interface\\Icons\\Ability_Rogue_Sprint" },
     FEIGNDEATH = { name = "Feign Death", color = { 1, 0.82, 0.45 }, icon = "Interface\\Icons\\Ability_Rogue_FeignDeath" },
 }
+KINDS.FLIGHT = { name = "Flight", color = { 0.95, 0.8, 0.4 }, icon = "Interface\\Icons\\Ability_Mount_Gryphon_01" }
 local OTHER = { name = nil, color = { 1, 0.82, 0.45 }, icon = "Interface\\Icons\\INV_Misc_PocketWatch_01" }
 local BAR_W, BAR_H, DIAMOND = 150, 5, 30
 
@@ -30,6 +31,9 @@ holder:EnableMouse(false)
 IMF.underwater = false
 
 local bars = {}
+-- What the game has running: timer name -> { value, max, scale, paused, label }
+-- (and our flight: custom, its value and words set by us)
+local running = {}
 local function NewBar()
     local b = CreateFrame("Frame", nil, holder)
     b:SetSize(BAR_W * 2 + DIAMOND, 58)
@@ -67,8 +71,90 @@ local function NewBar()
     return b
 end
 
--- What the game has running: timer name -> { value, max, scale, paused, label }
-local running = {}
+
+-- (seconds with their unit: "42s", "1m 05s")
+local function Clock(sec)
+    sec = math.max(0, math.ceil(sec))
+    if sec < 60 then return sec .. "s" end
+    return ("%dm %02ds"):format(math.floor(sec / 60), sec % 60)
+end
+
+---------------------------------------------------------------------------
+-- The flight: where you're flying to, picked at the flight master (the
+-- game's TakeTaxiNode, read after it), and how far: a route flown before
+-- by its time (learned on landing, kept), a new one by how much nearer
+-- its end you are, the time left guessed from your pace so far
+---------------------------------------------------------------------------
+local flight          -- { key, dest, mapID, sx, sy, dx, dy, start, known, near }
+local function Pos(mapID)
+    if not (C_Map and C_Map.GetPlayerMapPosition and mapID) then return end
+    local ok, p = pcall(C_Map.GetPlayerMapPosition, mapID, "player")
+    if ok and p and p.GetXY then
+        local x, y = p:GetXY()
+        if type(x) == "number" and not Secret(x) and type(y) == "number" and not Secret(y) then return x, y end
+    end
+end
+local function OnTakeTaxi(slot)
+    if not IMF.DB("timers").flight then return end
+    local ok, dest = pcall(TaxiNodeName, slot)
+    if not ok or type(dest) ~= "string" or Secret(dest) then return end
+    local from
+    for i = 1, (NumTaxiNodes and NumTaxiNodes() or 0) do
+        local okT, kind = pcall(TaxiNodeGetType, i)
+        if okT and kind == "CURRENT" then from = TaxiNodeName(i) break end
+    end
+    local mapID = GetTaxiMapID and GetTaxiMapID()
+    local okP, dx, dy = pcall(TaxiNodePosition, slot)
+    local sx, sy = Pos(mapID)
+    local key = tostring(from or "?") .. " > " .. dest
+    flight = { key = key, dest = dest:match("^([^,]+)") or dest, mapID = mapID, sx = sx, sy = sy,
+        dx = okP and dx or nil, dy = okP and dy or nil, start = nil, known = IMF.DB("timers").flights[key], near = 1 }
+end
+if hooksecurefunc and _G.TakeTaxiNode then pcall(hooksecurefunc, "TakeTaxiNode", OnTakeTaxi) end
+
+local wasOnTaxi = false
+local function FlightTick()
+    local on = UnitOnTaxi and UnitOnTaxi("player") and true or false
+    if on and not wasOnTaxi and flight then flight.start = GetTime() end
+    if not on and wasOnTaxi and flight and flight.start then
+        -- (landed: the route's time kept for next time)
+        local took = GetTime() - flight.start
+        if took > 5 then IMF.DB("timers").flights[flight.key] = math.floor(took + 0.5) end
+        flight = nil
+    end
+    wasOnTaxi = on
+    if not (on and flight and flight.start and IMF.DB("timers").flight) then
+        running.FLIGHT = nil
+        return
+    end
+    local gone = GetTime() - flight.start
+    local left, frac, text
+    if flight.known then
+        left = math.max(0, flight.known - gone)
+        frac = left / flight.known
+        text = Clock(left)
+    else
+        local x, y = Pos(flight.mapID)
+        if x and flight.dx and flight.sx then
+            local d0 = math.sqrt((flight.dx - flight.sx) ^ 2 + (flight.dy - flight.sy) ^ 2)
+            local d = math.sqrt((flight.dx - x) ^ 2 + (flight.dy - y) ^ 2)
+            if d0 > 0 then flight.near = math.min(flight.near, math.max(0, d / d0)) end
+        end
+        frac = flight.near
+        if frac < 0.95 and gone > 3 then
+            text = "~" .. Clock(gone * frac / (1 - frac))
+        else
+            text = ""
+        end
+    end
+    local kind = KINDS.FLIGHT
+    kind.icon = (UnitFactionGroup and UnitFactionGroup("player") == "Horde") and "Interface\\Icons\\Ability_Mount_Wyvern_01"
+        or "Interface\\Icons\\Ability_Mount_Gryphon_01"
+    running.FLIGHT = running.FLIGHT or { custom = true, max = 1000 }
+    running.FLIGHT.value = frac * 1000
+    running.FLIGHT.label = flight.dest
+    running.FLIGHT.text = text
+end
 
 local function Read(name)
     for i = 1, (_G.MIRRORTIMER_NUMTIMERS or 3) do
@@ -84,6 +170,7 @@ local function Ordered()
     for name in pairs(running) do list[#list + 1] = name end
     table.sort(list, function(a, b)
         if a == "BREATH" then return true elseif b == "BREATH" then return false end
+        if a == "FLIGHT" then return false elseif b == "FLIGHT" then return true end
         return a < b
     end)
     return list
@@ -91,6 +178,7 @@ end
 
 local function Tick(elapsed)
     local s = IMF.DB("timers")
+    FlightTick()
     local list = Ordered()
     local k = math.min(1, elapsed * 6)
     local under = false
@@ -120,21 +208,24 @@ local function Tick(elapsed)
                     b.right:SetStatusBarColor(c[1], c[2], c[3])
                     b.label:SetTextColor(c[1], c[2], c[3])
                 end
-                b.label:SetText(kind.name or (type(r.label) == "string" and not Secret(r.label) and r.label) or "")
+                local label = (r.custom and r.label) or kind.name or (type(r.label) == "string" and not Secret(r.label) and r.label) or ""
+                b.label:SetText(label)
                 -- (the value straight from the game: a secret is fine for the bars)
                 local value, max = GetMirrorTimerProgress and GetMirrorTimerProgress(name), r.max
-                if value == nil or r.demo then value = r.value end
+                if value == nil or r.demo or r.custom then value = r.value end
                 for _, half in ipairs({ b.left, b.right }) do
                     IMF.Try(half.SetMinMaxValues, half, 0, max or 1)
                     IMF.Try(half.SetValue, half, value or 0)
                 end
-                if type(value) == "number" and not Secret(value) then
-                    b.seconds:SetText(("%d"):format(math.max(0, math.ceil(value / 1000))))
+                if r.custom then
+                    b.seconds:SetText(r.text or "")
+                elseif type(value) == "number" and not Secret(value) then
+                    b.seconds:SetText(Clock(value / 1000))
                 else
                     b.seconds:SetText("")
                 end
                 -- (running down, and fast when it's nearly gone: the diamond beats)
-                local low = type(value) == "number" and not Secret(value) and type(max) == "number" and not Secret(max)
+                local low = not r.custom and type(value) == "number" and not Secret(value) and type(max) == "number" and not Secret(max)
                     and max > 0 and value / max < 0.25
                 b.diamond.glow:SetVertexColor(1, 0.25, 0.2)
                 b.diamond.glow:SetAlpha(low and (0.35 + 0.35 * math.sin(GetTime() * 9)) or 0)

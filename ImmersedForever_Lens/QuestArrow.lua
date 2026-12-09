@@ -65,7 +65,7 @@ local function Read()
     goalAngle, info = nil, nil
     if IMF.unlocked then
         goalAngle = 0.5
-        info = { name = "Your focused quest", yards = "142" }
+        info = { name = "Your focused quest", distance = IMF.Distance(142) }
         return
     end
     if Quiet() or not Geo.Update() then return end
@@ -82,8 +82,7 @@ local function Read()
     end
     if yd < ARRIVED or inside then return end
     goalAngle = Geo.Turn(east, north)
-    local r = math.floor(yd / 5 + 0.5) * 5
-    info = { name = t.name, yards = (r < 1000 and tostring(r) or ("%.1fk"):format(r / 1000)), text = t.text }
+    info = { name = t.name, distance = IMF.Distance(yd), text = t.text }
 end
 
 local wayColor = { 1, 1, 1 }
@@ -140,7 +139,7 @@ local function Tick(elapsed)
     -- (the words, faded out in a fight)
     local textA = 1 - shown.calm
     if info then
-        local n, y, w = s.showName and info.name or "", s.showYards and info.yards and (info.yards .. " yds") or "",
+        local n, y, w = s.showName and info.name or "", s.showYards and info.distance or "",
             s.showName and info.text or ""
         if n ~= name:GetText() or y ~= yards:GetText() or w ~= words:GetText() then
             name:SetText(n)

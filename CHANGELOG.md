@@ -3,6 +3,17 @@
 Each component has its own versions: `## Core x.y.z` for the core, `## Lens x.y.z` for the HUD.
 Entries before 0.9.0 are from when everything was one addon.
 
+## Lens 0.11.0
+- Banners: bigger words by default (title 28, text 16, error line 18), with a diamond that grows with the title. Your sizes move up if they were the old defaults.
+- New: flight path bar, in the timer bars' look. It shows where you're flying and the time left: exact on a route you've flown before (its time is learned when you land), guessed from your pace on a new one ("~1m 20s").
+- Timer bars show their unit: "42s", "1m 05s".
+- New: distances in yards or metres (Options > Immersed Forever: "Distances in"), for the quest arrow, the compass and the sidebar.
+- New: "Hide the game's experience and reputation bars", on by default. The player frame already shows your experience.
+- New: the interact prompt the game floats over people and objects is drawn in your glyph style (a Square for PlayStation instead of the game's X). On by default. `/imf softicon` tells what the game drew last, if it doesn't take.
+
+## Core 0.9.1
+- Glyphs: a game prompt's atlas can be read back to its button, so components can redraw it in your style.
+
 ## Lens 0.10.0
 - New: **Banners and notices**, in the quest arrow's place. One shows at a time and the arrow steps out while it does: a gold rule, a diamond with a picture, a big title and small lines under it.
   - Zone names as you enter (with the subzone and the PvP status in its colour), and subzones, smaller. The game's zone text is hidden while these are on.

@@ -131,6 +131,23 @@ function G.Atlas(key)
     if GENERIC[key] and HasAtlas(GENERIC[key]) then return GENERIC[key] end
 end
 
+-- Which key an atlas of any style draws ("Gamepad_Ltr_X_64" -> "X"), or nil:
+-- to swap the game's own prompt for the same key in your style
+local reverse
+function G.KeyOfAtlas(name)
+    if type(name) ~= "string" then return nil end
+    if not reverse then
+        reverse = {}
+        for _, set in pairs(ATLAS) do
+            for key, names in pairs(set) do
+                for _, n in ipairs(names) do reverse[n:lower()] = key end
+            end
+        end
+        for key, n in pairs(GENERIC) do reverse[n:lower()] = key end
+    end
+    return reverse[name:lower()]
+end
+
 -- A key's glyph inside text ("|A:...|a"), or its name when there's no art
 local NAMES = {
     playstation = { A = "Cross", B = "Circle", X = "Square", Y = "Triangle", LB = "L1", RB = "R1", LT = "L2", RT = "R2",

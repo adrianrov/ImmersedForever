@@ -161,8 +161,8 @@ local items = {}   -- this tick's markers: { kind, east, north, yards, name, uni
 local guard = IMF.Guard("The compass")
 
 local function Short(yards)
-    local r = math.floor(yards / 5 + 0.5) * 5
-    return r < 1000 and tostring(r) or ("%.1fk"):format(r / 1000)
+    local n, metric = IMF.DistanceNumber(yards)
+    return metric and (n .. "m") or n
 end
 
 local function Read(s)

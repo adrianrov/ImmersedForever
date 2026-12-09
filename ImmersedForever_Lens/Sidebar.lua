@@ -129,8 +129,7 @@ local function Way(id)
     if not (t and t.quest == id) then return nil end
     local east, north = Geo.FromMe(t.continent, t.wx, t.wy)
     if not east then return nil end
-    local yd = math.floor(math.sqrt(east * east + north * north) / 5 + 0.5) * 5
-    return { yards = yd < 1000 and tostring(yd) or ("%.1fk"):format(yd / 1000), words = t.text }
+    return { distance = IMF.Distance(math.sqrt(east * east + north * north)), words = t.text }
 end
 
 local function BuildFocus(id, s)
@@ -139,8 +138,8 @@ local function BuildFocus(id, s)
     local lines = { { lt = name, lr = GOLD[1], lg = GOLD[2], lb = GOLD[3] } }
     local way = s.showDistance and Way(id)
     if way then
-        lines[#lines + 1] = { lt = way.yards .. " yds", lr = DIST[1], lg = DIST[2], lb = DIST[3] }
-        sig[#sig + 1] = way.yards
+        lines[#lines + 1] = { lt = way.distance, lr = DIST[1], lg = DIST[2], lb = DIST[3] }
+        sig[#sig + 1] = way.distance
         if way.words then
             Wrap(way.words, lines, GOLD)
             sig[#sig + 1] = way.words
@@ -398,7 +397,7 @@ local function Demo()
         { key = "demo", sig = "demo", tint = GOLD, level = { text = "12", color = { 1, 1, 0 } },
             portrait = QuestPortrait, lines = {
                 { lt = "Your focused quest", lr = GOLD[1], lg = GOLD[2], lb = GOLD[3] },
-                { lt = "135 yds", lr = DIST[1], lg = DIST[2], lb = DIST[3] },
+                { lt = IMF.Distance(135), lr = DIST[1], lg = DIST[2], lb = DIST[3] },
                 { lt = "Kobold Vermin slain: 4/10" } } },
         { key = "demog", sig = "demog", tint = GOLD, level = { text = "2", color = { 1, 1, 1 } },
             portrait = QuestPortrait, lines = {
