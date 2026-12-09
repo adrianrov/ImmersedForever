@@ -1,32 +1,32 @@
 #!/usr/bin/env bash
-# Packages one component for a GitHub release, the way Lightforge (and
-# instawow / WowUp) install from GitHub: a zip whose top level is the addon
-# folder, plus the BigWigs packager's release.json naming the game flavor.
+# Packages Immersed Forever for a GitHub release: one zip holding every addon
+# folder (the core, ImmersedForever, and each component, ImmersedForever_*),
+# plus the BigWigs packager's release.json naming the game flavor, the way
+# Lightforge (and instawow / WowUp) install from GitHub. One version for the
+# whole suite, in VERSION; the release is tagged v<version>.
 #
-#   scripts/package.sh Core 0.9.0     -> dist/ImmersedForever-0.9.0.zip
-#   scripts/package.sh Lens 0.9.0     -> dist/ImmersedForever_Lens-0.9.0.zip
-#
-# Its release is tagged <Component>/<version> (Core/0.9.0), so Lightforge can
-# follow each component on its own: adrianrov/ImmersedForever@Lens
+#   scripts/package.sh            -> dist/ImmersedForever-<version>.zip
 set -euo pipefail
-component="$1"; version="$2"
-if [ "$component" = "Core" ]; then folder="ImmersedForever"; else folder="ImmersedForever_${component}"; fi
-toc="$folder/$folder.toc"
-[ -f "$toc" ] || { echo "no component '$component' ($toc missing)"; exit 1; }
-tocversion=$(sed -n 's/^## Version: *//p' "$toc" | tr -d '\r')
-[ "$tocversion" = "$version" ] || { echo "$toc says $tocversion, the tag says $version"; exit 1; }
-interface=$(sed -n 's/^## Interface: *//p' "$toc" | tr -d '\r' | tr ',' '\n' | tr -d ' ' | sort -n | tail -1)
-
+version="$(tr -d ' \r\n' < VERSION)"
+folders=(ImmersedForever ImmersedForever_*/)
+folders=("${folders[@]%/}")
+for f in "${folders[@]}"; do
+  toc="$f/$f.toc"
+  [ -f "$toc" ] || { echo "$toc missing"; exit 1; }
+  v=$(sed -n 's/^## Version: *//p' "$toc" | tr -d '\r')
+  [ "$v" = "$version" ] || { echo "$toc says $v, VERSION says $version (scripts/bump.sh $version)"; exit 1; }
+done
+interface=$(sed -n 's/^## Interface: *//p' ImmersedForever/ImmersedForever.toc | tr -d '\r' | tr ',' '\n' | tr -d ' ' | sort -n | tail -1)
 rm -rf dist && mkdir -p dist/stage
-cp -r "$folder" dist/stage/
-zip_name="$folder-$version.zip"
-(cd dist/stage && zip -qr "../$zip_name" "$folder" -x '*.DS_Store')
+for f in "${folders[@]}"; do cp -r "$f" dist/stage/; cp LICENSE "dist/stage/$f/LICENSE"; done
+zip_name="ImmersedForever-$version.zip"
+(cd dist/stage && zip -qr "../$zip_name" "${folders[@]}" -x '*.DS_Store')
 rm -rf dist/stage
 cat > dist/release.json <<JSON
 {
   "releases": [
     {
-      "name": "$folder",
+      "name": "ImmersedForever",
       "version": "$version",
       "filename": "$zip_name",
       "nolib": false,
@@ -39,9 +39,9 @@ cat > dist/release.json <<JSON
 }
 JSON
 # the release notes: this version's section of the changelog
-awk -v head="## $component $version" '
+awk -v head="## $version" '
   $0 == head { on = 1; next }
   on && /^## / { exit }
   on { print }' CHANGELOG.md > dist/notes.md
-[ -s dist/notes.md ] || echo "$component $version" > dist/notes.md
-echo "packaged dist/$zip_name (interface $interface)"
+[ -s dist/notes.md ] || echo "Immersed Forever $version" > dist/notes.md
+echo "packaged dist/$zip_name (${folders[*]}; interface $interface)"

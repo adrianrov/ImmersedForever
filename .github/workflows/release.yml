@@ -1,18 +1,18 @@
-# A release per component, made when its version changes. Bump `## Version`
-# in a component's TOC (and add a `## <Component> <version>` section to the
-# changelog), push to main, and this publishes a GitHub release tagged
-# <Component>/<version> (Core/0.9.0, Lens/0.9.0) holding the component's zip
-# and a release.json for WoW Forever. Lightforge installs and updates each
-# component from those: adrianrov/ImmersedForever@Core, @Lens.
-# A component whose version already has a release is left alone. "Run
-# workflow" on the Actions tab does the same check by hand.
+# One release for the whole suite, made when VERSION changes: bump it with
+# scripts/bump.sh <version> (every TOC too), add a "## <version>" section to
+# the changelog, push to main. This publishes a GitHub release tagged
+# v<version> with ImmersedForever-<version>.zip (every addon folder: the
+# core and each component) and a release.json for WoW Forever. Lightforge
+# installs and updates it as one: adrianrov/ImmersedForever.
+# A version already released is left alone. "Run workflow" on the Actions
+# tab does the same check by hand.
 name: Release
 
 on:
   push:
     branches: [main]
     paths:
-      - "ImmersedForever*/*.toc"
+      - "VERSION"
       - ".github/workflows/release.yml"
   workflow_dispatch:
 
@@ -26,20 +26,15 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
-      - name: Release every component whose version is new
+      - name: Release the suite if its version is new
         run: |
-          for toc in ImmersedForever*/ImmersedForever*.toc; do
-            folder="$(dirname "$toc")"
-            if [ "$folder" = "ImmersedForever" ]; then component="Core"; title="Immersed Forever (core)"
-            else component="${folder#ImmersedForever_}"; title="Immersed Forever: $component"; fi
-            version="$(sed -n 's/^## Version: *//p' "$toc" | tr -d '\r')"
-            tag="$component/$version"
-            if gh release view "$tag" >/dev/null 2>&1; then
-              echo "$tag already released"
-              continue
-            fi
-            scripts/package.sh "$component" "$version"
-            gh release create "$tag" dist/*.zip dist/release.json \
-              --target "$GITHUB_SHA" --title "$title $version" --notes-file dist/notes.md
-            echo "released $tag"
-          done
+          version="$(tr -d ' \r\n' < VERSION)"
+          tag="v$version"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "$tag already released"
+            exit 0
+          fi
+          scripts/package.sh
+          gh release create "$tag" dist/*.zip dist/release.json \
+            --target "$GITHUB_SHA" --title "Immersed Forever $version" --notes-file dist/notes.md --latest
+          echo "released $tag"

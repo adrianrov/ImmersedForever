@@ -1,7 +1,11 @@
 # Changelog
 
-Each component has its own versions: `## Core x.y.z` for the core, `## Lens x.y.z` for the HUD.
-Entries before 0.9.0 are from when everything was one addon.
+From 1.0.0 the whole suite (the core and every component) has one version and one release.
+Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
+
+## 1.0.0
+- One release for everything: the core and every component (Lens today, more later) come in one zip, `ImmersedForever-1.0.0.zip`, released as `v1.0.0`, with one version for all. In Lightforge, add `adrianrov/ImmersedForever` (no `@Core` / `@Lens`) and remove the two old entries; it installs and updates both folders as one. The old per-component releases stay up for now, but no new ones will come.
+- Includes everything up to Core 0.10.0 (the controller settings window: double-tap Start or `/imf`, accent colour) and Lens 0.13.1 (spell tracker, buff notices, gamepad bar set previews, party frames, banners, timer and flight bars...).
 
 ## Core 0.10.0
 - New: **the settings window**, made for the controller, in the game's own look: its flat panel, inset lists and bottom tabs. Double-tap Start to open it (out of combat), or type `/imf`.

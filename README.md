@@ -16,25 +16,23 @@ each in its own `ImmersedForever_<Name>` folder.
 
 ## Install with Lightforge (recommended)
 
-Every component has its own GitHub release, so Lightforge installs and updates each one separately.
-In Lightforge, open WoW: Forever's **Addons**, go to **Browse** and type each of these exactly:
+Everything (the core and every component) comes in one release. In Lightforge, open WoW: Forever's
+**Addons**, go to **Browse** and type:
 
 ```
-adrianrov/ImmersedForever@Core
-adrianrov/ImmersedForever@Lens
+adrianrov/ImmersedForever
 ```
 
-Install both (the core is required). Lightforge then shows updates for each one when a new release
-comes out.
+Install it, and Lightforge shows each new version as one update.
 
-> Coming from an earlier version (one `ImmersedForever` folder with everything in it)? Install the
-> two above: `@Core` replaces the old folder, and your settings are kept.
+> Had `adrianrov/ImmersedForever@Core` and `@Lens` from before 1.0.0? Remove those two entries and add
+> the one above: it takes over the same folders, and your settings are kept.
 
 ## Install by hand
 
-Download the zips from the [Releases](https://github.com/adrianrov/ImmersedForever/releases) page
-(`ImmersedForever-x.y.z.zip`, `ImmersedForever_Lens-x.y.z.zip`) and extract each into
-`World of Warcraft/_forever_/Interface/AddOns`. Each zip holds a single folder with the right name.
+Download `ImmersedForever-x.y.z.zip` from the latest [release](https://github.com/adrianrov/ImmersedForever/releases/latest)
+and extract it into `World of Warcraft/_forever_/Interface/AddOns`: it holds every folder
+(`ImmersedForever`, `ImmersedForever_Lens`, ...), each with the right name.
 
 ## Lens: what's in it
 
@@ -107,7 +105,7 @@ its TOC. Through the shared `ImmersedForever` table it uses:
 - Helpers: `IMF.DB`, `IMF.Fade`, `IMF.FadeFor`, `IMF.Place`, `IMF.Movable`, `IMF.Glyphs`, fonts and
   colours.
 
-**Releasing:** bump `## Version` in the component's TOC, add a `## <Component> <version>` section to
-`CHANGELOG.md` (the core is `Core`), and push to `main`. The Release workflow sees the new version,
-zips the folder, adds a `release.json` for the WoW Forever flavor and publishes a GitHub release
-tagged `<Component>/<version>` (for example `Lens/0.9.1`), which Lightforge picks up.
+**Releasing:** one version for the whole suite. Run `scripts/bump.sh <version>` (it sets `VERSION`,
+every TOC and the core's `IMF.version`), add a `## <version>` section to `CHANGELOG.md`, and push to
+`main`. The Release workflow zips every addon folder, adds a `release.json` for the WoW Forever flavor
+and publishes the release `v<version>`, which Lightforge picks up.
