@@ -256,48 +256,69 @@ local function Alert(key, spellID, texture, title, line, color, hold, live)
             { lt = line or "", lr = GREY[1], lg = GREY[2], lb = GREY[3] } } }, hold or s.alertHold)
 end
 
--- Watches: a spell's cooldown object, seen running then over
-local watches = {}   -- spellID -> { obj, started, total, name, tex }
+-- Watches: each tracked spell's cooldown on a hidden sweep of ours, fed the
+-- game's duration object (it runs in a fight too); when that sweep ends,
+-- the game says so (OnCooldownDone), and if you cast the spell long enough
+-- ago, it's ready: an alert. Nothing compared with a secret.
+local watchHost = CreateFrame("Frame", nil, UIParent)
+watchHost:SetSize(1, 1)
+watchHost:SetPoint("TOPLEFT")
+watchHost:SetAlpha(0)
+local watches = {}   -- spellID -> { cd, name, tex, castAt, total }
+local castAt = {}
+
 local function Watch(spellID, item, which)
     local w = watches[spellID]
     if not w then
         w = { name = NameOf(spellID), tex = TextureOf(item) }
+        w.cd = CreateFrame("Cooldown", nil, watchHost, "CooldownFrameTemplate")
+        w.cd:SetSize(1, 1)
+        w.cd:SetPoint("CENTER")
+        w.cd:SetScript("OnCooldownDone", function()
+            local s = IMF.DB("tracker")
+            local at = castAt[spellID]
+            if not at then return end
+            castAt[spellID] = nil
+            if (GetTime() - at) >= (s.alertMin or 8) and (s.alertStyle == "ready" or s.alertStyle == "until") then
+                Alert("cd:" .. spellID, spellID, w.tex, w.name, "Ready", READY_C)
+            end
+        end)
         watches[spellID] = w
     end
-    w.seen = true
     w.which = which
     local info = item.cooldownInfo or Call(item, "GetCooldownInfo")
     local d = CooldownObject(spellID, type(info) == "table" and info.charges == true)
-    if not d then return end
-    local zero = Call(d, "IsZero")
-    local expired = Call(d, "HasExpired")
-    local running = zero == false and expired ~= true
-    local s = IMF.DB("tracker")
-    if running and not w.started then
-        w.started = GetTime()
-        local total = Call(d, "GetTotalDuration")
-        w.total = (type(total) == "number" and not Secret(total)) and total or nil
-        -- ("until": a card from the cast, its time running down)
-        if s.alertStyle == "until" and (w.total == nil or w.total >= (s.alertMin or 8)) then
-            local started, total2 = w.started, w.total
-            Alert("cd:" .. spellID, spellID, w.tex, w.name, total2 and Clock(total2) or "Cooling down", UNTIL_C,
-                (total2 or 30) + 1, function(c)
-                    if not total2 then return c end
-                    local left = math.max(0, total2 - (GetTime() - started))
-                    c.lines[2].lt = Clock(left)
-                    c.sig = c.key .. c.lines[2].lt
-                    return c
-                end)
-        end
-    elseif not running and w.started then
-        local took = GetTime() - w.started
-        w.started = nil
-        local long = (w.total or took) >= (s.alertMin or 8)
-        if long and (s.alertStyle == "ready" or s.alertStyle == "until") then
-            Alert("cd:" .. spellID, spellID, w.tex, w.name, "Ready", READY_C)
-        end
-    end
+    if d and w.cd.SetCooldownFromDurationObject then pcall(w.cd.SetCooldownFromDurationObject, w.cd, d, true) end
 end
+
+-- (a cast of a tracked spell: when it was; "until" shows its card at once)
+local function OnCast(spellID)
+    local w = watches[spellID]
+    if not w then return end
+    local s = IMF.DB("tracker")
+    castAt[spellID] = GetTime()
+    if s.alertStyle ~= "until" then return end
+    local total
+    if C_Spell and C_Spell.GetSpellCooldown then
+        local ok, info = pcall(C_Spell.GetSpellCooldown, spellID)
+        local d = ok and type(info) == "table" and info.duration
+        if type(d) == "number" and not Secret(d) and d > 1.6 then total = d end
+    end
+    if total and total < (s.alertMin or 8) then return end
+    local started = GetTime()
+    Alert("cd:" .. spellID, spellID, w.tex, w.name, total and Clock(total) or "Cooling down", UNTIL_C,
+        (total or 30) + 1, function(c)
+            if not total then return c end
+            c.lines[2].lt = Clock(math.max(0, total - (GetTime() - started)))
+            c.sig = c.key .. c.lines[2].lt
+            return c
+        end)
+end
+local castEvents = CreateFrame("Frame")
+castEvents:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
+castEvents:SetScript("OnEvent", function(_, _, _, _, spellID)
+    if type(spellID) == "number" and not Secret(spellID) then pcall(OnCast, spellID) end
+end)
 
 -- Tracked buffs: one seen, then gone (while the list itself still shows)
 local buffSeen = {}
@@ -373,15 +394,23 @@ local function Refresh()
     holder:SetSize(math.max(width, s.barWidth or 200), math.max(20, y))
 end
 
-local guard = IMF.Guard("The spell tracker")
+-- (an error is said once and the tracker keeps going, never frozen)
+local told = false
+local function Safe(fn, ...)
+    local ok, err = pcall(fn, ...)
+    if not ok and not told then
+        told = true
+        IMF.Print("The spell tracker hit an error (it carries on): " .. tostring(err))
+    end
+end
 local since = STEP
 holder:SetScript("OnUpdate", function(_, elapsed)
-    alerts:Update(elapsed)
+    Safe(alerts.Update, alerts, elapsed)
     since = since + elapsed
     if since < STEP then return end
     since = 0
     if not IMF.DB("tracker").enabled then return end
-    guard(Refresh)
+    Safe(Refresh)
 end)
 
 ---------------------------------------------------------------------------
@@ -403,8 +432,12 @@ local function Place(s)
 end
 TR.Place = function() Place(IMF.DB("tracker")) end
 
+local lastX, lastY
 function TR.Apply()
     local s = IMF.DB("tracker")
+    -- (its place changed in the settings while docked: it leaves the dock to go there)
+    if s.dock and lastX ~= nil and (s.x ~= lastX or s.y ~= lastY) then s.dock = false end
+    lastX, lastY = s.x, s.y
     Place(s)
     local on = s.enabled and true or false
     holder:SetShown(on)

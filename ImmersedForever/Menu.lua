@@ -19,9 +19,11 @@ local O = IMF.Options
 local M = {}
 IMF.Menu = M
 
-local W, H = 760, 500
-local CAT_W = 190
-local ROW_H = 28
+local W, H = 860, 560
+local CAT_W = 210
+local ROW_H = 34
+-- (text sizes: the settings and pages, headers, the tip and legend)
+local SIZE, HEAD, SMALL = 16, 14, 14
 local PAD = 12
 
 local function Accent()
@@ -68,6 +70,12 @@ local function Text(parent, template, size)
     end
     return fs
 end
+local function Size(fs, size)
+    local file, _, flags = fs:GetFont()
+    if file then fs:SetFont(file, size, flags) end
+end
+-- (glyphs as big as the gamepad bar's, a little smaller in a line of text)
+local function GlyphSize() return math.floor(((IMF.DB("bar") and IMF.DB("bar").glyphSize) or 36) * 0.7) end
 
 local rows, cats, tabs = {}, {}, {}
 local Render
@@ -139,27 +147,27 @@ local function Row(i)
     r.bar:SetPoint("BOTTOMLEFT")
     r.bar:SetWidth(3)
     r.bar:SetTexture("Interface\\Buttons\\WHITE8X8")
-    r.label = Text(r, "GameFontHighlight")
+    r.label = Text(r, "GameFontHighlight", SIZE)
     r.label:SetPoint("LEFT", 12, 0)
     r.label:SetJustifyH("LEFT")
-    r.value = Text(r, "GameFontNormal")
+    r.value = Text(r, "GameFontNormal", SIZE)
     r.value:SetPoint("RIGHT", -40, 0)
     r.value:SetJustifyH("RIGHT")
     r.left = CreateFrame("Button", nil, r)
-    r.left:SetSize(22, 22)
+    r.left:SetSize(28, 28)
     r.left:SetNormalTexture("Interface\\Buttons\\UI-SpellbookIcon-PrevPage-Up")
     r.left:SetPushedTexture("Interface\\Buttons\\UI-SpellbookIcon-PrevPage-Down")
     r.right = CreateFrame("Button", nil, r)
-    r.right:SetSize(22, 22)
+    r.right:SetSize(28, 28)
     r.right:SetNormalTexture("Interface\\Buttons\\UI-SpellbookIcon-NextPage-Up")
     r.right:SetPushedTexture("Interface\\Buttons\\UI-SpellbookIcon-NextPage-Down")
     r.right:SetPoint("RIGHT", -8, 0)
     r.check = r:CreateTexture(nil, "ARTWORK")
-    r.check:SetSize(24, 24)
+    r.check:SetSize(30, 30)
     r.check:SetPoint("RIGHT", -12, 0)
     r.check:SetTexture("Interface\\Buttons\\UI-CheckBox-Up")
     r.tick = r:CreateTexture(nil, "OVERLAY")
-    r.tick:SetSize(24, 24)
+    r.tick:SetSize(30, 30)
     r.tick:SetPoint("CENTER", r.check)
     r.tick:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
     -- (a slider's line under its value)
@@ -194,7 +202,7 @@ local function Cat(i)
     local b = cats[i]
     if b then return b end
     b = CreateFrame("Button", nil, frame.left)
-    b:SetHeight(26)
+    b:SetHeight(30)
     b:RegisterForClicks("AnyUp")
     b.focus = b:CreateTexture(nil, "BACKGROUND")
     b.focus:SetAllPoints()
@@ -203,7 +211,7 @@ local function Cat(i)
     b.hl:SetAllPoints()
     b.hl:SetTexture("Interface\\Buttons\\WHITE8X8")
     b.hl:SetVertexColor(1, 1, 1, 0.06)
-    b.text = Text(b, "GameFontNormal")
+    b.text = Text(b, "GameFontNormal", SIZE)
     b.text:SetPoint("LEFT", 12, 0)
     b.text:SetPoint("RIGHT", -6, 0)
     b.text:SetJustifyH("LEFT")
@@ -263,7 +271,9 @@ Render = function()
         local b = Tab(i)
         b.index = i
         b:SetText(t.name)
-        if PanelTemplates_TabResize then pcall(PanelTemplates_TabResize, b, 10) end
+        local fs = b.GetFontString and b:GetFontString()
+        if fs then Size(fs, SIZE) end
+        if PanelTemplates_TabResize then pcall(PanelTemplates_TabResize, b, 16) end
         b:ClearAllPoints()
         b:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", x, 2)
         x = x + (b:GetWidth() or 120) - 2
@@ -280,8 +290,8 @@ Render = function()
         local b = Cat(i)
         b.index = i
         b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", frame.left, "TOPLEFT", 4, -4 - (i - 1) * 26)
-        b:SetPoint("TOPRIGHT", frame.left, "TOPRIGHT", -4, -4 - (i - 1) * 26)
+        b:SetPoint("TOPLEFT", frame.left, "TOPLEFT", 4, -4 - (i - 1) * 30)
+        b:SetPoint("TOPRIGHT", frame.left, "TOPRIGHT", -4, -4 - (i - 1) * 30)
         b.text:SetText(p.name)
         local on = i == state.page
         b.focus:SetVertexColor(ar, ag, ab, on and 0.22 or 0)
@@ -315,13 +325,15 @@ Render = function()
             r.check:Hide() r.tick:Hide() r.left:Hide() r.right:Hide() r.track:Hide() r.fill:Hide()
             r.value:SetText("")
             if item.kind == "header" then
-                r.label:SetFontObject("GameFontNormalSmall")
+                r.label:SetFontObject("GameFontNormal")
+                Size(r.label, HEAD)
                 r.label:SetTextColor(ar, ag, ab)
                 r.label:SetWidth(width - 20)
                 r.label:SetWordWrap(false)
                 r:EnableMouse(false)
             else
                 r.label:SetFontObject("GameFontHighlight")
+                Size(r.label, SIZE)
                 r.label:SetTextColor(1, 1, 1)
                 r.label:SetWidth(width * 0.55)
                 r:EnableMouse(true)
@@ -333,10 +345,10 @@ Render = function()
                 elseif item.kind == "slider" then
                     r.left:Show() r.right:Show()
                     r.left:ClearAllPoints()
-                    r.left:SetPoint("RIGHT", r, "RIGHT", -150, 0)
+                    r.left:SetPoint("RIGHT", r, "RIGHT", -170, 0)
                     local fmt = item.decimals and ("%." .. item.decimals .. "f") or "%d"
                     r.value:ClearAllPoints()
-                    r.value:SetPoint("BOTTOM", r, "RIGHT", -84, 1)
+                    r.value:SetPoint("BOTTOM", r, "RIGHT", -96, 1)
                     r.value:SetText(fmt:format(tonumber(v) or 0))
                     r.track:ClearAllPoints()
                     r.track:SetPoint("LEFT", r.left, "RIGHT", 4, -7)
@@ -352,7 +364,7 @@ Render = function()
                 elseif item.kind == "dropdown" then
                     r.left:Show() r.right:Show()
                     r.left:ClearAllPoints()
-                    r.left:SetPoint("RIGHT", r, "RIGHT", -190, 0)
+                    r.left:SetPoint("RIGHT", r, "RIGHT", -230, 0)
                     r.value:ClearAllPoints()
                     r.value:SetPoint("LEFT", r.left, "RIGHT", 2, 0)
                     r.value:SetPoint("RIGHT", r.right, "LEFT", -2, 0)
@@ -485,22 +497,22 @@ local function Make()
     close:SetScript("OnClick", function() M.Close() end)
     frame.left = Inset(frame)
     frame.left:SetPoint("TOPLEFT", PAD, -30)
-    frame.left:SetPoint("BOTTOMLEFT", PAD, 54)
+    frame.left:SetPoint("BOTTOMLEFT", PAD, 70)
     frame.left:SetWidth(CAT_W)
     frame.right = Inset(frame)
     frame.right:SetPoint("TOPLEFT", frame.left, "TOPRIGHT", 6, 0)
-    frame.right:SetPoint("BOTTOMRIGHT", -PAD, 54)
+    frame.right:SetPoint("BOTTOMRIGHT", -PAD, 70)
     frame.right:EnableMouseWheel(true)
     frame.right:SetScript("OnMouseWheel", function(_, delta) Step(-delta) Render() end)
-    frame.tip = Text(frame, "GameFontHighlightSmall")
+    frame.tip = Text(frame, "GameFontHighlight", SMALL)
     frame.tip:SetPoint("TOPLEFT", frame.right, "BOTTOMLEFT", 6, -6)
     frame.tip:SetPoint("TOPRIGHT", frame.right, "BOTTOMRIGHT", -60, -6)
     frame.tip:SetJustifyH("LEFT")
     frame.tip:SetWordWrap(true)
-    frame.tip:SetHeight(26)
-    frame.scrollText = Text(frame, "GameFontDisableSmall")
+    frame.tip:SetHeight(34)
+    frame.scrollText = Text(frame, "GameFontDisable", SMALL)
     frame.scrollText:SetPoint("TOPRIGHT", frame.right, "BOTTOMRIGHT", -6, -6)
-    frame.legend = Text(frame, "GameFontHighlightSmall")
+    frame.legend = Text(frame, "GameFontHighlight", SMALL + 1)
     frame.legend:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", PAD + 4, 12)
     frame:SetScript("OnShow", function() Bind() end)
     frame:SetScript("OnHide", function() Unbind() held.name = nil end)
@@ -515,7 +527,8 @@ end
 
 local function Legend()
     local G = IMF.Glyphs
-    local function g(key) return G.Markup(key, 16) end
+    local size = GlyphSize()
+    local function g(key) return G.Markup(key, size) end
     frame.legend:SetText(("%s Change    %s Close    %s%s Move    %s%s Value    %s %s Tab    %s %s Section"):format(
         g("PAD1"), g("PAD2"), g("PADDUP"), g("PADDDOWN"), g("PADDLEFT"), g("PADDRIGHT"),
         g("PADLSHOULDER"), g("PADRSHOULDER"), g("PADLTRIGGER"), g("PADRTRIGGER")))

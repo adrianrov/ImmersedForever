@@ -67,7 +67,7 @@ IMF.RegisterDefaults({
         castInFrame = true, heartbeat = true, zzz = true, bubbles = true,
     },
     party = {
-        enabled = true, x = 0, y = 0, placed = false, scale = 1.0, width = 120, portrait = "left",
+        enabled = true, x = 0, y = 0, placed = false, scale = 1.25, width = 190, portrait = "left",
         orientation = "vertical", growY = "down", growX = "right", spacing = 10, showPets = false,
         showPower = true, healthNumbers = false, healthPercent = true, nameFormat = "first",
         font = "friz", outline = "", lowHealth = true, rangeFade = true, roles = true,
@@ -79,7 +79,7 @@ IMF.RegisterDefaults({
     },
     tracker = {
         enabled = true, hideGame = true, dock = true, dockGap = 26, x = 0, y = -120, scale = 1.0,
-        essential = true, utility = true, buffs = true, bars = true, size = 30, barWidth = 200, rowGap = 6,
+        essential = true, utility = true, buffs = true, bars = true, size = 40, barWidth = 220, rowGap = 6,
         alertStyle = "ready", alertEssential = true, alertUtility = false, alertBuffs = true, alertMin = 8,
         alertHold = 3, alertX = 260, alertY = 60, gap = 8, font = "morpheus", titleSize = 15, textSize = 12,
     },
@@ -431,6 +431,11 @@ IMF.OnLogin(function()
         bn.v2 = true
     end
     if db.timers and db.timers.offset == 90 then db.timers.offset = 105 end
+    -- (1.0.1: party frames and the tracker bigger; old defaults move up)
+    if db.party and db.party.width == 120 and db.party.scale == 1.0 then
+        db.party.width, db.party.scale, db.party.placed = 190, 1.25, false
+    end
+    if db.tracker and db.tracker.size == 30 then db.tracker.size = 40 end
     -- (0.3's chords are gone: their players move to the View double-tap)
     local sb = db.sidebar
     if sb and (sb.toggleChord == "lr_left" or sb.toggleChord == "lr_right" or sb.toggleChord == "sticks") then

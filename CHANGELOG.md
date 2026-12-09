@@ -3,6 +3,13 @@
 From 1.0.0 the whole suite (the core and every component) has one version and one release.
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
+## 1.0.1
+- Spell tracker fix: it froze. Comparing a value the game keeps secret in combat stopped its updates, so the sweeps never ran and the size and other settings never took. It now never stops on an error (it says it once and carries on), and the ready alerts come from the game itself: a hidden sweep fed the game's duration object ends, and if you cast the spell long enough ago, it's ready.
+- Spell tracker: moving it with the position sliders now works. Changing them takes it off the gamepad bar's dock and puts it where they say. The default diamond size is bigger (40, from 30).
+- Gamepad bar: each button shows its cooldown as a sweep with its seconds, in combat too (the game's duration objects), and whether it can be used: grey when not usable, blue when short of mana or energy, red when out of range.
+- Party frames: bigger by default (190 wide at 1.25 scale, was 120 at 1.0). Yours move up if they were the old defaults.
+- Settings window: bigger text throughout (settings 16, headers and tips 14), bigger arrows and ticks, and the legend's glyphs sized from the gamepad bar's.
+
 ## 1.0.0
 - One release for everything: the core and every component (Lens today, more later) come in one zip, `ImmersedForever-1.0.0.zip`, released as `v1.0.0`, with one version for all. In Lightforge, add `adrianrov/ImmersedForever` (no `@Core` / `@Lens`) and remove the two old entries; it installs and updates both folders as one. The old per-component releases stay up for now, but no new ones will come.
 - Includes everything up to Core 0.10.0 (the controller settings window: double-tap Start or `/imf`, accent colour) and Lens 0.13.1 (spell tracker, buff notices, gamepad bar set previews, party frames, banners, timer and flight bars...).

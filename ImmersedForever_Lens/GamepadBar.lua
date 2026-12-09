@@ -133,6 +133,16 @@ local function Tile(size, glyph, fit)
     b.count:SetPoint("BOTTOM", b, "BOTTOM", 0, b.width * 0.14)
     b.timer = IMF.Text(b, IMF.FONT_PLAIN, math.max(10, math.floor(size * 0.42)), "OUTLINE")
     b.timer:SetPoint("CENTER")
+    -- (the cooldown: a sweep round the icon, its seconds on it, from the
+    -- game's duration object, which works in a fight too)
+    b.cd = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate")
+    b.cd:SetPoint("CENTER")
+    b.cd:SetSize(b.width * 0.6, b.width * 0.6)
+    pcall(b.cd.SetSwipeTexture, b.cd, "Interface\\CharacterFrame\\TempPortraitAlphaMask")
+    pcall(b.cd.SetDrawEdge, b.cd, false)
+    pcall(b.cd.SetDrawBling, b.cd, false)
+    pcall(b.cd.SetSwipeColor, b.cd, 0, 0, 0, 0.7)
+    b.cd:SetFrameLevel(b:GetFrameLevel() + 2)
     b.glyph = b:CreateTexture(nil, "OVERLAY", nil, 3)
     b.glyph:SetSize(glyph, glyph)
     return b
@@ -456,6 +466,7 @@ local function Mirror(t, native, interact)
     if t.empty then t.empty:SetAlpha(has and 0 or 0.7) end
     if not has then
         t.icon:SetTexture(nil)
+        if t.cd then t.cd:Clear() end
         t.count:SetText("")
         t.timer:SetText("")
         t.lit:SetAlpha(0)
@@ -479,16 +490,38 @@ local function Mirror(t, native, interact)
     end
     local action = native.action
     if action then
+        -- not usable: grey; short of mana / energy: blue; out of range: red
+        local isUsable = C_ActionBar and C_ActionBar.IsUsableAction or IsUsableAction
+        local okU, usable, noPower = pcall(isUsable, action)
+        if okU and not Secret(usable) and not Secret(noPower) then
+            if noPower then t.icon:SetVertexColor(0.45, 0.55, 1) t.icon:SetDesaturated(false)
+            elseif usable == false then t.icon:SetVertexColor(0.45, 0.45, 0.45) t.icon:SetDesaturated(true)
+            else t.icon:SetVertexColor(1, 1, 1) t.icon:SetDesaturated(false) end
+        end
         local inRange = C_ActionBar and C_ActionBar.IsActionInRange or IsActionInRange
         local ok, v = pcall(inRange, action)
-        if ok and v == false then t.icon:SetVertexColor(1, 0.45, 0.45) end
+        if ok and not Secret(v) and v == false then t.icon:SetVertexColor(1, 0.35, 0.35) end
     end
-    local left = Cooldown(t, native)
-    if left and left > 0 then
-        t.icon:SetVertexColor(0.4, 0.4, 0.4)
-        t.timer:SetText(IMF.DB("bar").cooldownText and Short(left) or "")
-    else
+    -- the sweep (and its seconds), from the game's duration object
+    local shown = false
+    if action and C_ActionBar and C_ActionBar.GetActionCooldownDuration and t.cd.SetCooldownFromDurationObject then
+        local okD, d = pcall(C_ActionBar.GetActionCooldownDuration, action, true)
+        if okD and d then
+            shown = pcall(t.cd.SetCooldownFromDurationObject, t.cd, d, true)
+        end
+    end
+    pcall(t.cd.SetHideCountdownNumbers, t.cd, not IMF.DB("bar").cooldownText)
+    if shown then
         t.timer:SetText("")
+    else
+        -- (an older client: the numbers, when the game lets us read them)
+        local left = Cooldown(t, native)
+        if left and left > 0 then
+            t.icon:SetVertexColor(0.4, 0.4, 0.4)
+            t.timer:SetText(IMF.DB("bar").cooldownText and Short(left) or "")
+        else
+            t.timer:SetText("")
+        end
     end
     -- the count (charges, stacks of an item)
     local c = native.Count
