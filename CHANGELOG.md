@@ -3,6 +3,17 @@
 Each component has its own versions: `## Core x.y.z` for the core, `## Lens x.y.z` for the HUD.
 Entries before 0.9.0 are from when everything was one addon.
 
+## Lens 0.12.0
+- New: **party frames**, in the player frame's look. Each member has a portrait diamond on a health line, a power line, their name, and their level on its badge. They sit top left by default, one under another and growing down, 120 wide like the game's, with the portrait on the left. Settings cover orientation (one under another or in a row), growth direction, portrait side, width, spacing, scale and position (drag with /imf unlock, or the sliders).
+  - Low health: under 30% the diamond beats red and the portrait reddens. Dead and ghost are said in words, and an offline member fades with "Offline". Out-of-range members fade.
+  - Icons: the leader's crown (or an assistant's), role, raid marker, ready-check answer, and phased, summon or resurrection status. The rim turns red when a monster's attention is on them.
+  - Debuffs you can dispel sit beside the frame (or all of them, or none).
+  - Optional: their pets, smaller, under each member.
+  - Each member is a secure button: a click targets them and a right click opens their menu, in a fight too. Layout changes made in a fight wait for it to end. The game's party frames are hidden; in a raid the game's raid frames take over unless you keep these.
+  - `/imf party` previews the frames with you in every place, so you can arrange them without a group.
+- Your pet's diamond beats red at low health too, like yours.
+- Compass: a raid marker (star, skull...) set on a party member shows on the compass in place of their dot.
+
 ## Core 0.9.4
 - `/imf gamestyle`: when no pad has saved settings, it names every pad the game sees and points to turning off Steam Input, which lets the game see a PlayStation pad as itself.
 

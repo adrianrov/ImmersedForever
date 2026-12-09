@@ -30,7 +30,7 @@ IMF.RegisterDefaults({
         bgAlpha = 0.55, tickColor = "white", letterColor = "gold",
         questColor = "gold", otherQuestColor = "white", partyColor = "class",
         showOtherQuests = true, showParty = true, showPartyNames = true, showDistance = true,
-        hideInCombat = false, runes = true, facingGlow = true,
+        hideInCombat = false, runes = true, facingGlow = true, raidMarks = true,
     },
     cast = {
         enabled = true, x = 0, y = -150, width = 340, scale = 1.0, matchTarget = true,
@@ -65,6 +65,13 @@ IMF.RegisterDefaults({
         debuffAxis = "horizontal", debuffGrowX = "auto", debuffGrowY = "auto", auraSpacing = 3, auraPerLine = 8,
         hpPctPos = "numbers",
         castInFrame = true, heartbeat = true, zzz = true, bubbles = true,
+    },
+    party = {
+        enabled = true, x = 0, y = 0, placed = false, scale = 1.0, width = 120, portrait = "left",
+        orientation = "vertical", growY = "down", growX = "right", spacing = 10, showPets = false,
+        showPower = true, healthNumbers = false, healthPercent = true, nameFormat = "first",
+        font = "friz", outline = "", lowHealth = true, rangeFade = true, roles = true,
+        debuffs = "dispel", inRaid = false, hideGame = true,
     },
     sidebar = {
         enabled = true, x = 0, y = 0, placed = false, scale = 1.0,
@@ -352,6 +359,9 @@ end, "/imf banner - one of each banner, and a breath bar")
 IMF.Command({ "softicon", "prompt" }, function()
     if IMF.SoftTarget and IMF.SoftTarget.Probe then IMF.SoftTarget.Probe() end
 end, "/imf softicon - the game's interact prompt over a target, and ours")
+IMF.Command("party", function()
+    if IMF.PartyFrames and IMF.PartyFrames.Preview then IMF.PartyFrames.Preview() end
+end, "/imf party - preview the party frames (you in every place)")
 IMF.Command("arrow", function()
     if IMF.QuestArrow and IMF.QuestArrow.Probe then IMF.QuestArrow.Probe() end
 end, "/imf arrow - where the arrow points and why")

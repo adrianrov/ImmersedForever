@@ -110,6 +110,11 @@ local function Marker(i)
     m.dot = m:CreateTexture(nil, "ARTWORK", nil, 2)
     m.dot:SetPoint("CENTER")
     m.dotRim = m:CreateTexture(nil, "ARTWORK", nil, 1)
+    -- (a raid marker set on a party member: star, circle... skull, in place of the dot)
+    m.mark = m:CreateTexture(nil, "ARTWORK", nil, 3)
+    m.mark:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
+    m.mark:SetPoint("CENTER")
+    m.mark:Hide()
     m.dotRim:SetPoint("CENTER")
     local ok = pcall(function()
         m.dot:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
@@ -277,6 +282,7 @@ local function Draw(s)
         end
         m.over:SetText("")
         m.under:SetText("")
+        if it.kind ~= "party" then m.mark:Hide() end
         if it.kind == "focus" then
             Diamond(m, 11, qr, qg, qb, a)
             if s.showDistance then
@@ -290,7 +296,20 @@ local function Draw(s)
             if s.partyColor == "class" and it.unit then r, g, b = IMF.ClassColor(it.unit) end
             if not r then r, g, b = IMF.Color(s.partyColor ~= "class" and s.partyColor or "teal", "teal") end
             if it.dead then r, g, b = 0.5, 0.5, 0.5 end
-            Dot(m, 9, r, g, b, a)
+            local mark = s.raidMarks and it.unit and GetRaidTargetIndex and select(2, pcall(GetRaidTargetIndex, it.unit))
+            if type(mark) == "number" and not IMF.Secret(mark) and mark >= 1 and mark <= 8 and SetRaidTargetIconTexture then
+                m.rim:Hide()
+                m.fill:Hide()
+                m.dot:Hide()
+                m.dotRim:Hide()
+                SetRaidTargetIconTexture(m.mark, mark)
+                m.mark:SetSize(15, 15)
+                m.mark:SetAlpha(a)
+                m.mark:Show()
+            else
+                m.mark:Hide()
+                Dot(m, 9, r, g, b, a)
+            end
             if s.showPartyNames and it.name then
                 m.over:SetText(it.name)
                 m.over:SetTextColor(r, g, b, a)

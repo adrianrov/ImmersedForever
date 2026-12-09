@@ -388,7 +388,7 @@ function Block:Refresh(unit, s)
         self.level:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
     end
     local state = (Flag(UnitAffectingCombat, unit) and STATE.combat)
-        or (not pet and IsResting and IsResting() and STATE.resting) or nil
+        or (not pet and not self.opts.party and IsResting and IsResting() and STATE.resting) or nil
     local c = state or GOLD
     self.tile.rim:SetVertexColor(c[1], c[2], c[3], state and 1 or 0.55)
     -- the name
@@ -400,6 +400,9 @@ function Block:Refresh(unit, s)
     end
 end
 
+-- (for the party frames: the same pieces)
+IMF.UnitBlock = Block
+
 local you = Block.New(frame, 30, { lineH = 5, powerH = 3, xp = true, level = true, nameSize = 13, cast = true })
 local pet = Block.New(frame, 20, { lineH = 3, powerH = 2, nameSize = 11, pet = true, top = 14 })
 
@@ -409,18 +412,32 @@ IMF.Movable(frame, "player", "You and your pet")
 -- Flair: the heartbeat (the rim beating red when your health runs low) and
 -- the z's of rest
 ---------------------------------------------------------------------------
-local beat = CreateFrame("Frame", nil, you.tile)
-beat:SetAllPoints()
-beat:SetFrameLevel(math.max(0, you.tile:GetFrameLevel() - 1))
-local glow = beat:CreateTexture(nil, "BACKGROUND")
-glow:SetTexture(IMF.WHITE)
-glow:SetPoint("CENTER")
-glow:SetSize(30 * 1.75, 30 * 1.75)
-glow:SetRotation(math.pi / 4)
-glow:SetBlendMode("ADD")
-glow:SetVertexColor(1, 0.1, 0.1)
-glow:SetAlpha(0)
-do
+-- (under 30% health: 1, else 0, read through a curve so a secret works too)
+local lowCurve
+pcall(function()
+    local c = C_CurveUtil.CreateCurve()
+    c:SetType(Enum.LuaCurveType.Linear)
+    c:AddPoint(0, 1)
+    c:AddPoint(0.29, 1)
+    c:AddPoint(0.31, 0)
+    c:AddPoint(1, 0)
+    lowCurve = c
+end)
+
+-- A heartbeat for a diamond: a red glow behind it, beating, shown while the
+-- unit's health is low (yours, your pet's, a party member's)
+function IMF.LowHealthGlow(tile, size)
+    local beat = CreateFrame("Frame", nil, tile)
+    beat:SetAllPoints()
+    beat:SetFrameLevel(math.max(0, tile:GetFrameLevel() - 1))
+    local glow = beat:CreateTexture(nil, "BACKGROUND")
+    glow:SetTexture(IMF.WHITE)
+    glow:SetPoint("CENTER")
+    glow:SetSize(size * 1.75, size * 1.75)
+    glow:SetRotation(math.pi / 4)
+    glow:SetBlendMode("ADD")
+    glow:SetVertexColor(1, 0.1, 0.1)
+    glow:SetAlpha(0)
     local g = beat:CreateAnimationGroup()
     local up = g:CreateAnimation("Alpha")
     up:SetFromAlpha(0.25)
@@ -434,29 +451,28 @@ do
     down:SetOrder(2)
     g:SetLooping("REPEAT")
     g:Play()
+    local hb = { glow = glow }
+    -- (on: the setting; the unit dead or gone: no beat)
+    function hb:Update(unit, on)
+        if not on or not Flag(UnitExists, unit) or Flag(UnitIsDeadOrGhost, unit) then
+            glow:SetAlpha(0)
+            return
+        end
+        if lowCurve and UnitHealthPercent then
+            local ok, v = pcall(UnitHealthPercent, unit, true, lowCurve)
+            if ok and Try(glow.SetAlpha, glow, v) then return end
+        end
+        local v, m = UnitHealth(unit), UnitHealthMax(unit)
+        glow:SetAlpha((Number(v) and Number(m) and m > 0 and v / m < 0.3) and 0.85 or 0)
+    end
+    return hb
 end
--- (under 30% health: 1, else 0, read through a curve so a secret works too)
-local lowCurve
-pcall(function()
-    local c = C_CurveUtil.CreateCurve()
-    c:SetType(Enum.LuaCurveType.Linear)
-    c:AddPoint(0, 1)
-    c:AddPoint(0.29, 1)
-    c:AddPoint(0.31, 0)
-    c:AddPoint(1, 0)
-    lowCurve = c
-end)
+
+local youBeat = IMF.LowHealthGlow(you.tile, 30)
+local petBeat = IMF.LowHealthGlow(pet.tile, 20)
 local function Heartbeat(s)
-    if not s.heartbeat or Flag(UnitIsDeadOrGhost, "player") then
-        glow:SetAlpha(0)
-        return
-    end
-    if lowCurve and UnitHealthPercent then
-        local ok, v = pcall(UnitHealthPercent, "player", true, lowCurve)
-        if ok and Try(glow.SetAlpha, glow, v) then return end
-    end
-    local v, m = UnitHealth("player"), UnitHealthMax("player")
-    glow:SetAlpha((Number(v) and Number(m) and m > 0 and v / m < 0.3) and 0.85 or 0)
+    youBeat:Update("player", s.heartbeat)
+    petBeat:Update("pet", s.heartbeat and s.showPet)
 end
 
 -- (the z's: moved by hand each frame, each on its own phase, so nothing
