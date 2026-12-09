@@ -14,7 +14,7 @@ local ADDON = ...
 local IMF = {}
 _G.ImmersedForever = IMF
 IMF.name = ADDON or "ImmersedForever"
-IMF.version = "0.9.2"
+IMF.version = "0.9.3"
 
 ---------------------------------------------------------------------------
 -- Settings

@@ -3,6 +3,10 @@
 Each component has its own versions: `## Core x.y.z` for the core, `## Lens x.y.z` for the HUD.
 Entries before 0.9.0 are from when everything was one addon.
 
+## Core 0.9.3
+- Fix: `/imf gamestyle` said "no pad is active" when the game's active pad was its combined pad, which has no settings of its own. It now goes through every pad the game lists.
+- `/imf gamestyle check` lists each pad with its name and IDs, the labels the game draws for it, and whether the game has saved settings for it, plus the single-pad setting.
+
 ## Core 0.9.2
 - New, experimental: `/imf gamestyle` sets the game's own button prompts to your glyph style. That includes the button floating over whoever you can interact with, which the game draws itself, beyond any addon's reach. It changes the label style in the game's saved settings for your pad and only that field, so the button mapping is untouched. It only works out of combat and only for a pad the game has saved settings for. `/imf gamestyle check` shows what the game reads; `/imf gamestyle reset` puts the game's own back.
 

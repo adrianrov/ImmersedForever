@@ -139,20 +139,46 @@ end
 -- only when you type it (the game allows these calls on your own action).
 -- /imf gamestyle reset puts the game's own back.
 local TO_GAME = { playstation = "Shapes", xbox = "Letters", switch = "Reverse" }
+-- Every pad the game knows (the active one first): its name, its ids, its
+-- saved settings if any. (The active id can be the "combined" pad, which has
+-- no raw state of its own: hence the list.)
+local function Pads()
+    local list, seen = {}, {}
+    if not (C_GamePad and C_GamePad.GetDeviceRawState) then return list end
+    local ids = {}
+    local active = C_GamePad.GetActiveDeviceID and C_GamePad.GetActiveDeviceID()
+    if active then ids[#ids + 1] = active end
+    if C_GamePad.GetAllDeviceIDs then
+        local ok, all = pcall(C_GamePad.GetAllDeviceIDs)
+        if ok and type(all) == "table" then for _, id in ipairs(all) do ids[#ids + 1] = id end end
+    end
+    for _, id in ipairs(ids) do
+        if not seen[id] then
+            seen[id] = true
+            local ok, raw = pcall(C_GamePad.GetDeviceRawState, id)
+            if ok and type(raw) == "table" and raw.vendorID then
+                local okM, mapped = pcall(C_GamePad.GetDeviceMappedState, id)
+                local okC, config = pcall(C_GamePad.GetConfig, { vendorID = raw.vendorID, productID = raw.productID })
+                list[#list + 1] = {
+                    id = id, active = id == active,
+                    name = (type(raw.name) == "string" and raw.name or "?")
+                        .. (" (%04x:%04x)"):format(raw.vendorID, raw.productID or 0),
+                    labels = okM and type(mapped) == "table" and mapped.labelStyle or nil,
+                    config = okC and type(config) == "table" and config or nil,
+                }
+            end
+        end
+    end
+    return list
+end
 local function ActiveConfig()
-    if not (C_GamePad and C_GamePad.GetActiveDeviceID and C_GamePad.GetDeviceRawState and C_GamePad.GetConfig) then
+    if not (C_GamePad and C_GamePad.GetDeviceRawState and C_GamePad.GetConfig) then
         return nil, "this client can't read the pad's settings"
     end
-    local id = C_GamePad.GetActiveDeviceID()
-    local ok, raw = pcall(C_GamePad.GetDeviceRawState, id)
-    if not ok or type(raw) ~= "table" or not raw.vendorID then return nil, "no pad is active" end
-    local cid = { vendorID = raw.vendorID, productID = raw.productID }
-    local okC, config = pcall(C_GamePad.GetConfig, cid)
-    local name = (type(raw.name) == "string" and raw.name or "?") .. (" (%04x:%04x)"):format(raw.vendorID, raw.productID or 0)
-    if not okC or type(config) ~= "table" then
-        return nil, "the game has no saved settings for " .. name .. ", so nothing can be changed safely"
-    end
-    return config, name
+    local pads = Pads()
+    if #pads == 0 then return nil, "the game lists no pad with readable settings" end
+    for _, p in ipairs(pads) do if p.config then return p.config, p.name end end
+    return nil, "the game has no saved settings for " .. pads[1].name .. ", so nothing can be changed safely"
 end
 function G.ApplyToGame(reset)
     if InCombatLockdown and InCombatLockdown() then IMF.Print("not in a fight; try again after.") return end
@@ -182,11 +208,21 @@ function G.ApplyToGame(reset)
     end
 end
 function G.ProbeGame()
-    local config, name = ActiveConfig()
     local mapped = C_GamePad and C_GamePad.GetDeviceMappedState and C_GamePad.GetDeviceMappedState()
-    IMF.Print(("game prompts: pad %s; the game draws %s labels; saved settings %s."):format(tostring(name),
+    IMF.Print(("game prompts: the game draws %s labels; active pad id %s; single-pad setting %s."):format(
         tostring(type(mapped) == "table" and mapped.labelStyle or "?"),
-        config and ("found (" .. tostring(config.labelStyle or "default") .. ")") or "none"))
+        tostring(C_GamePad and C_GamePad.GetActiveDeviceID and C_GamePad.GetActiveDeviceID()),
+        tostring(GetCVar and GetCVar("GamePadSingleActiveID"))))
+    local pads = Pads()
+    if #pads == 0 then IMF.Print("game prompts: no pad with readable settings listed.") end
+    for _, p in ipairs(pads) do
+        IMF.Print(("  pad %s%s: %s labels, saved settings %s"):format(p.name, p.active and " (active)" or "",
+            tostring(p.labels or "?"), p.config and ("found (" .. tostring(p.config.labelStyle or "default") .. ")") or "none"))
+    end
+    if C_GamePad and C_GamePad.GetAllConfigIDs then
+        local ok, all = pcall(C_GamePad.GetAllConfigIDs)
+        IMF.Print("  saved pad settings in the game: " .. (ok and type(all) == "table" and #all or "?"))
+    end
 end
 
 -- Which key an atlas of any style draws ("Gamepad_Ltr_X_64" -> "X"), or nil:
