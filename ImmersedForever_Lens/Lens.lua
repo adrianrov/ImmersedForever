@@ -19,6 +19,12 @@ IMF.RegisterDefaults({
         showName = true, showYards = true, combatSmall = true, useTracked = true,
         font = "morpheus", nameSize = 15, yardsSize = 14, background = false, flourish = true,
     },
+    banners = {
+        enabled = true, zones = true, subzones = true, levels = true, quests = true, questLog = true, skills = true,
+        copyErrors = true, hold = 3.5, scale = 1.0, font = "morpheus", titleSize = 22, textSize = 13,
+        noticeSize = 15, noticeOffset = 165,
+    },
+    timers = { enabled = true, hideGame = true, scale = 1.0, offset = 90 },
     compass = {
         enabled = true, x = 0, y = 330, width = 440, scale = 1.0, fov = 180,
         bgAlpha = 0.55, tickColor = "white", letterColor = "gold",
@@ -58,7 +64,7 @@ IMF.RegisterDefaults({
         buffAxis = "horizontal", buffGrowX = "auto", buffGrowY = "auto",
         debuffAxis = "horizontal", debuffGrowX = "auto", debuffGrowY = "auto", auraSpacing = 3, auraPerLine = 8,
         hpPctPos = "numbers",
-        castInFrame = true, heartbeat = true, zzz = true,
+        castInFrame = true, heartbeat = true, zzz = true, bubbles = true,
     },
     sidebar = {
         enabled = true, x = 0, y = 0, placed = false, scale = 1.0,
@@ -304,6 +310,10 @@ IMF.Command("test", function()
     if IMF.Nameplates and IMF.Nameplates.Demo then IMF.Nameplates.Demo() end
     IMF.Print("Showing a test cast.")
 end, "/imf test - a test cast on the cast bar")
+IMF.Command({ "banner", "banners" }, function()
+    if IMF.Banners and IMF.Banners.Demo then IMF.Banners.Demo() end
+    if IMF.Timers and IMF.Timers.Demo then IMF.Timers.Demo() end
+end, "/imf banner - one of each banner, and a breath bar")
 IMF.Command("arrow", function()
     if IMF.QuestArrow and IMF.QuestArrow.Probe then IMF.QuestArrow.Probe() end
 end, "/imf arrow - where the arrow points and why")

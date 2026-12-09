@@ -156,7 +156,7 @@ local function Cluster(size, keys, s)
     c.classSize, c.classWidth = cs, cwidth
     c.classTop = c.classAt + cwidth / 2 + G * 0.85  -- (with its prompt over it)
     -- (the corners: bumper plate upper outer, trigger lower outer, class action upper inner)
-    c.plateH = G * 1.15
+    c.plateH = G * 1.38
     c.plateW = select(1, AtlasSize(SHOULDER[1].bg, c.plateH))
     c.cornerAt = c.classAt
     c.plateTop = c.cornerAt + c.plateH / 2
@@ -303,7 +303,7 @@ local function Build(s)
         tr.glow:SetSize(s.glyphSize * 2, s.glyphSize * 2)
     end
     -- (the page picker: diamonds the size of a glyph and a bit)
-    local ps = s.glyphSize * 1.2
+    local ps = s.glyphSize * 1.1
     local pside = ps / ROOT2
     for _, pg in ipairs(pager.pages) do
         pg:SetSize(ps, ps)
@@ -619,7 +619,7 @@ local function Pips(pu)
     if pager.layoutKey ~= key then
         pager.layoutKey = key
         local ps = pager.size or 34
-        local step = ps * 1.6     -- (the turned border reaches ~1.4 of the diamond: room between)
+        local step = ps * 1.42    -- (the turned border reaches ~1.4 of the diamond: just clear)
         local w = step * #list
         pager:SetSize(w + ps * 2, ps)
         for _, pg in ipairs(pager.pages) do pg:Hide() end

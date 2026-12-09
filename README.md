@@ -9,6 +9,8 @@ Like [Improved Forever](https://github.com/markgravity/ImprovedForever), it's a 
 | **Immersed Forever** (core) | `ImmersedForever` | Settings page, button glyphs (PlayStation / Xbox / Switch / automatic), movers, `/imf`. Required; shows nothing by itself. |
 | **Immersed Forever: Lens** | `ImmersedForever_Lens` | The HUD: quest arrow, compass, cast bar, nameplates, target frame, player and pet frame, gamepad action bar, sidebar. Inspired by (and partly adapted from) Improved Forever: Immersion. |
 
+Lens also has banners and notices (zone, level up, quest progress, skill ups), timer bars (breath, fatigue) and bubbles on the player frame under water. Parts of Lens are adapted from Improved Forever (MIT, markgravity).
+
 More components will follow: forks and reworks of addons that are worth having on a controller,
 each in its own `ImmersedForever_<Name>` folder.
 

@@ -3,6 +3,20 @@
 Each component has its own versions: `## Core x.y.z` for the core, `## Lens x.y.z` for the HUD.
 Entries before 0.9.0 are from when everything was one addon.
 
+## Lens 0.10.0
+- New: **Banners and notices**, in the quest arrow's place. One shows at a time and the arrow steps out while it does: a gold rule, a diamond with a picture, a big title and small lines under it.
+  - Zone names as you enter (with the subzone and the PvP status in its colour), and subzones, smaller. The game's zone text is hidden while these are on.
+  - Level up: "Level 12" with the health, mana and stats it gave, and talent points.
+  - Quest progress: "Intact Raptor Horn 3 / 5" with its quest's name, the rule filling to the count; green with a check when done.
+  - Quest accepted, and quest turned in with its experience and money.
+  - Skill ups: "Cooking: skill increased to 75".
+  - The game's red and yellow error line ("Not enough energy") redrawn by us under the banners, without the quest progress lines the banners already show.
+- New: **Timer bars**. Breath, fatigue and feign death in the banners' look under them: the bar drains in from both ends toward a diamond, with the seconds left. It beats red when nearly out. The game's bars are hidden while these are on.
+- New: bubbles rise from the player frame while your breath runs down, in the style of the z's of rest.
+- `/imf banner` shows one of each banner and a breath bar. Settings: Options > AddOns > Immersed Forever > Banners and notices.
+- The banner style and the zone, level and quest progress banners are adapted from Improved Forever: Immersion (MIT).
+- Gamepad bar: the bumper plates and the page picker's spacing are set halfway between 0.9.2 and 0.9.3.
+
 ## Lens 0.9.3
 - Fix: 0.9.2 left only the empty-slot art on every button but the interact one. A line that read each button's picture had gone missing. The mock tests now catch this kind of slip.
 - Gamepad bar: new "When a button is pressed" setting: it shrinks a little (as before), grows a little, or doesn't move. New: the border lights up while a button is held, in the colour you pick ("Light the border when pressed", "Pressed border colour", or any colour with /imf color bar.pressColor).

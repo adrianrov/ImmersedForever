@@ -486,6 +486,44 @@ local function ZzzTick(elapsed)
     end
 end
 
+-- (bubbles under water, the z's way: each rising on its own phase, wobbling,
+-- swelling a little as it goes; a round with a bright fleck, cut by a mask)
+local bubbles = CreateFrame("Frame", nil, you.tile)
+bubbles:SetSize(1, 1)
+bubbles:SetPoint("CENTER", you.tile, "TOP", 0, -4)
+bubbles:Hide()
+local B_LIFE, B_RISE = 2.2, 34
+local bs = {}
+for i = 1, 6 do
+    local size = 4 + (i % 3) * 2
+    local b = bubbles:CreateTexture(nil, "OVERLAY")
+    b:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
+    b:SetSize(size, size)
+    b:SetVertexColor(0.55, 0.8, 1)
+    local fleck = bubbles:CreateTexture(nil, "OVERLAY", nil, 1)
+    fleck:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
+    fleck:SetSize(size * 0.35, size * 0.35)
+    fleck:SetVertexColor(1, 1, 1)
+    fleck:SetPoint("CENTER", b, "CENTER", -size * 0.18, size * 0.18)
+    bs[i] = { tex = b, fleck = fleck, size = size, x = ((i * 37) % 22) - 11, offset = (i - 1) * B_LIFE / 6,
+        wobble = 1.5 + (i % 2) }
+end
+local bClock = 0
+local function BubbleTick(elapsed)
+    if not bubbles:IsShown() then return end
+    bClock = bClock + elapsed
+    for _, b in ipairs(bs) do
+        local t = ((bClock + b.offset) % B_LIFE) / B_LIFE
+        local a = math.min(1, t / 0.15) * math.min(1, (1 - t) / 0.3)
+        local grow = 0.7 + 0.5 * t
+        b.tex:SetSize(b.size * grow, b.size * grow)
+        b.tex:ClearAllPoints()
+        b.tex:SetPoint("CENTER", bubbles, "CENTER", b.x + b.wobble * math.sin(t * 12 + b.offset * 5), B_RISE * t)
+        b.tex:SetAlpha(0.55 * a)
+        b.fleck:SetAlpha(0.8 * a)
+    end
+end
+
 ---------------------------------------------------------------------------
 -- Your casts on the frame
 ---------------------------------------------------------------------------
@@ -753,7 +791,8 @@ local function Refresh()
     IMF.AuraShow(debuffs or nil, s.debuffs and "player" or nil)
     IMF.AuraShow(buffs or nil, s.buffs and "player" or nil)
     Heartbeat(s)
-    zzz:SetShown(s.zzz and IsResting and IsResting() and not IMF.InCombat() and true or false)
+    bubbles:SetShown(s.bubbles and IMF.underwater and true or false)
+    zzz:SetShown(s.zzz and IsResting and IsResting() and not IMF.InCombat() and not IMF.underwater and true or false)
     if zzz.font ~= s.font then
         zzz.font = s.font
         for i, z in ipairs(zs) do IMF.SetFont(z.fs, IMF.FontFile(s.font), 9 + i * 2, "OUTLINE") end
@@ -771,6 +810,7 @@ frame:SetScript("OnUpdate", function(_, elapsed)
         end
         CastTick(elapsed, shownSide)
         ZzzTick(elapsed)
+        BubbleTick(elapsed)
     end)
 end)
 

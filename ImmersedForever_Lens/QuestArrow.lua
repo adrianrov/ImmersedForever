@@ -155,7 +155,8 @@ local function Tick(elapsed)
     name:SetTextColor(tr, tg, tb, textA)
     yards:SetTextColor(tr, tg, tb, textA)
     words:SetTextColor(tr, tg, tb, textA * 0.85)
-    frame:SetAlpha(shown.alpha)
+    -- (a banner in the header's place: the arrow steps out for it)
+    frame:SetAlpha(shown.alpha * (1 - (IMF.headerCover or 0)))
     if shown.alpha < 0.01 and goal == 0 then
         frame:SetAlpha(0)
         shown.angle = nil
