@@ -3,6 +3,15 @@
 From 1.0.0 the whole suite (the core and every component) has one version and one release.
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
+## 1.2.0
+- Satchel, L3 clean-up fixed: it bound L3 with Shift, Ctrl and Alt too. On the pad L2 and R2 act as those modifiers, so it swallowed L2 + L3 (Improved Forever's junk mark, and now Satchel's). It's now the stick press alone, sorting on the release, ignored while a shoulder or trigger is held, and left to Improved Forever when its own L3 clean-up is on.
+- Satchel, smart junk: one verdict for selling, the bag marks and the discard picks. Junk is greys, plus (smart junk, on by default) white gear or bound green gear you can't use, of a lighter armour than you wear, outgrown or cheap. The game's junk coin marks it in the bags and the tooltip says why.
+- Satchel, auction check: anything worth clearly more at the auction house is never junk, never sold for you and never a discard pick. That's Auctionator's price after the 5% cut, at least **2x** the vendor's and **20 silver** more; both thresholds are in the settings. Those items get a gold coin in the bags.
+- Satchel, mark from the pad: with the bags open, L2 + L3 (or R2 + L3, L1 + L3, none) on the item the game's cursor is on flips it between junk and not junk, remembered for the character. `/imf satchel why` and `/imf satchel forget`.
+- Satchel, quest items protected: ordinary items a quest in your log asks for (cloth, meat, ore...) are never junk, never sold, never suggested. Their tooltip says `Needed for "<quest>"` in orange, and selling one by hand gives a warning with where to buy it back.
+- Satchel, safer selling: one item at a time at your connection's pace, each checked before it goes, retried when the server is busy, stopped when the merchant won't buy; bags you keep out of Sell All Junk are respected; at most 12 a visit by default, so everything can be bought back.
+- Satchel, upgrade arrows now follow Forever's rules: hunters and shamans in leather until 40 (then mail), warriors and paladins in mail until 40 (then plate), the type you already wear in a slot allowed, ranged weapons in their own slot, and classic stats (spirit, attack and spell power) weighed by class and by your talent tree with the most points. These weights are adapted from Improved Forever (and Easy Controller - Forever), both MIT.
+
 ## 1.1.0
 - New component: **Satchel**, additions to the game's own bags (it never replaces them; it only draws over the item buttons). Its own tab in the settings window and pages in the game's.
   - Upgrade arrows on gear that beats what you wear, from the source you pick: Automatic (Pawn if installed; nothing if Upgrade Scout or Cheap Upgrades already mark the bags; else Satchel's own), Pawn (your scales, through Pawn's public API: Pawn is told a bag addon draws its arrows, so there's one, not two), Satchel's own scoring (stats weighted for your spec, or item level; your armour type, your level, and what the game shows in red skipped), or None. Arrow colour, size and corner.

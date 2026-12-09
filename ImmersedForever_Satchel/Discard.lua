@@ -1,7 +1,7 @@
 -- Satchel: when the bags are nearly full, pick what's least worth keeping
--- (grey items first, then the cheapest: Auctionator's price when it has one,
--- else the vendor's), mark those in the bags with a red cross and say so on
--- a card. Nothing is thrown away for you: the game's own item menu does
+-- (junk first, then the cheapest a vendor buys; never a quest's item or one
+-- worth more at the auction house: Junk.lua), mark those in the bags with
+-- a red cross and say so on a card. Nothing is thrown away for you: the game's own item menu does
 -- that (Destroy), or sell them.
 local IMF = ImmersedForever
 local S = IMF.Satchel
@@ -12,14 +12,6 @@ D.picks = {}   -- "bag:slot" -> rank
 D.list = {}
 
 local function Key(bag, slot) return bag .. ":" .. slot end
-
-local function AuctionPrice(link)
-    if IMF.DB("satchel").prices == "vendor" then return nil end
-    local api = Auctionator and Auctionator.API and Auctionator.API.v1
-    if not (api and api.GetAuctionPriceByItemLink) then return nil end
-    local ok, p = pcall(api.GetAuctionPriceByItemLink, "Immersed Forever", link)
-    if ok and IMF.Number(p) and p > 0 then return p end
-end
 
 local function InSet(bag, slot)
     local get = C_Container.GetContainerItemEquipmentSetInfo
@@ -35,33 +27,24 @@ function D.Scan()
     local free = S.Cleanup.Free()
     D.free = free
     if not (s.enabled and s.full) or free > (s.fullAt or 2) then return end
+    -- (Junk.lua's verdict: junk first, then what a vendor buys; never what's
+    -- kept, a quest's, or worth more at the auction house)
     local candidates = {}
-    for bag = 0, (NUM_BAG_SLOTS or 4) do
-        for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do
-            local info = C_Container.GetContainerItemInfo(bag, slot)
-            local link = info and info.hyperlink
-            local quest = link and C_Container.GetContainerItemQuestInfo(bag, slot)
-            if link and not info.hasNoValue and not info.isLocked and not (quest and quest.isQuestItem) then
-                local it = S.ItemInfo(link)
-                local ok = it and IMF.Number(it.sell) and it.sell > 0
-                if ok and s.keepConsumables and it.classID == 0 then ok = false end
-                if ok and s.keepRare and type(it.quality) == "number" and it.quality >= 3 then ok = false end
-                if ok and S.Upgrades.cache[link] == true then ok = false end
-                if ok and InSet(bag, slot) then ok = false end
-                if ok then
-                    local count = info.stackCount or 1
-                    local each = AuctionPrice(link)
-                    candidates[#candidates + 1] = {
-                        bag = bag, slot = slot, link = link, icon = info.iconFileID, count = count,
-                        quality = it.quality or 1, name = it.name,
-                        value = (each or it.sell) * count, auction = each ~= nil,
-                    }
-                end
-            end
+    for _, e in ipairs(S.Junk.Bags()) do
+        local ok = (e.verdict == "junk" or e.verdict == "vendor") and not e.locked
+        local it = ok and S.ItemInfo(e.link)
+        if ok and e.verdict ~= "junk" then
+            if s.keepConsumables and it and it.classID == 0 then ok = false end
+            if s.keepRare and e.quality >= 3 then ok = false end
+            if InSet(e.bag, e.slot) then ok = false end
+        end
+        if ok then
+            candidates[#candidates + 1] = { bag = e.bag, slot = e.slot, link = e.link, icon = e.icon, count = e.count,
+                quality = e.quality, name = e.name, value = e.value, junk = e.verdict == "junk", why = e.why }
         end
     end
     table.sort(candidates, function(a, b)
-        local ga, gb = a.quality == 0, b.quality == 0
+        local ga, gb = a.junk, b.junk
         if ga ~= gb then return ga end
         if a.value ~= b.value then return a.value < b.value end
         return Key(a.bag, a.slot) < Key(b.bag, b.slot)
@@ -84,16 +67,6 @@ end)
 ---------------------------------------------------------------------------
 -- The card (Lens's card look when Lens is installed, else a chat line)
 ---------------------------------------------------------------------------
-local stack
-local function Stack()
-    if stack or not IMF.CardStack then return stack end
-    stack = IMF.CardStack.New("ImmersedForeverSatchelNotices", "satchel", "left", 1)
-    IMF.Movable(stack.anchor, "satchel", "Satchel: full bags")
-    local runner = CreateFrame("Frame")
-    runner:SetScript("OnUpdate", function(_, elapsed) stack:Update(elapsed) end)
-    return stack
-end
-
 local GOLD, GREY, RED = { 1, 0.82, 0.2 }, { 0.75, 0.75, 0.75 }, { 1, 0.35, 0.25 }
 local function QualityColor(q)
     local c = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q]
@@ -125,8 +98,8 @@ end
 
 function D.Report(quiet)
     local s = IMF.DB("satchel")
-    if s.card and Stack() then
-        stack:Push(Content(), 8)
+    if s.card and S.Stack() then
+        S.Notify(Content(), 8)
         return
     end
     if quiet and #D.list == 0 then return end
@@ -147,7 +120,7 @@ local function Check(opened)
     local low = s.enabled and s.full and (D.free or 99) <= (s.fullAt or 2)
     -- (said when the bags turn low, when they're opened low, or the pick changed)
     if low and (not wasLow or opened or (D.list[1] and D.list[1].link) ~= before) then D.Report(true) end
-    if not low and stack then stack:Clear() end
+    if not low and S.Stack() then S.Stack():Push({ key = "satchelfull", sig = "gone", lines = {} }, 0) end
     wasLow = low
     S.Dirty()
 end
@@ -165,10 +138,6 @@ ev:SetScript("OnEvent", function()
 end)
 S.OnBags(function() if S.BagsOpen() then Check(true) end end)
 
-function D.Apply()
-    local s = IMF.DB("satchel")
-    if stack then IMF.Place(stack.anchor, "satchel") end
-    if not (s.enabled and s.full) and stack then stack:Clear() end
-end
+function D.Apply() end
 
-IMF.OnLogin(function() Stack() end)
+IMF.OnLogin(function() S.Stack() end)

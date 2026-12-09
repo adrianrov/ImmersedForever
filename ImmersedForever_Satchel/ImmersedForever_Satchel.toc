@@ -1,16 +1,19 @@
 ## Interface: 16001, 16002, 16003, 16100, 16101, 16200
 ## Title: Immersed Forever: Satchel
-## Notes: Additions to the game's own bags, built for the controller: upgrade arrows (from Pawn or its own scoring), clean-up on a stick press, junk sold and gear repaired at merchants, and a helper that picks what to throw away when your bags fill up.
+## Notes: Additions to the game's own bags, built for the controller: upgrade arrows (from Pawn or its own scoring), smart junk you can mark from the pad, quest items protected, clean-up on a stick press, junk sold and gear repaired at merchants, and a helper that picks what to throw away when your bags fill up.
 ## Author: adrianrov
-## Version: 1.1.0
+## Version: 1.2.0
 ## Dependencies: ImmersedForever
 ## OptionalDeps: ImmersedForever_Lens, Pawn, Auctionator
+## SavedVariablesPerCharacter: ImmersedForeverSatchelChar
 ## X-License: MIT
 ## X-Website: https://github.com/adrianrov/ImmersedForever
 ## X-AddonProvider: github
 
 Satchel.lua
 Upgrades.lua
+Quest.lua
+Junk.lua
 Merchant.lua
 Cleanup.lua
 Discard.lua

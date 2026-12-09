@@ -1,16 +1,52 @@
 -- Satchel: clean up the bags with a stick press while they're open (the
--- game's own sort), with the button shown over the bag window
+-- game's own sort), with the button shown over the bag window.
+--
+-- One button alone: the binding is on the plain stick press only. On the
+-- pad, L2 and R2 act as the game's modifiers, so a held trigger makes the
+-- press another one (L2 + L3 marks junk, Junk.lua; Improved Forever uses it
+-- too): never bound here, and a press begun with a shoulder or trigger held
+-- is let through. The sort happens on the release.
+-- With Improved Forever's own bag clean-up on (also L3), Satchel steps
+-- aside and leaves the press to it.
 local IMF = ImmersedForever
 local S = IMF.Satchel
 local C = IMF.Module("SatchelCleanup")
 S.Cleanup = C
 
-local PREFIXES = { "", "SHIFT-", "CTRL-", "ALT-" }
+local SHOULDERS = { "PADLSHOULDER", "PADRSHOULDER", "PADLTRIGGER", "PADRTRIGGER" }
+local function Modified()
+    if IsModifierKeyDown and IsModifierKeyDown() then return true end
+    if not IsKeyDown then return false end
+    for _, key in ipairs(SHOULDERS) do
+        if IsKeyDown(key) then return true end
+    end
+    return false
+end
+C.Modified = Modified
+
+-- Improved Forever cleans up on L3 itself (its General tab)
+function C.OtherSorts()
+    local other = _G.ImprovedForever
+    return type(other) == "table" and type(other.db) == "table" and other.db.bagSort ~= false
+        and type(other.UpdateBagBinding) == "function" and true or false
+end
+
 local owner = CreateFrame("Frame", "ImmersedForeverSatchelBindings", UIParent)
 local button = CreateFrame("Button", "ImmersedForeverSatchelCleanup", UIParent)
 button:SetSize(1, 1)
-button:RegisterForClicks("AnyDown")
-button:SetScript("OnClick", function() if S.BagsOpen() then C.Sort() end end)
+button:RegisterForClicks("AnyDown", "AnyUp")
+local modifiedPress = false
+button:SetScript("OnClick", function(_, _, down)
+    if down then
+        modifiedPress = Modified()
+        return
+    end
+    if modifiedPress or Modified() then
+        modifiedPress = false
+        return
+    end
+    if S.BagsOpen() then C.Sort() end
+end)
 
 function C.Sort()
     if IMF.InCombat() then
@@ -55,8 +91,8 @@ local function DrawHint()
     local s = IMF.DB("satchel")
     local f = S.OpenFrame()
     if not (s.enabled and f and (s.hint or s.full)) then hint:Hide() return end
-    local key = s.cleanupKey
-    if s.cleanup and s.hint and key ~= "none" then
+    local key = C.OtherSorts() and "PADLSTICK" or s.cleanupKey
+    if (s.cleanup or C.OtherSorts()) and s.hint and key ~= "none" then
         hint.text:SetText(IMF.Glyphs.Markup(key, 20) .. " Clean up")
     else
         hint.text:SetText("")
@@ -77,14 +113,12 @@ C.DrawHint = DrawHint
 local wantBound, bound = false, false
 local function Bind()
     local s = IMF.DB("satchel")
-    wantBound = s.enabled and s.cleanup and s.cleanupKey ~= "none" and S.BagsOpen() or false
+    wantBound = s.enabled and s.cleanup and s.cleanupKey ~= "none" and not C.OtherSorts() and S.BagsOpen() or false
     if InCombatLockdown() then return end
     ClearOverrideBindings(owner)
     bound = false
     if wantBound then
-        for _, p in ipairs(PREFIXES) do
-            SetOverrideBindingClick(owner, true, p .. s.cleanupKey, button:GetName())
-        end
+        SetOverrideBindingClick(owner, true, s.cleanupKey, button:GetName(), "LeftButton")
         bound = true
     end
 end

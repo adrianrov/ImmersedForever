@@ -5,13 +5,16 @@ local Checkbox, Slider, Dropdown = O.Checkbox, O.Slider, O.Dropdown
 local Colors, FontList, Header, Position = O.Colors, O.FontList, O.Header, O.Position
 local Page = O.Page or function(root, name) return Settings.RegisterVerticalLayoutSubcategory(root, name) end
 
+local MARK_KEYS = { { "PADLTRIGGER+PADLSTICK", "L2 + L3" }, { "PADRTRIGGER+PADLSTICK", "R2 + L3" },
+    { "PADLSHOULDER+PADLSTICK", "L1 + L3" }, { "none", "None" } }
 local STICKS = { { "PADLSTICK", "Left stick press (L3)" }, { "PADRSTICK", "Right stick press (R3)" }, { "none", "None" } }
 
 function IMF.Satchel.Options(root, rootLayout)
     Header(rootLayout, "Satchel adds to the game's own bags; it never replaces them.")
     Checkbox(root, "satchel", "enabled", "Satchel", "All of Satchel's helpers.")
     Checkbox(root, "satchel", "upgrades", "Upgrade arrows", "An arrow on gear in your bags that beats what you wear.")
-    Checkbox(root, "satchel", "sellJunk", "Sell junk at merchants", "Grey items sold as soon as a merchant opens.")
+    Checkbox(root, "satchel", "smartJunk", "Smart junk", "Gear you can't use or have outgrown counts as junk too, not only greys.")
+    Checkbox(root, "satchel", "sellJunk", "Sell junk at merchants", "What Satchel calls junk, sold as soon as a merchant opens.")
     Checkbox(root, "satchel", "repair", "Repair at merchants", "All your gear, as soon as a merchant who repairs opens.")
     Checkbox(root, "satchel", "cleanup", "Clean up with a stick press", "While the bags are open: the game's own sort.")
     Checkbox(root, "satchel", "full", "Full bags helper", "When the bags are nearly full: what to throw away, marked.")
@@ -36,15 +39,37 @@ function IMF.Satchel.Options(root, rootLayout)
         { "TOPLEFT", "Top left" }, { "TOPRIGHT", "Top right" }, { "BOTTOMLEFT", "Bottom left" },
         { "BOTTOMRIGHT", "Bottom right" } })
 
+    -- Junk
+    local layout
+    cat, layout = Page(root, "Junk")
+    Header(layout, "Junk: greys, and with smart junk, white gear (or bound green gear) you can't use, of a lighter armour, outgrown or cheap.")
+    Checkbox(cat, "satchel", "junkIcons", "Junk coin in the bags", "The game's own coin on each junk item.")
+    Checkbox(cat, "satchel", "junkTips", "Say why in the tooltip", "Satchel: junk - outgrown, and so on.")
+    Dropdown(cat, "satchel", "markKey", "Mark junk / not junk", MARK_KEYS,
+        "On the item the game's cursor is on, with the bags open. Remembered for this character.")
+    Header(layout, "Worth more at the auction house (Auctionator's prices): never junk, never sold for you.")
+    Dropdown(cat, "satchel", "prices", "Prices from", {
+        { "auto", "Auctionator when it knows the item, else vendor" }, { "vendor", "Vendor only (no auction check)" } })
+    Slider(cat, "satchel", "auctionRatio", "Auction price at least (times the vendor's)", 1.5, 10, 0.5,
+        "After the auction house's 5% cut.", 1)
+    Slider(cat, "satchel", "auctionMin", "And at least this much more (silver)", 0, 500, 5)
+    Checkbox(cat, "satchel", "auctionIcons", "Gold coin on those in the bags")
+
+    -- Quest items
+    cat = Page(root, "Quest items")
+    Checkbox(cat, "satchel", "questTips", "Say which quest needs it", 'An orange line on ordinary items a quest asks for: Needed for "Raptor Horns".')
+    Checkbox(cat, "satchel", "questWarn", "Warn when one is sold", "With where to buy it back.")
+
     -- Merchants
     cat = Page(root, "Merchants")
+    Checkbox(cat, "satchel", "buybackSafe", "At most 12 a visit", "So everything sold can still be bought back.")
     Checkbox(cat, "satchel", "guildRepair", "Repair from the guild bank first", "When your guild pays and the bank has enough.")
     Checkbox(cat, "satchel", "report", "Say what it came to", "A chat line: repaired for, sold for.")
 
     -- Clean-up
-    local layout
     cat, layout = Page(root, "Clean-up")
-    Dropdown(cat, "satchel", "cleanupKey", "Button", STICKS, "Only while the bags are open; changes wait for a fight to end.")
+    Dropdown(cat, "satchel", "cleanupKey", "Button", STICKS,
+        "Only while the bags are open, the stick alone. With Improved Forever's clean-up on, it does this instead.")
     Checkbox(cat, "satchel", "hint", "Show the button over the bags", "And how many slots are free.")
 
     -- Full bags
@@ -54,8 +79,6 @@ function IMF.Satchel.Options(root, rootLayout)
     Checkbox(cat, "satchel", "marks", "Mark them in the bags", "A red rim and cross.")
     Checkbox(cat, "satchel", "keepConsumables", "Never suggest food, potions and the like")
     Checkbox(cat, "satchel", "keepRare", "Never suggest rare or better")
-    Dropdown(cat, "satchel", "prices", "Worth by", {
-        { "auto", "Auction price (Auctionator) when known, else vendor" }, { "vendor", "Vendor price" } })
     Checkbox(cat, "satchel", "card", "A card on screen", "Off, or without Lens: a chat line.")
     Dropdown(cat, "satchel", "font", "Card title font", FontList())
     Slider(cat, "satchel", "titleSize", "Card title size", 10, 24, 1)

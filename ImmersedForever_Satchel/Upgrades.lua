@@ -18,9 +18,11 @@ local cache = {}   -- link -> true / false
 local infos = {}   -- link -> { stats = number or nil, ilvl = number }
 U.cache = cache
 
+local reds
 local function Clear()
     wipe(cache)
     wipe(infos)
+    if reds then wipe(reds) end
     S.Dirty()
 end
 U.Clear = Clear
@@ -72,7 +74,11 @@ local function PawnSays(link)
 end
 
 ---------------------------------------------------------------------------
--- Built-in scoring (our own): what the item is worth to your spec
+-- Built-in scoring: what the item is worth to your class and talents.
+-- The weights, the talent-tree variants and the armour rules (a hunter in
+-- leather until 40, then mail; a ranged weapon in its own slot) are adapted
+-- from Improved Forever's Upgrades.lua (markgravity, MIT), itself adapted
+-- from Easy Controller - Forever (moust4ki, MIT). See LICENSE.
 ---------------------------------------------------------------------------
 local SLOTS = {
     INVTYPE_HEAD = { 1 }, INVTYPE_NECK = { 2 }, INVTYPE_SHOULDER = { 3 }, INVTYPE_CHEST = { 5 },
@@ -80,69 +86,141 @@ local SLOTS = {
     INVTYPE_WRIST = { 9 }, INVTYPE_HAND = { 10 }, INVTYPE_FINGER = { 11, 12 }, INVTYPE_TRINKET = { 13, 14 },
     INVTYPE_CLOAK = { 15 }, INVTYPE_WEAPON = { 16, 17 }, INVTYPE_2HWEAPON = { 16 },
     INVTYPE_WEAPONMAINHAND = { 16 }, INVTYPE_WEAPONOFFHAND = { 17 }, INVTYPE_SHIELD = { 17 },
-    INVTYPE_HOLDABLE = { 17 }, INVTYPE_RANGED = { 16 }, INVTYPE_RANGEDRIGHT = { 16 },
+    INVTYPE_HOLDABLE = { 17 }, INVTYPE_RANGED = { 18 }, INVTYPE_RANGEDRIGHT = { 18 },
+    INVTYPE_THROWN = { 18 }, INVTYPE_RELIC = { 18 },
 }
 U.SLOTS = SLOTS
 local OFFHAND_WEAPON = { INVTYPE_WEAPON = true, INVTYPE_WEAPONOFFHAND = true }
-local ARMOR = { WARRIOR = 4, PALADIN = 4, DEATHKNIGHT = 4, HUNTER = 3, SHAMAN = 3, EVOKER = 3,
-    ROGUE = 2, DRUID = 2, MONK = 2, DEMONHUNTER = 2, MAGE = 1, PRIEST = 1, WARLOCK = 1 }
-local CLASS_PRIMARY = { WARRIOR = "STR", PALADIN = "STR", DEATHKNIGHT = "STR", HUNTER = "AGI", ROGUE = "AGI",
-    DEMONHUNTER = "AGI", MONK = "AGI", DRUID = "AGI", SHAMAN = "INT", EVOKER = "INT", MAGE = "INT",
-    PRIEST = "INT", WARLOCK = "INT" }
-local STAT_PRIMARY = { [1] = "STR", [2] = "AGI", [4] = "INT" }
-local PRIMARY_WORD = { STR = "STRENGTH", AGI = "AGILITY", INT = "INTELLECT" }
+local RANGED = { INVTYPE_RANGED = true, INVTYPE_RANGEDRIGHT = true, INVTYPE_THROWN = true }
+-- (the slots where the armour type counts: a cloak is cloth for everyone)
+local ARMOR_SLOTS = {
+    INVTYPE_HEAD = true, INVTYPE_SHOULDER = true, INVTYPE_CHEST = true, INVTYPE_ROBE = true,
+    INVTYPE_WAIST = true, INVTYPE_LEGS = true, INVTYPE_FEET = true, INVTYPE_WRIST = true, INVTYPE_HAND = true,
+}
+U.ARMOR_SLOTS = ARMOR_SLOTS
+-- Each class's armour (cloth 1, leather 2, mail 3, plate 4): its first,
+-- then from level 40 the heavier one it learns
+local CLASS_ARMOR = {
+    WARRIOR = { 3, 4 }, PALADIN = { 3, 4 }, HUNTER = { 2, 3 }, SHAMAN = { 2, 3 },
+    ROGUE = { 2 }, DRUID = { 2 }, MONK = { 2 }, DEMONHUNTER = { 2 },
+    MAGE = { 1 }, PRIEST = { 1 }, WARLOCK = { 1 }, DEATHKNIGHT = { 4 }, EVOKER = { 3 },
+}
+local STAT = {
+    str = { "ITEM_MOD_STRENGTH_SHORT" }, agi = { "ITEM_MOD_AGILITY_SHORT" },
+    sta = { "ITEM_MOD_STAMINA_SHORT" }, int = { "ITEM_MOD_INTELLECT_SHORT" }, spi = { "ITEM_MOD_SPIRIT_SHORT" },
+    ap = { "ITEM_MOD_ATTACK_POWER_SHORT", "ITEM_MOD_MELEE_ATTACK_POWER_SHORT" },
+    rap = { "ITEM_MOD_RANGED_ATTACK_POWER_SHORT" },
+    sp = { "ITEM_MOD_SPELL_POWER_SHORT", "ITEM_MOD_SPELL_DAMAGE_DONE_SHORT" },
+    heal = { "ITEM_MOD_SPELL_HEALING_DONE_SHORT" },
+    armor = { "RESISTANCE0_NAME" },
+    sec = { "ITEM_MOD_CRIT_RATING_SHORT", "ITEM_MOD_HASTE_RATING_SHORT", "ITEM_MOD_MASTERY_RATING_SHORT",
+        "ITEM_MOD_VERSATILITY", "ITEM_MOD_HIT_RATING_SHORT" },
+}
+local DPS = "ITEM_MOD_DAMAGE_PER_SECOND_SHORT"
+-- dps: a melee weapon's damage per second, rdps: a ranged one's
+local SCALES = {
+    WARRIOR = { dps = 3, rdps = 0.5, str = 1, agi = 0.6, sta = 0.5, ap = 0.5, armor = 0.01, sec = 0.4 },
+    WARRIOR_TANK = { dps = 1, sta = 1, str = 0.6, agi = 0.5, armor = 0.04, sec = 0.3 },
+    ROGUE = { dps = 3, rdps = 0.5, agi = 1, str = 0.5, sta = 0.4, ap = 0.5, sec = 0.4 },
+    HUNTER = { dps = 0.5, rdps = 3, agi = 1, int = 0.3, sta = 0.5, ap = 0.3, rap = 0.5, sec = 0.4 },
+    MAGE = { rdps = 1, int = 1, sp = 1, sta = 0.6, spi = 0.4, sec = 0.4 },
+    WARLOCK = { rdps = 1, int = 0.8, sp = 1, sta = 0.8, spi = 0.4, sec = 0.4 },
+    PRIEST = { rdps = 1, int = 1, sp = 0.9, heal = 0.6, spi = 0.8, sta = 0.5, sec = 0.4 },
+    PALADIN = { dps = 2.5, str = 1, int = 0.5, sta = 0.5, agi = 0.4, ap = 0.4, sec = 0.4 },
+    PALADIN_HEAL = { int = 1, heal = 0.8, sp = 0.4, spi = 0.4, sta = 0.4, sec = 0.4 },
+    PALADIN_TANK = { dps = 1, sta = 1, str = 0.6, int = 0.3, armor = 0.03, sec = 0.3 },
+    SHAMAN = { dps = 2.5, str = 0.8, agi = 0.7, int = 0.5, sta = 0.5, ap = 0.4, sec = 0.4 },
+    SHAMAN_CASTER = { int = 1, sp = 0.9, heal = 0.5, spi = 0.4, sta = 0.5, sec = 0.4 },
+    DRUID = { agi = 0.9, str = 0.9, sta = 0.6, ap = 0.4, int = 0.3, sec = 0.4 },
+    DRUID_CASTER = { int = 1, sp = 0.9, heal = 0.5, spi = 0.6, sta = 0.4, sec = 0.4 },
+}
+-- The talent tree with the most points, for the classes it changes
+local TREE_SCALE = {
+    WARRIOR = { [3] = "WARRIOR_TANK" },
+    PALADIN = { [1] = "PALADIN_HEAL", [2] = "PALADIN_TANK" },
+    SHAMAN = { [1] = "SHAMAN_CASTER", [3] = "SHAMAN_CASTER" },
+    DRUID = { [1] = "DRUID_CASTER", [3] = "DRUID_CASTER" },
+}
+-- (a class not in the list: by the main stat of its spec)
+local STAT_PRIMARY = { [1] = "str", [2] = "agi", [4] = "int" }
 
 local function Class()
     local ok, _, class = pcall(UnitClass, "player")
     return ok and type(class) == "string" and class or nil
 end
 
-local function Spec()
+local function Level()
+    local l = UnitLevel("player")
+    return IMF.Number(l) and l or 1
+end
+
+local function SpecID()
     if not (GetSpecialization and GetSpecializationInfo) then return nil end
     local ok, index = pcall(GetSpecialization)
-    if not ok or type(index) ~= "number" then return nil end
+    if not ok or type(index) ~= "number" or index < 1 then return nil end
     local ok2, id, _, _, _, _, stat = pcall(GetSpecializationInfo, index)
     if not ok2 then return nil end
     return id, stat
 end
 
-local function Primary()
-    local _, stat = Spec()
-    return STAT_PRIMARY[stat] or CLASS_PRIMARY[Class() or ""] or "STR"
+local function MainTree()
+    if not (GetNumTalentTabs and GetTalentTabInfo) then return nil end
+    local best, bestPoints = nil, 0
+    local ok, n = pcall(GetNumTalentTabs)
+    for i = 1, (ok and type(n) == "number") and n or 0 do
+        -- Classic: name, icon, points...; later clients: id, name, text, icon, points...
+        local info = { pcall(GetTalentTabInfo, i) }
+        if info[1] then
+            local points = type(info[2]) == "number" and info[6] or info[4]
+            if type(points) == "number" and points > bestPoints then best, bestPoints = i, points end
+        end
+    end
+    return best
 end
 
-local function Weights(primary)
-    return {
-        ITEM_MOD_STAMINA_SHORT = 0.5,
-        ITEM_MOD_CRIT_RATING_SHORT = 0.4, ITEM_MOD_HASTE_RATING_SHORT = 0.4,
-        ITEM_MOD_MASTERY_RATING_SHORT = 0.4, ITEM_MOD_VERSATILITY = 0.4,
-        -- (a weapon's damage matters to fighters, not to casters)
-        ITEM_MOD_DAMAGE_PER_SECOND_SHORT = primary ~= "INT" and 2.5 or 0,
-    }
+local function Scale()
+    local class = Class() or ""
+    if SCALES[class] then
+        local tree = MainTree()
+        local variant = tree and TREE_SCALE[class] and TREE_SCALE[class][tree]
+        return SCALES[variant or class]
+    end
+    local _, stat = SpecID()
+    local p = STAT_PRIMARY[stat] or "str"
+    return { [p] = 1, sta = 0.5, sec = 0.4, dps = p ~= "int" and 2.5 or 0, rdps = p == "agi" and 1 or 0 }
 end
 
--- stats: the weighted sum (nil if the item has none we count); ilvl
+-- The armour the class wears at a level (now by default)
+function U.MainArmor(level)
+    local list = CLASS_ARMOR[Class() or ""]
+    if not list then return nil end
+    return (#list > 1 and (level or Level()) >= 40) and list[2] or list[1]
+end
+
+-- stats: the weighted sum (nil if the client gives no stats we count); ilvl
 local function Info(link)
     local i = infos[link]
     if i then return i end
     i = { ilvl = 0 }
     local ok, l = pcall(C_Item.GetDetailedItemLevelInfo, link)
     if ok and IMF.Number(l) then i.ilvl = l end
-    local ok2, stats = pcall(C_Item.GetItemStats, link)
+    local get = C_Item.GetItemStats or _G.GetItemStats
+    local ok2, stats = false, nil
+    if get then ok2, stats = pcall(get, link) end
     if ok2 and type(stats) == "table" then
-        local primary = Primary()
-        local w, word = Weights(primary), PRIMARY_WORD[primary]
+        local scale = Scale()
         local total, any = 0, false
-        for k, v in pairs(stats) do
-            if type(k) == "string" and IMF.Number(v) then
-                local weight = w[k]
-                if weight == nil and (k:find("STRENGTH") or k:find("AGILITY") or k:find("INTELLECT")) then
-                    weight = k:find(word) and 1 or 0
-                end
-                if weight and weight ~= 0 then
-                    total, any = total + v * weight, true
-                end
+        for key, weight in pairs(scale) do
+            for _, name in ipairs(STAT[key] or {}) do
+                local v = stats[name]
+                if IMF.Number(v) then total, any = total + v * weight, true end
             end
+        end
+        local dps = stats[DPS]
+        if IMF.Number(dps) then
+            local it = S.ItemInfo(link)
+            local w = (it and RANGED[it.equipLoc or ""]) and scale.rdps or scale.dps
+            total, any = total + dps * (w or 0), true
         end
         if any then i.stats = total end
     end
@@ -174,21 +252,39 @@ local function Compare(new, olds, margin)
     return a > b * margin
 end
 
-local function RedLine(bag, slot)
+-- "Requires Level %d": the one red line that only means "later"
+local MIN_LEVEL = ITEM_MIN_LEVEL and ("^" .. ITEM_MIN_LEVEL:gsub("%%d", "%%d+") .. "$")
+local function IsRed(c)
+    if type(c) ~= "table" then return false end
+    local r, g, b = c.r, c.g, c.b
+    if c.GetRGB then r, g, b = c:GetRGB() end
+    return IMF.Number(r) and IMF.Number(g) and IMF.Number(b) and r > 0.9 and g < 0.2 and b < 0.2 or false
+end
+
+-- A red line in the item's tooltip (a class, an armour or weapon type the
+-- character can't use; its level apart), cached by link
+reds = {}
+function U.RedLine(bag, slot, link)
+    if link and reds[link] ~= nil then return reds[link] end
     local get = C_TooltipInfo and C_TooltipInfo.GetBagItem
     if not get then return false end
     local ok, data = pcall(get, bag, slot)
     if not ok or type(data) ~= "table" or type(data.lines) ~= "table" then return false end
+    local red = false
     for i = 2, #data.lines do
         local line = data.lines[i]
-        for _, c in ipairs({ line.leftColor, line.rightColor }) do
-            if type(c) == "table" and IMF.Number(c.r) and IMF.Number(c.g) and IMF.Number(c.b)
-                and c.r > 0.99 and c.g < 0.15 and c.b < 0.15 then
-                return true
-            end
-        end
+        local text = line.leftText
+        local levelLine = MIN_LEVEL and type(text) == "string" and text:match(MIN_LEVEL)
+        if not levelLine and (IsRed(line.leftColor) or IsRed(line.rightColor)) then red = true end
     end
-    return false
+    if link then reds[link] = red end
+    return red
+end
+local RedLine = U.RedLine
+
+local function SubclassOf(link)
+    local it = link and S.ItemInfo(link)
+    return it and it.subclassID
 end
 
 -- true / false, or nil while the item is still loading
@@ -197,26 +293,25 @@ local function Usable(bag, slot, link)
     if not it then return nil end
     local slots = SLOTS[it.equipLoc]
     if not slots then return false end
-    local level = UnitLevel("player")
-    if IMF.Number(it.minLevel) and IMF.Number(level) and it.minLevel > level then return false end
-    if it.classID == 4 and it.equipLoc ~= "INVTYPE_CLOAK" and type(it.subclassID) == "number"
-        and it.subclassID >= 1 and it.subclassID <= 4 then
-        local best = ARMOR[Class() or ""]
-        if best and (it.subclassID > best or (IMF.DB("satchel").armorOnly and it.subclassID ~= best)) then
-            return false
-        end
+    if IMF.Number(it.minLevel) and it.minLevel > Level() then return false end
+    if it.classID == 4 and ARMOR_SLOTS[it.equipLoc] and type(it.subclassID) == "number"
+        and it.subclassID >= 1 and it.subclassID <= 4 and IMF.DB("satchel").armorOnly then
+        -- (your main armour type, or the type already worn in that slot)
+        local main = U.MainArmor()
+        local worn = SubclassOf(GetInventoryItemLink("player", slots[1]))
+        if main and it.subclassID ~= main and it.subclassID ~= worn then return false end
     end
     -- (made for other specs only)
     if C_Item.GetItemSpecInfo then
         local ok, specs = pcall(C_Item.GetItemSpecInfo, link)
-        local mine = Spec()
+        local mine = SpecID()
         if ok and type(specs) == "table" and #specs > 0 and mine then
             local fits = false
             for _, id in ipairs(specs) do if id == mine then fits = true end end
             if not fits then return false end
         end
     end
-    if RedLine(bag, slot) then return false end
+    if RedLine(bag, slot, link) then return false end
     return true, it.equipLoc
 end
 
@@ -282,6 +377,14 @@ local function Judge(bag, slot, link, source)
 end
 U.Judge = Judge
 
+-- An upgrade by the source in use (with "none": Satchel's own scoring, so
+-- an upgrade is still never junk)
+function U.IsUpgrade(bag, slot, link)
+    local source = U.Source()
+    if source == "none" then source = "builtin" end
+    return Judge(bag, slot, link, source) == true
+end
+
 local CORNERS = {
     TOPLEFT = { "TOPLEFT", -2, 2 }, TOPRIGHT = { "TOPRIGHT", 2, 2 },
     BOTTOMLEFT = { "BOTTOMLEFT", -2, -2 }, BOTTOMRIGHT = { "BOTTOMRIGHT", 2, -2 },
@@ -312,7 +415,7 @@ end)
 ---------------------------------------------------------------------------
 local ev = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP", "PLAYER_SPECIALIZATION_CHANGED",
-    "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_REGEN_ENABLED" }) do
+    "ACTIVE_TALENT_GROUP_CHANGED", "CHARACTER_POINTS_CHANGED", "SKILL_LINES_CHANGED", "PLAYER_REGEN_ENABLED" }) do
     ev:RegisterEvent(e)
 end
 ev:SetScript("OnEvent", function(_, event)

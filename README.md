@@ -71,10 +71,21 @@ Satchel adds to the game's bags and never replaces them; it only draws over the 
   **Automatic** (Pawn if installed; nothing if Upgrade Scout or Cheap Upgrades already mark the
   bags; else Satchel), **Pawn** (your Pawn scales, through Pawn's public API), **Satchel's own
   scoring** (stats weighted for your spec, or item level), or **None**.
-- **Clean-up**: press **L3** (or R3) while the bags are open for the game's own sort. The button
-  and your free slots show over the bag window.
-- **Merchants**: junk sold and gear repaired (from the guild bank first, if it pays) as soon as one
-  opens, with a chat line saying what it came to.
+- **Junk**: greys, and with smart junk, white gear (or bound green gear) you can't use, of a
+  lighter armour than you wear, outgrown or cheap. Junk gets the game's coin in the bags and its
+  reason in the tooltip. Anything worth clearly more at the auction house (Auctionator's price after
+  the 5% cut, at least 2x the vendor's and 20 silver more: both settable) is never junk and gets a
+  gold coin instead.
+- **Mark junk from the pad**: with the bags open, **L2 + L3** on an item flips it between junk and
+  not junk, remembered for the character (`/imf satchel why` says why an item is what it is).
+- **Quest items protected**: ordinary items a quest in your log asks for (cloth, meat...) are
+  never junk, never sold, never suggested; their tooltip says `Needed for "<quest>"`, and selling one
+  by hand warns you where to buy it back.
+- **Clean-up**: press **L3** (the stick alone) while the bags are open for the game's own sort.
+  The button and your free slots show over the bag window. With Improved Forever's own L3 clean-up
+  on, Satchel leaves the press to it.
+- **Merchants**: junk sold (at most 12 a visit by default, so all of it can be bought back) and
+  gear repaired (from the guild bank first, if it pays), with a chat line saying what it came to.
 - **Full bags**: when only a few slots are left, the items least worth keeping (grey first, then the
   cheapest, by Auctionator's price when it has one) get a red cross in the bags and a card says
   which. Nothing is thrown away for you: use the game's item menu (Y, then Destroy) or sell them.
@@ -86,7 +97,9 @@ Quests), its quest cards and tooltips (Body > Sidebar), its cast bar and its nam
 Nameplates). If EllesmereUI draws nameplates or a quest tracker too, keep only one of each.
 
 Satchel: if another addon sells junk or repairs (Auctionator doesn't; some bag addons do), turn
-that off in one of them. With Pawn, Satchel draws Pawn's answer itself, so you get one arrow.
+that off in one of them. With Pawn, Satchel draws Pawn's answer itself, so you get one arrow. With
+Improved Forever: Junk, keep one of the two selling junk; its L2 + L3 mark wins over Satchel's when
+both use that press.
 
 ## Settings
 

@@ -18,8 +18,14 @@ IMF.RegisterDefaults({
         -- upgrade arrows
         upgrades = true, source = "auto", scoring = "auto", margin = 0, armorOnly = true,
         arrowColor = "green", arrowSize = 18, arrowCorner = "TOPLEFT",
+        -- junk: greys, and (smart) gear you can't use or have outgrown; never
+        -- what's worth clearly more at the auction house
+        smartJunk = true, junkIcons = true, auctionIcons = true, junkTips = true,
+        auctionRatio = 2, auctionMin = 20, markKey = "PADLTRIGGER+PADLSTICK",
+        -- quest items
+        questTips = true, questWarn = true,
         -- merchants
-        sellJunk = true, repair = true, guildRepair = true, report = true,
+        sellJunk = true, repair = true, guildRepair = true, report = true, buybackSafe = true,
         -- clean-up
         cleanup = true, cleanupKey = "PADLSTICK", hint = true,
         -- full bags
@@ -92,6 +98,16 @@ function S.Layer(b)
     o.cross:SetSize(16, 16)
     o.cross:SetPoint("BOTTOMRIGHT", -1, 1)
     o.cross:Hide()
+    -- (junk: the game's own coin; worth more at the auction house: gold)
+    o.coin = o:CreateTexture(nil, "OVERLAY", nil, 6)
+    o.coin:SetAtlas("bags-junkcoin", true)
+    o.coin:SetPoint("TOPRIGHT", 1, 1)
+    o.coin:Hide()
+    o.ah = o:CreateTexture(nil, "OVERLAY", nil, 6)
+    o.ah:SetTexture("Interface\\MoneyFrame\\UI-GoldIcon")
+    o.ah:SetSize(13, 13)
+    o.ah:SetPoint("TOPRIGHT", -2, -2)
+    o.ah:Hide()
     layers[b] = o
     return o
 end
@@ -145,6 +161,7 @@ end
 S.BagsChanged = BagsChanged
 
 IMF.OnLogin(function()
+    S.Char()
     Hook()
     if EventRegistry and EventRegistry.RegisterCallback then
         EventRegistry:RegisterCallback("ContainerFrame.OpenBag", function() C_Timer.After(0, BagsChanged) end, S)
@@ -152,9 +169,41 @@ IMF.OnLogin(function()
     end
 end)
 
+-- Per character: the player's junk / keep marks, by item id
+function S.Char()
+    local c = _G.ImmersedForeverSatchelChar
+    if type(c) ~= "table" then
+        c = {}
+        _G.ImmersedForeverSatchelChar = c
+    end
+    c.marks = c.marks or {}
+    return c
+end
+
+-- A card on screen (Lens's card look when Lens is installed), else a chat line
+local stack
+function S.Stack()
+    if stack or not IMF.CardStack then return stack end
+    stack = IMF.CardStack.New("ImmersedForeverSatchelNotices", "satchel", "left", 2)
+    IMF.Movable(stack.anchor, "satchel", "Satchel: notices")
+    local runner = CreateFrame("Frame")
+    runner:SetScript("OnUpdate", function(_, elapsed) stack:Update(elapsed) end)
+    IMF.Place(stack.anchor, "satchel")
+    return stack
+end
+-- content: a card's content (Lens's Card.lua); chat: its words for the chat
+function S.Notify(content, hold, chat)
+    if IMF.DB("satchel").card and S.Stack() then
+        stack:Push(content, hold or 6)
+    elseif chat then
+        IMF.Print(chat)
+    end
+end
+
 local m = IMF.Module("SatchelBags")
 function m.Apply()
     Hook()
+    if stack then IMF.Place(stack.anchor, "satchel") end
     BagsChanged()
 end
 
@@ -195,12 +244,16 @@ loader:SetScript("OnEvent", function() if S.BagsOpen() then S.Dirty() end end)
 
 IMF.Command("satchel", function(rest)
     rest = (rest or ""):lower()
-    if rest == "full" and S.Discard then S.Discard.Report()
+    if rest == "full" and S.Discard then S.Discard.Scan(); S.Discard.Report()
+    elseif rest:match("^why") and S.Junk then S.Junk.Why()
+    elseif rest == "forget" and S.Junk then S.Junk.Forget()
     elseif rest == "sort" and S.Cleanup then S.Cleanup.Sort()
     elseif rest == "source" and S.Upgrades then S.Upgrades.Report()
     else
         IMF.Print("/imf satchel full - what Satchel would throw away")
         IMF.Print("/imf satchel sort - clean up the bags")
         IMF.Print("/imf satchel source - where the upgrade arrows come from")
+        IMF.Print("/imf satchel why - why the item under the cursor is junk, kept or for the auction house")
+        IMF.Print("/imf satchel forget - forget every junk / keep mark of this character")
     end
-end, "/imf satchel [full | sort | source] - the bag helpers")
+end, "/imf satchel [full | sort | source | why | forget] - the bag helpers")
