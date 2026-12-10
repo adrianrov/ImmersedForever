@@ -836,10 +836,19 @@ function P.Focused() return state.rows[state.focus] end
 -- tab's toggle: P.tip), and beside the window on its roomier side, never
 -- over the list
 -- (on by default, a setting; D-pad right turns it off and on)
-function P.TipOn() return IMF.DB("signet").tooltip ~= false end
+-- (each tab its own: Upgrades on by default, Sell off, where the sale's
+-- pane needs the room)
+function P.TipOn()
+    local tab = Current()
+    local key = tab and tab.tipKey or "tooltip"
+    local v = IMF.DB("signet")[key]
+    if v == nil then return not (tab and tab.tipDefault == false) end
+    return v ~= false
+end
 function P.ToggleTip()
-    local s = IMF.DB("signet")
-    s.tooltip = not P.TipOn()
+    local tab = Current()
+    IMF.DB("signet")[tab and tab.tipKey or "tooltip"] = not P.TipOn()
+    P.mouseTip = false
     P.Render()
 end
 function P.Tooltip()
@@ -860,6 +869,17 @@ function P.Tooltip()
     end
     pcall(GameTooltip.SetHyperlink, GameTooltip, row.link)
     GameTooltip:Show()
+    -- (a tab with no use for the comparison, Sell: the item alone)
+    local tab = Current()
+    if tab and tab.noCompare then
+        local function hide()
+            for _, t in ipairs({ _G.ShoppingTooltip1, _G.ShoppingTooltip2 }) do
+                if t and t:IsShown() then t:Hide() end
+            end
+        end
+        hide()
+        if C_Timer then C_Timer.After(0, hide) end
+    end
 end
 
 function P.Focus(i, quiet, mouse)

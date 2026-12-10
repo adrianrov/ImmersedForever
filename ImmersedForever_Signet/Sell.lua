@@ -22,6 +22,7 @@ local IMF = ImmersedForever
 local SG = IMF.Signet
 local M, P = SG.Market, SG.Panel
 local T = { name = "Sell", chips = false, budget = false, paneWidth = 380,
+    tipKey = "sellTooltip", tipDefault = false, noCompare = true,
     keys = { left = true, right = true, groupPrev = true, groupNext = true } }
 SG.Sell = T
 
@@ -622,6 +623,8 @@ function T.Act(row, action, repeats)
         end)
         return P.Banner(ok and "info" or "warn", ok and "Reading every listing's price..." or why)
     end
+    -- (View: the item's tooltip, on and off; off by default here)
+    if action == "BACK" then return P.ToggleTip() end
     local it = row and row.item
     if action == "groupPrev" or action == "groupNext" then
         s.duration = math.max(1, math.min(3, Duration() + (action == "groupPrev" and -1 or 1)))
@@ -687,8 +690,8 @@ end
 
 function T.Legend()
     local G = function(k) return Glyph(k, 24) end
-    return ("%s Price   %s Hold: Post   %s Quantity   %s Preset   %s%s Duration   %s Scan prices   %s Back"):format(
-        G("PAD1"), G("PAD1"), G("PAD3"), G("PAD4"), G("PADLTRIGGER"), G("PADRTRIGGER"), G("PADRSTICK"), G("PAD2"))
+    return ("%s Price   %s Hold: Post   %s Quantity   %s Preset   %s%s Duration   %s Tooltip   %s Scan   %s Back"):format(
+        G("PAD1"), G("PAD1"), G("PAD3"), G("PAD4"), G("PADLTRIGGER"), G("PADRTRIGGER"), G("PADBACK"), G("PADRSTICK"), G("PAD2"))
 end
 
 local ev = CreateFrame("Frame")

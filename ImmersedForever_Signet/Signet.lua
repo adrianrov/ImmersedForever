@@ -23,7 +23,7 @@ IMF.RegisterDefaults({
         -- budget: "carry" (what you carry, less a reserve), "limit", "none"
         budget = "carry", limit = 10, reserve = 0,
         -- upgrades
-        profile = "me", view = "slots", sort = "gain", perSlot = 3, beyond = false, hideEmpty = true,
+        profile = "me", view = "slots", sort = "gain", perSlot = 3, beyond = false, hideEmpty = false,
         levelsBelow = 15, autoScan = true,
         -- filters: the least gain shown (%), Best deal by "price" or "cost"
         -- (what it costs you), a Pawn scale for each character ("" built in)
@@ -45,6 +45,13 @@ IMF.OnLogin(function()
     local s = _G.ImmersedForeverDB and _G.ImmersedForeverDB.signet
     if not s or s.filters16 then return end
     s.beyond, s.hideEmpty, s.filters16 = false, true, true
+end)
+-- (1.8.1: every slot shown again, those you wear nothing in too: what was
+-- wrong was what lay beyond the budget, not the slots; once)
+IMF.OnLogin(function()
+    local s = _G.ImmersedForeverDB and _G.ImmersedForeverDB.signet
+    if not s or s.slots181 then return end
+    s.hideEmpty, s.slots181 = false, true
 end)
 -- (1.8.0: auctions last the longest by default, once)
 IMF.OnLogin(function()
@@ -175,8 +182,31 @@ end
 
 -- (with the Pawn scale chosen for it, on a copy: the shared profile, which
 -- Satchel's arrows use too, is never changed)
+-- (Pawn installed and nothing chosen for this character: Pawn's scale for
+-- its class and talent tree, else its first for the class; "" chosen: the
+-- built-in weights)
+local function AutoPawn(pr)
+    local scales = IMF.Items.PawnScales and IMF.Items.PawnScales() or {}
+    if #scales == 0 or not pr.profile then return nil end
+    local class = (pr.profile.class or ""):upper()
+    local tree = TreeName and TreeName(pr.profile.class, pr.profile.tree)
+    local forClass = {}
+    for _, sc in ipairs(scales) do
+        if class ~= "" and tostring(sc.name):upper():find(class, 1, true) then forClass[#forClass + 1] = sc end
+    end
+    local pool = #forClass > 0 and forClass or scales
+    if tree then
+        for _, sc in ipairs(pool) do
+            if tostring(sc.label):lower():find(tree:lower(), 1, true) then return sc.name end
+        end
+    end
+    return #forClass > 0 and forClass[1].name or (#scales == 1 and scales[1].name) or nil
+end
+SG.AutoPawn = AutoPawn
+
 local function WithScale(pr)
     local scale = pr and (IMF.DB("signet").pawnScales or {})[pr.key]
+    if scale == nil and pr then scale = AutoPawn(pr) end
     if not scale or scale == "" then return pr end
     local copy, prof = {}, {}
     for k, v in pairs(pr) do copy[k] = v end

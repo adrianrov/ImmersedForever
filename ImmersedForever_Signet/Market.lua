@@ -142,10 +142,21 @@ local function ReadBrowse(job)
         local okF, v = pcall(AH.HasFullBrowseResults)
         full = not okF or v ~= false
     end
-    if not full and #out < job.cap and Ready() then
-        sending = true
-        pcall(AH.RequestMoreBrowseResults)
-        sending = false
+    -- (more pages: asked for now, or once the throttle lets us; finishing
+    -- here when it wasn't ready kept only the first 500 cheapest)
+    if not full and #out < job.cap then
+        if Ready() then
+            sending = true
+            pcall(AH.RequestMoreBrowseResults)
+            sending = false
+        else
+            job.wantMore = true
+        end
+        job.token = (job.token or 0) + 1
+        local token = job.token
+        C_Timer.After(12, function()
+            if current == job and job.token == token then Finish(job, job.results) end
+        end)
         return
     end
     Finish(job, out)
@@ -378,7 +389,13 @@ ev:SetScript("OnEvent", function(_, event, arg)
         open = false
         M.Clear()
     elseif event == "AUCTION_HOUSE_THROTTLED_SYSTEM_READY" then
-        if current and current.waiting then Send(current) end
+        if current and current.waiting then Send(current)
+        elseif current and current.wantMore then
+            current.wantMore = nil
+            sending = true
+            pcall(AH.RequestMoreBrowseResults)
+            sending = false
+        end
     elseif current then
         local job = current
         if job.interrupted then

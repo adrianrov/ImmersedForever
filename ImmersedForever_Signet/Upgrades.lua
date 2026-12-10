@@ -66,6 +66,31 @@ local function ItemData(link)
     if ok and name then return name, quality, icon end
 end
 
+-- Items with random stats ("of the Boar", "of Healing"): their variants
+-- can't be told apart by the item alone (a link made from the auction
+-- house's item key loses the suffix here, so every variant looked like
+-- the plain item, with the same score), so each is looked up and scored
+-- from its real listings' links
+local function SameItem(a, b)
+    local ia, sa = IMF.Prices.Parse(a)
+    local ib, sb = IMF.Prices.Parse(b)
+    return ia ~= nil and ia == ib and (sa or 0) == (sb or 0)
+end
+local function LinkName(link) return type(link) == "string" and link:match("%[(.-)%]") or nil end
+local function RandomStats(link, key)
+    if key and (key.itemSuffix or 0) ~= 0 then return true end
+    if not (C_TooltipInfo and C_TooltipInfo.GetHyperlink) then return false end
+    local ok, data = pcall(C_TooltipInfo.GetHyperlink, link)
+    if not ok or type(data) ~= "table" or type(data.lines) ~= "table" then return false end
+    local mark = _G.ITEM_RANDOM_ENCHANT
+    for _, l in ipairs(data.lines) do
+        local t = l.leftText
+        if type(t) == "string" and ((mark and t == mark) or t:find("Random enchant", 1, true)) then return true end
+    end
+    return false
+end
+T.SameItem, T.RandomStats = SameItem, RandomStats
+
 -- What it costs you: the buyout, less what a vendor pays for the piece it
 -- replaces (sold once the new one's on)
 local function CostsYou(c, p)
@@ -96,7 +121,22 @@ local function Rescore(key)
     if not p then return end
     local margin = math.max(IMF.DB("items").margin or 0, IMF.DB("signet").minGain or 0) / 100
     local out, waiting, seen = {}, false, {}
+    -- (each row to score: the item, or each variant of a random-stats item,
+    -- once its listings are in; until then it waits)
+    local list = {}
     for _, r in ipairs(sc.raw or {}) do
+        local ks = M.KeyString(r.key)
+        local variants = sc.detail and sc.detail[ks]
+        if variants then
+            for _, v in ipairs(variants) do
+                list[#list + 1] = { key = r.key, link = v.link, price = v.price, auctionID = v.auctionID,
+                    listedAt = v.at, variant = true }
+            end
+        elseif not r.random then
+            list[#list + 1] = r
+        end
+    end
+    for _, r in ipairs(list) do
         local link = r.link
         local gain, at, empty, a, b = U.Gain(link, p)
         if gain == nil and IMF.ItemInfo(link) == nil then
@@ -104,11 +144,19 @@ local function Rescore(key)
             if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, r.key.itemID) end
         elseif gain and a and b and (empty or (a - b > 0 and gain > margin)) and U.HasStats(link) then
             local name, quality, icon = ItemData(link)
+            -- (a variant's own name, from its link: "Curved Dagger of the Boar")
+            if name and r.variant then name = LinkName(link) or name end
             -- (grey items: never an upgrade worth buying)
             if quality == 0 then name = nil end
-            local c = name and { key = r.key, ks = M.KeyString(r.key), link = link, price = r.price, gain = gain,
-                at = GROUP[at] or at, slot = at, empty = empty, a = a, b = b, points = a - b,
-                name = name, quality = quality, icon = icon }
+            local ks = M.KeyString(r.key)
+            local _, suffix = IMF.Prices.Parse(link)
+            local c = name and { key = r.key, ks = ks, lk = ks .. "|" .. tostring(suffix or 0), link = link,
+                price = r.price, gain = gain, at = GROUP[at] or at, slot = at, empty = empty, a = a, b = b,
+                points = a - b, name = name, quality = quality, icon = icon, variant = r.variant }
+            -- (a variant comes with its cheapest listing: buyable straight away)
+            if c and r.auctionID and not listing[c.lk] then
+                listing[c.lk] = { auctionID = r.auctionID, buyout = r.price, link = link, at = r.listedAt or GetTime() }
+            end
             if c then c.cost, c.back = CostsYou(c, p) end
             -- (the same item and score listed under more than one key:
             -- only the cheapest)
@@ -126,6 +174,7 @@ local function Rescore(key)
     end
     sc.results = out
     sc.waiting = waiting
+    sc.scale = p.pawn or ""
 end
 
 function T.Scan()
@@ -134,7 +183,8 @@ function T.Scan()
     local p = pr.profile
     local key = p.key
     M.Clear("browse")
-    scans[key] = { raw = {}, results = {}, at = GetTime(), done = false }
+    M.Clear("search", "detail")
+    scans[key] = { raw = {}, results = {}, at = GetTime(), done = false, detail = {}, detailTotal = 0, detailDone = 0 }
     local s = IMF.DB("signet")
     local query = {
         searchString = "", sorts = { { sortOrder = Enum.AuctionHouseSortOrder.Price, reverseSort = false } },
@@ -158,6 +208,43 @@ function T.Scan()
             sc.raw[#sc.raw + 1] = r
         end
         sc.done, sc.count, sc.at = true, #results, GetTime()
+        -- (random-stats items that could fit, within reach: their listings
+        -- looked up, the cheapest first, each variant scored on its own)
+        local budget = SG.Budget()
+        local reach = (not budget or s.beyond) and math.huge or budget
+        local todo = {}
+        for _, r in ipairs(sc.raw) do
+            if r.price <= reach and RandomStats(r.link, r.key) then
+                local gain = U.Gain(r.link, p)
+                local fits = gain ~= nil or IMF.ItemInfo(r.link) == nil
+                if fits then r.random = true; todo[#todo + 1] = r end
+            end
+        end
+        table.sort(todo, function(x, y) return x.price < y.price end)
+        sc.detailTotal = #todo
+        for _, r in ipairs(todo) do
+            local ks = M.KeyString(r.key)
+            M.Ask({ kind = "search", tag = "detail", key = r.key, cap = 60 }, function(found)
+                local now = scans[key]
+                if now ~= sc then return end
+                local best = {}
+                for _, l in ipairs(found or {}) do
+                    if l.link and IMF.Number(l.buyout) and l.buyout > 0 and not l.mine then
+                        local id, suffix = IMF.Prices.Parse(l.link)
+                        local k = tostring(id) .. ":" .. tostring(suffix or 0)
+                        if not best[k] or l.buyout < best[k].price then
+                            best[k] = { link = l.link, price = l.buyout, auctionID = l.auctionID, at = GetTime() }
+                        end
+                    end
+                end
+                local variants = {}
+                for _, v in pairs(best) do variants[#variants + 1] = v end
+                sc.detail[ks] = variants
+                sc.detailDone = sc.detailDone + 1
+                Rescore(key)
+                if P.Current() == T then P.Render() end
+            end)
+        end
         Rescore(key)
         P.Message(#results == 0 and "The auction house found nothing for this character's search." or nil)
         P.Render()
@@ -399,9 +486,12 @@ function T.Filters()
     if #scales > 0 then
         local names = { "" }
         for _, sc in ipairs(scales) do names[#names + 1] = sc.name end
-        local cur = (s.pawnScales or {})[pr.key] or ""
+        -- (what scores it now: chosen, or Pawn's own pick for its spec)
+        local chosen = (s.pawnScales or {})[pr.key]
+        local cur = pr.profile.pawn or ""
         list[#list + 1] = { text = "Scored by (" .. (pr.label or "this character") .. ")",
-            value = cur == "" and "Built-in weights" or ("Pawn: " .. (ScaleLabel(pr.profile) or cur)),
+            value = cur == "" and "Built-in weights" or ("Pawn: " .. (ScaleLabel(pr.profile) or cur)
+                .. (chosen == nil and " (picked for the spec)" or "")),
             Change = function(dir)
                 s.pawnScales = s.pawnScales or {}
                 s.pawnScales[pr.key] = Step(names, cur, dir)
@@ -423,6 +513,9 @@ function T.Rows()
     if not sc then
         return { { kind = "note", text = M.IsOpen() and "Press R3 to search the auction house." or "Open the auction house." } }
     end
+    -- (scored with another scale than now: Pawn's pick changed, Pawn came
+    -- or went)
+    if sc.scale ~= nil and sc.scale ~= (p.pawn or "") then Rescore(key) end
     local budget = SG.Budget()
     local groups = Groups(sc.results, budget)
     local rows = {}
@@ -504,15 +597,17 @@ local function Look(c, after)
     M.Ask({ kind = "search", key = c.key, cap = 20 }, function(results)
         local best
         for _, r in ipairs(results) do
-            if IMF.Number(r.buyout) and r.buyout > 0 and not r.mine and (not best or r.buyout < best.buyout) then best = r end
+            -- (a random-stats item: only listings of this very variant)
+            local same = not c.variant or SameItem(c.link, r.link)
+            if same and IMF.Number(r.buyout) and r.buyout > 0 and not r.mine and (not best or r.buyout < best.buyout) then best = r end
         end
         if not best then
-            listing[c.ks] = nil
+            listing[c.lk] = nil
             if after then P.Banner("fail", c.name .. ": no one sells it for a buyout now.")
             else P.Message("No one sells it for a buyout now.") end
             return
         end
-        listing[c.ks] = { auctionID = best.auctionID, buyout = best.buyout, link = best.link, at = GetTime() }
+        listing[c.lk] = { auctionID = best.auctionID, buyout = best.buyout, link = best.link, at = GetTime() }
         if best.link then c.link = best.link end
         c.price = best.buyout
         P.Message(("Cheapest: %s. Hold %s to buy."):format(SG.Money(best.buyout), IMF.Glyphs.Markup("PAD1", 20)))
@@ -521,7 +616,7 @@ local function Look(c, after)
 end
 
 local function Bought(b)
-    listing[b.c.ks] = nil
+    listing[b.c.lk] = nil
     local sc = scans[b.key]
     if sc then
         for i = #sc.results, 1, -1 do if sc.results[i] == b.c then table.remove(sc.results, i) end end
@@ -537,7 +632,7 @@ end
 -- listing changed), it's checked first, and you're told to hold again
 local function Buy(c)
     if M.Watching() then return P.Banner("info", "Still waiting on the last purchase...") end
-    local l = listing[c.ks]
+    local l = listing[c.lk]
     local fresh = l and GetTime() - l.at <= 60
     if fresh then
         local r = M.Listing(c.key, l.auctionID)
@@ -546,7 +641,7 @@ local function Buy(c)
     local hold = IMF.Glyphs.Markup("PAD1", 20)
     if not fresh then
         local was = l and l.buyout or c.price
-        listing[c.ks] = nil
+        listing[c.lk] = nil
         P.Banner("info", "Checking " .. c.name .. "'s price before buying...")
         return Look(c, function(best)
             if was and best.buyout ~= was then
@@ -568,7 +663,7 @@ local function Buy(c)
         if done then
             Bought(b)
         elseif done == false then
-            listing[c.ks] = nil
+            listing[c.lk] = nil
             P.Banner("fail", ("Couldn't buy %s: %s."):format(c.name, why or "the auction house said no"))
             IMF.Print(("Couldn't buy %s: %s."):format(c.link or c.name, why or "the auction house said no"))
         else
@@ -629,8 +724,12 @@ function T.Status()
     if not sc then return "" end
     if not sc.done then return "Searching..." end
     local mins = math.floor((GetTime() - sc.at) / 60)
+    local detail = ""
+    if (sc.detailTotal or 0) > 0 and sc.detailDone < sc.detailTotal then
+        detail = (" · checking items with random stats: %d of %d"):format(sc.detailDone, sc.detailTotal)
+    end
     return ("%d upgrades among %d items · searched %s"):format(#sc.results, sc.count or 0,
-        mins < 1 and "just now" or (mins .. " min ago")) .. (sc.waiting and " · loading item data..." or "")
+        mins < 1 and "just now" or (mins .. " min ago")) .. detail .. (sc.waiting and " · loading item data..." or "")
 end
 
 function T.Legend()

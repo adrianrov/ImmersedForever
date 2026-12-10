@@ -3,6 +3,13 @@
 From 1.0.0 the whole suite (the core and every component) has one version and one release.
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
+## 1.8.1
+- Signet's upgrade search no longer stops at the 500 cheapest items. The auction house sends results in pages; Signet asked for the next page at once, and when the auction house wasn't ready yet (usual, right after a page) it gave up and kept the first. It now waits for it, so a better dagger at 15s isn't missed because 500 cheaper things came first.
+- Items with random stats ("of the Boar", "of Healing") are scored and bought **variant by variant**. A link made from the auction house's item key loses the suffix in this client, so every variant looked like the plain item with the same score: they were merged into one row, the cheapest, and buying it bought that cheapest variant, whatever it was (a Curved Dagger of Healing for a rogue). Now each such item's listings are looked up after the search (the status line counts them), each variant is scored from its real link and listed under its own name, and holding A buys that very variant's listing.
+- **Pawn scores by default** when it's installed: its scale for the character's class and talent tree (or its first for the class), with no need to pick it in the filters. Choose "Built-in weights" there to go back.
+- Every slot is shown again by default, those you wear nothing in too (switched once): what was wrong before was what lay beyond your budget, and that stays hidden unless you ask.
+- Sell: the item tooltip is off by default (it covered the price and duration), View turns it on and off, and it shows the item alone, without the comparison tooltips.
+
 ## 1.8.0
 - **Buying always says how it went.** Holding A to buy ends in a banner over the list, every time: bought (green), not bought and why (red: someone bought it first, not enough money, the auction house's reason), or no answer after 8 seconds (red: it most likely didn't go through; check your mail first). One cause of the doubt is gone too: when the price hadn't been checked in the last minute, holding A quietly looked it up instead of buying. Now it says so: "Price checked: 16s. Not bought yet: hold A again", or "Price changed: 15s, now 16s 50c".
 - **Consumables**, a new tab: food and drink, potions, elixirs, flasks, bandages and scrolls, by the game's own auction categories, for your level: the strongest you can use first (Top pick), the cheapest of the strong ones (Best deal). Left / right sets how many (1, 5, 10, 20, 40); held A asks the auction house the total as the hold starts and buys at it on the release, warning when it went up.
