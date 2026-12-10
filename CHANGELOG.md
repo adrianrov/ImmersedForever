@@ -3,6 +3,12 @@
 From 1.0.0 the whole suite (the core and every component) has one version and one release.
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
+## 1.2.3
+- Satchel: profession tools are no longer sold or suggested for discarding while you need them. A skinning knife, mining pick, fishing pole, blacksmith hammer, spanner, enchanting rod or alchemist's stone for a profession you have (and your class's own: Thieves' Tools, a shaman's totems) is kept. It only counts as junk when:
+  - you don't have that profession (or it's another class's tool), or
+  - something you carry replaces it: another copy of the same tool; for skinning, mining and fishing, a tool for the same profession that's at least as good (a Strong Fishing Pole over a plain one, counting the one in your hands); or a multi-tool that covers it. Crafting tools that aren't interchangeable (an Arclight Spanner and a Gyromatic Micro-Adjustor) are both kept.
+  - The tooltip and `/imf satchel why` say which. The tool list is Improved Forever's (MIT), made from the game's data.
+
 ## 1.2.2
 - Lens: cooldowns on the gamepad bar and the spell tracker now darken the whole diamond and refill it clockwise as the action comes back, instead of a small circle. (A diamond swipe texture now ships with the core, for any component.)
 

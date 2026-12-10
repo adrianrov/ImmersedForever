@@ -1,14 +1,17 @@
 -- Satchel: the junk verdict, one answer for selling, the bag marks and the
 -- discard picks. In this order:
 --   keep     marked "keep" by you; a quest's (Quest.lua: even if marked junk,
---            while the quest needs it); a vendor won't buy it; an upgrade; a
---            bag, reagent, ammunition, quiver, quest item or key
+--            while the quest needs it); a vendor won't buy it; a tool for a
+--            profession you have, or your class's, that nothing you carry
+--            replaces (Tools.lua); an upgrade; a bag, reagent, ammunition,
+--            quiver, quest item or key
 --   junk     marked "junk" by you
 --   auction  worth clearly more at the auction house than at a vendor:
 --            Auctionator's price, less the house's 5% cut, at least
 --            "auctionRatio" times the vendor's and "auctionMin" silver more
 --            (never for a soulbound item). Never junk, never sold for you.
---   junk     grey; and (smart junk) white gear, or green gear that's bound,
+--   junk     a tool you don't need (replaced, or for a profession you don't
+--            have); grey; and (smart junk) white gear, or green gear that's bound,
 --            that you can't use (a red line in its tooltip), of a lighter
 --            armour than you wear, outgrown (10 levels below you) or cheap
 --   vendor   anything else a vendor buys (food, cloth, herbs...)
@@ -82,7 +85,10 @@ local function Verdict(e, it, info, ignoreMarks)
     if why then return "keep", why end
     if info.hasNoValue or e.each <= 0 then return "keep", "a vendor won't buy it" end
     if mark == "junk" then return "junk", "marked by you" end
-    if S.Upgrades.IsUpgrade(e.bag, e.slot, e.link) then return "keep", "an upgrade" end
+    -- (a tool: kept for your professions unless something you carry replaces it)
+    local tool, toolWhy = S.Tools.Verdict(e.bag, e.slot, e.itemID, e.link)
+    if tool == "keep" then return "keep", toolWhy end
+    if not tool and S.Upgrades.IsUpgrade(e.bag, e.slot, e.link) then return "keep", "an upgrade" end
     if KEEP_CLASS[it.classID] then return "keep", "kept by its kind" end
     if e.ahEach and not info.isBound then
         local ah, vendor = e.ahEach * e.count * AH_CUT, e.value
@@ -90,6 +96,7 @@ local function Verdict(e, it, info, ignoreMarks)
             return "auction", ("worth %s at the auction house, %s at a vendor"):format(S.Money(math.floor(ah)), S.Money(vendor))
         end
     end
+    if tool then return "junk", toolWhy end
     if it.quality == 0 then return "junk", "grey" end
     if s.smartJunk and GEAR_CLASS[it.classID] and S.Upgrades.SLOTS[it.equipLoc or ""]
         and (it.quality == 1 or (it.quality == 2 and info.isBound)) then
