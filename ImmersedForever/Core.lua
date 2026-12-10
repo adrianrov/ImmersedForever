@@ -14,7 +14,7 @@ local ADDON = ...
 local IMF = {}
 _G.ImmersedForever = IMF
 IMF.name = ADDON or "ImmersedForever"
-IMF.version = "1.7.0"
+IMF.version = "1.8.0"
 
 ---------------------------------------------------------------------------
 -- Settings
@@ -91,6 +91,7 @@ IMF.WHITE = "Interface\\Buttons\\WHITE8x8"
 -- A white diamond, point to point across its square: the shape of a
 -- cooldown sweep over a diamond tile (Cooldown:SetSwipeTexture)
 IMF.DIAMOND = "Interface\\AddOns\\ImmersedForever\\Media\\Diamond"
+IMF.PILL = "Interface\\AddOns\\ImmersedForever\\Media\\Pill"
 
 -- Fonts to choose from (the game's own files)
 IMF.FONTS = {

@@ -30,7 +30,11 @@ IMF.RegisterDefaults({
         minGain = 0, valueBy = "price", pawnScales = {},
         customName = "Another character", customClass = "WARRIOR", customTree = 0, customLevel = 20,
         -- selling
-        undercut = 1, duration = 2, noPrice = true,
+        undercut = 1, duration = 3, noPrice = true,
+        -- selling: how far under the lowest ("1c", "1s", "1%", "5%", "0"),
+        -- the price it starts from, how many, never under a vendor's, more
+        undercutBy = "1%", pricing = "undercut", sellQty = "all", vendorFloor = true, sellOthers = false,
+        tooltip = true, lastPrices = {},
         chars = {},
     },
 })
@@ -41,6 +45,12 @@ IMF.OnLogin(function()
     local s = _G.ImmersedForeverDB and _G.ImmersedForeverDB.signet
     if not s or s.filters16 then return end
     s.beyond, s.hideEmpty, s.filters16 = false, true, true
+end)
+-- (1.8.0: auctions last the longest by default, once)
+IMF.OnLogin(function()
+    local s = _G.ImmersedForeverDB and _G.ImmersedForeverDB.signet
+    if not s or s.sell18 then return end
+    s.duration, s.sell18 = 3, true
 end)
 
 ---------------------------------------------------------------------------

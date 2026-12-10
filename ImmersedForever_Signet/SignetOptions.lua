@@ -53,7 +53,16 @@ function SG.Options(root, rootLayout)
 
     -- Sell
     cat, layout = Page(root, "Sell")
-    Slider(cat, "signet", "undercut", "Undercut (%)", 0, 20, 1, "Below Auctionator's price, or the lowest listed.")
-    Dropdown(cat, "signet", "duration", "Auctions last", { { 1, "12 hours" }, { 2, "24 hours" }, { 3, "48 hours" } })
-    Checkbox(cat, "signet", "noPrice", "List what has no price yet", "Items Auctionator hasn't seen: A looks them up.")
+    local d = SG.Sell.Durations()
+    Dropdown(cat, "signet", "duration", "Auctions last", { { 1, d[1] }, { 2, d[2] }, { 3, d[3] } }, "The game's own three.")
+    Dropdown(cat, "signet", "pricing", "The price starts at", { { "undercut", "Undercut the lowest" },
+        { "match", "Match the lowest" }, { "usual", "The usual price" } },
+        "Your last price for an item comes first when it's the only one known. Y in the panel steps through them.")
+    Dropdown(cat, "signet", "undercutBy", "Undercut by", { { "1c", "1 copper" }, { "1s", "1 silver" }, { "1%", "1%" },
+        { "5%", "5%" }, { "0", "Nothing (match it)" } }, "Under the lowest anyone else asks; never under your own.")
+    Dropdown(cat, "signet", "sellQty", "How many to post", { { "all", "All you carry" }, { "stack", "A stack" }, { "one", "One" } },
+        "X in the panel changes it for one sale.")
+    Checkbox(cat, "signet", "vendorFloor", "Never under what a vendor pays", "After the auction house's 5% cut.")
+    Checkbox(cat, "signet", "noPrice", "List what has no price yet", "Items no price source has seen.")
+    Checkbox(cat, "signet", "sellOthers", "List everything else you could sell", "Items a vendor would take too.")
 end

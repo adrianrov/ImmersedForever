@@ -110,11 +110,14 @@ function M.Ask(job, onDone)
 end
 
 -- Forget what's waiting (a new scan, the auction house closed)
-function M.Clear(kind)
+-- (kind given: only those, and only those of the tag given: Consumables'
+-- searches are tagged, so a new Upgrades search leaves them be)
+function M.Clear(kind, tag)
+    local function hit(job) return not kind or (job.kind == kind and job.tag == tag) end
     for i = #queue, 1, -1 do
-        if not kind or queue[i].kind == kind then table.remove(queue, i) end
+        if hit(queue[i]) then table.remove(queue, i) end
     end
-    if current and (not kind or current.kind == kind) then current = nil end
+    if current and hit(current) then current = nil end
 end
 
 ---------------------------------------------------------------------------
@@ -220,6 +223,74 @@ local listeners = {}
 function M.Listen(fn) listeners[#listeners + 1] = fn end
 
 ---------------------------------------------------------------------------
+-- A purchase, watched to its end: M.Watch({ name, link, price, commodity,
+-- onDone = function(ok, why) }) after PlaceBid / ConfirmCommoditiesPurchase.
+-- It ends bought (the purchase completed), refused (the auction house's
+-- error, or the game's red error text meanwhile) or unanswered (8 seconds of
+-- nothing: it most likely didn't go through).
+---------------------------------------------------------------------------
+local ERRORS = {
+    NotEnoughMoney = "you don't have enough money",
+    HigherBid = "someone bid more", BidIncrement = "the bid is too low", BidOwn = "it's your own auction",
+    ItemNotFound = "it's gone: someone bought it first, or it expired",
+    IsBusy = "the auction house is busy: try again in a moment",
+    Unavailable = "the auction house is unavailable right now",
+    ItemHasQuote = "the price changed: look it up again",
+    DatabaseError = "the auction house had an error: try again",
+    MinBid = "the bid is under the minimum", NotEnoughItems = "not that many are left",
+    DoubleBid = "you already bid on it", HasRestriction = "your account can't buy here",
+    RestrictedAccountTrial = "trial accounts can't buy here",
+}
+local function ErrorText(code)
+    if Enum and Enum.AuctionHouseError then
+        for name, v in pairs(Enum.AuctionHouseError) do
+            if v == code then return ERRORS[name] or ("the auction house said no (" .. name .. ")") end
+        end
+    end
+    return "the auction house said no"
+end
+
+local watching
+local function EndWatch(ok, why)
+    local w = watching
+    if not w then return end
+    watching = nil
+    if w.timer then w.timer:Cancel() end
+    if w.onDone then pcall(w.onDone, ok, why) end
+end
+
+function M.Watch(w)
+    if watching then EndWatch(false, "replaced by a new purchase") end
+    watching = w
+    if C_Timer and C_Timer.NewTimer then
+        w.timer = C_Timer.NewTimer(8, function()
+            if watching == w then EndWatch(nil, "no answer from the auction house") end
+        end)
+    end
+end
+function M.Watching() return watching end
+
+local buyEv = CreateFrame("Frame")
+for _, e in ipairs({ "AUCTION_HOUSE_PURCHASE_COMPLETED", "COMMODITY_PURCHASE_SUCCEEDED", "COMMODITY_PURCHASE_FAILED",
+    "AUCTION_HOUSE_SHOW_ERROR", "UI_ERROR_MESSAGE", "AUCTION_HOUSE_CLOSED" }) do
+    pcall(buyEv.RegisterEvent, buyEv, e)
+end
+buyEv:SetScript("OnEvent", function(_, event, a1, a2)
+    if not watching then return end
+    if event == "AUCTION_HOUSE_PURCHASE_COMPLETED" or event == "COMMODITY_PURCHASE_SUCCEEDED" then
+        EndWatch(true)
+    elseif event == "COMMODITY_PURCHASE_FAILED" then
+        EndWatch(false, "the purchase failed: prices may have changed")
+    elseif event == "AUCTION_HOUSE_SHOW_ERROR" then
+        EndWatch(false, ErrorText(a1))
+    elseif event == "UI_ERROR_MESSAGE" and type(a2) == "string" then
+        EndWatch(false, a2)
+    elseif event == "AUCTION_HOUSE_CLOSED" then
+        EndWatch(nil, "the auction house closed before it answered")
+    end
+end)
+
+---------------------------------------------------------------------------
 -- A full scan: every listing at once (the game allows one every 15
 -- minutes), read a chunk a frame so the game never stutters; the lowest
 -- buyout of each item goes into the price book
@@ -243,7 +314,7 @@ function M.FullScan(onDone)
     if not AH.ReplicateItems then return false, "This game's auction house has no full scan." end
     if full.state ~= "idle" then return false, "Already scanning." end
     local wait = M.FullScanWait()
-    if wait > 0 then return false, ("The game allows one every 15 minutes: %d:%02d to go."):format(wait / 60, wait % 60) end
+    if wait > 0 then return false, ("The game allows one every 15 minutes: %d:%02d to go."):format(math.floor(wait / 60), math.floor(wait % 60)) end
     full.state, full.onDone, full.done, full.total, full.at = "asking", onDone, 0, 0, GetTime()
     local ok = pcall(AH.ReplicateItems)
     if not ok then full.state = "idle" return false, "The auction house said no." end

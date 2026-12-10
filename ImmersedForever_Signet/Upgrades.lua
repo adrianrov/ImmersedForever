@@ -508,56 +508,75 @@ local function Look(c, after)
         end
         if not best then
             listing[c.ks] = nil
-            P.Message("No one sells it for a buyout now.")
+            if after then P.Banner("fail", c.name .. ": no one sells it for a buyout now.")
+            else P.Message("No one sells it for a buyout now.") end
             return
         end
         listing[c.ks] = { auctionID = best.auctionID, buyout = best.buyout, link = best.link, at = GetTime() }
         if best.link then c.link = best.link end
         c.price = best.buyout
         P.Message(("Cheapest: %s. Hold %s to buy."):format(SG.Money(best.buyout), IMF.Glyphs.Markup("PAD1", 20)))
-        if after then after() end
+        if after then after(best) end
     end)
 end
 
-local function Buy(c)
-    local l = listing[c.ks]
-    if not l or GetTime() - l.at > 60 then
-        return Look(c)
+local function Bought(b)
+    listing[b.c.ks] = nil
+    local sc = scans[b.key]
+    if sc then
+        for i = #sc.results, 1, -1 do if sc.results[i] == b.c then table.remove(sc.results, i) end end
     end
-    -- (still the listing the server last told us of, at that price)
-    local r = M.Listing(c.key, l.auctionID)
-    if not r or r.buyoutAmount ~= l.buyout then
-        listing[c.ks] = nil
-        return Look(c)
-    end
-    local budget = SG.Budget()
-    if l.buyout > (GetMoney() or 0) then return P.Message("You don't have enough money for it.") end
-    if budget and l.buyout > budget then return P.Message("It's above your budget.") end
-    local ok = pcall(C_AuctionHouse.PlaceBid, l.auctionID, l.buyout)
-    if not ok then return P.Message("The auction house didn't take it. Try again.") end
-    T.buying = { c = c, auctionID = l.auctionID, key = SG.Profile().profile.key }
-    P.Message("Buying...")
+    bought[b.key] = bought[b.key] or {}
+    bought[b.key][b.c.at] = b.c.name
+    IMF.Print(("Bought %s for %s. It's in your mailbox."):format(b.link or b.c.link or b.c.name, SG.Money(b.price)))
+    P.Banner("ok", ("Bought %s for %s. It's in your mailbox."):format(b.c.name, SG.Money(b.price)))
 end
 
-M.Listen(function(event, arg)
-    if event == "AUCTION_HOUSE_PURCHASE_COMPLETED" and T.buying then
-        local b = T.buying
-        T.buying = nil
-        listing[b.c.ks] = nil
-        local sc = scans[b.key]
-        if sc then
-            for i = #sc.results, 1, -1 do if sc.results[i] == b.c then table.remove(sc.results, i) end end
-        end
-        bought[b.key] = bought[b.key] or {}
-        bought[b.key][b.c.at] = b.c.name
-        PlaySound(SOUNDKIT and SOUNDKIT.LOOT_WINDOW_COIN_SOUND or 120)
-        IMF.Print(("Bought %s for %s. It's in your mailbox."):format(b.c.link or b.c.name, SG.Money(b.c.price)))
-        P.Message("Bought " .. b.c.name .. ".")
-    elseif event == "AUCTION_HOUSE_SHOW_ERROR" and T.buying then
-        T.buying = nil
-        P.Message("The auction house said no (it may be gone). Searching again helps.")
+-- Held A: a purchase, always ending in a banner: bought, refused (and why),
+-- or no answer; when the price wasn't checked in the last minute (or the
+-- listing changed), it's checked first, and you're told to hold again
+local function Buy(c)
+    if M.Watching() then return P.Banner("info", "Still waiting on the last purchase...") end
+    local l = listing[c.ks]
+    local fresh = l and GetTime() - l.at <= 60
+    if fresh then
+        local r = M.Listing(c.key, l.auctionID)
+        if not r or r.buyoutAmount ~= l.buyout then fresh = false end
     end
-end)
+    local hold = IMF.Glyphs.Markup("PAD1", 20)
+    if not fresh then
+        local was = l and l.buyout or c.price
+        listing[c.ks] = nil
+        P.Banner("info", "Checking " .. c.name .. "'s price before buying...")
+        return Look(c, function(best)
+            if was and best.buyout ~= was then
+                P.Banner("warn", ("Price changed: %s, now %s. Not bought yet: hold %s again to buy."):format(
+                    SG.Money(was), SG.Money(best.buyout), hold), 15)
+            else
+                P.Banner("warn", ("Price checked: %s. Not bought yet: hold %s again to buy."):format(SG.Money(best.buyout), hold), 15)
+            end
+        end)
+    end
+    local budget = SG.Budget()
+    if l.buyout > (GetMoney() or 0) then return P.Banner("fail", "Not bought: you don't have enough money for it.") end
+    if budget and l.buyout > budget then return P.Banner("fail", "Not bought: it's above your budget.") end
+    local ok = pcall(C_AuctionHouse.PlaceBid, l.auctionID, l.buyout)
+    if not ok then return P.Banner("fail", "Not bought: the auction house didn't take the order. Try again.") end
+    local b = { c = c, auctionID = l.auctionID, key = SG.Profile().profile.key, price = l.buyout, link = l.link }
+    P.Banner("info", ("Buying %s for %s..."):format(c.name, SG.Money(l.buyout)))
+    M.Watch({ name = c.name, onDone = function(done, why)
+        if done then
+            Bought(b)
+        elseif done == false then
+            listing[c.ks] = nil
+            P.Banner("fail", ("Couldn't buy %s: %s."):format(c.name, why or "the auction house said no"))
+            IMF.Print(("Couldn't buy %s: %s."):format(c.link or c.name, why or "the auction house said no"))
+        else
+            P.Banner("fail", ("No answer buying %s: it most likely didn't go through. Check your mail before trying again."):format(c.name))
+        end
+        P.Render()
+    end })
+end
 
 ---------------------------------------------------------------------------
 -- The tab
@@ -579,7 +598,7 @@ function T.Act(row, action)
         T.Scan()
     elseif action == "right" or action == "left" then
         -- (the game's tooltip for the focused item, beside the window)
-        P.tip = not P.tip
+        P.ToggleTip()
     elseif row and row.kind == "header" and row.slot and action == "A" then
         -- (a slot: the first few, then all, then folded away)
         local f = fold[row.slot]
@@ -618,8 +637,8 @@ function T.Legend()
     local G = function(k) return IMF.Glyphs.Markup(k, 24) end
     local row = P.Focused()
     local onHeader = row and row.kind == "header"
-    return ("%s %s   %s held: Buy   %s View   %s Filters   %s Details   %s%s Slot   %s Search   %s Close"):format(
-        G("PAD1"), onHeader and "Show more / fold" or "Cheapest listing", G("PAD1"), G("PAD3"), G("PADLSTICK"),
+    return ("%s %s   %s Hold: Buy   %s View   %s Filters   %s Tooltip   %s%s Slot   %s Search   %s Back"):format(
+        G("PAD1"), onHeader and "More / fold" or "Look", G("PAD1"), G("PAD3"), G("PADLSTICK"),
         G("PADDRIGHT"), G("PADLTRIGGER"), G("PADRTRIGGER"), G("PADRSTICK"), G("PAD2"))
 end
 

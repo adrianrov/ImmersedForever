@@ -278,10 +278,13 @@ function IMF.Lens.Options(root, rootLayout)
     Slider(cat, "player", "auraMax", "Most icons", 2, 32, 1)
     Header(layout, "Flair")
     Checkbox(cat, "player", "showPet", "Your pet")
-    Dropdown(cat, "player", "petAt", "Your pet goes", { { "side", "Beside you, on your health line" },
-        { "below", "Under you" }, { "free", "Where you drag it (Unlock)" } },
-        "Beside you: past the end of your frame nearest the screen's edge side, so nothing moves when it's summoned.")
-    Slider(cat, "player", "petWidth", "Your pet's width", 140, 260, 10, "Beside you, or where you drag it.")
+    Dropdown(cat, "player", "petAt", "Your pet goes", { { "corner", "The bottom-left corner" },
+        { "side", "Beside you, on your health line" }, { "below", "Under you" }, { "free", "Where you drag it (Unlock)" } },
+        "Nothing of yours moves when it's summoned, wherever it goes.")
+    Slider(cat, "player", "petScale", "Your pet's size", 0.6, 2.5, 0.1, "Everything in it, larger or smaller.", 1)
+    Slider(cat, "player", "petWidth", "Your pet's width", 140, 420, 10, "Its bars' length.")
+    Slider(cat, "player", "petX", "In the corner: from the left edge", 0, 900, 10)
+    Slider(cat, "player", "petY", "In the corner: from the bottom edge", 0, 700, 10)
     Checkbox(cat, "player", "heartbeat", "Heartbeat on low health", "A soft red glow pulses behind the portrait under 30% health.")
     Checkbox(cat, "player", "zzz", "Drifting z's while resting")
     Header(layout, "Look")

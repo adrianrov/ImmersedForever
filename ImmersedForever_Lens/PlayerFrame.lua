@@ -246,6 +246,9 @@ function Block:Layout(side, W, s, top)
         else At(self.name, "BOTTOMRIGHT", -r, lh / 2 + 6, "RIGHT") end
     end
     self.height = top + a / 2 + math.max(a / 2 + 12, -under + 26) + (bottom and nameH or 0)
+    -- (its real size: anchored by a right edge, a block 10 wide drew itself
+    -- over whatever was to its right)
+    self.root:SetSize(W, self.height)
 end
 
 local function Short(v)
@@ -415,6 +418,14 @@ petHolder:SetFrameStrata("LOW")
 petHolder:Hide()
 IMF.Movable(petHolder, "pet", "Your pet")
 frame:HookScript("OnHide", function() petHolder:Hide() end)
+-- (1.8.0: "beside you" drew over you; the corner, larger, once)
+IMF.OnLogin(function()
+    local s = _G.ImmersedForeverDB and _G.ImmersedForeverDB.player
+    if not s or s.pet18 then return end
+    s.pet18 = true
+    if s.petAt == nil or s.petAt == "side" then s.petAt = "corner" end
+    if s.petWidth == nil or s.petWidth == 200 then s.petWidth = 240 end
+end)
 
 ---------------------------------------------------------------------------
 -- Flair: the heartbeat (the rim beating red when your health runs low) and
@@ -837,19 +848,28 @@ local function Refresh()
     -- yours; under you; or wherever you drag it (free).
     local hasPet = s.showPet and Flag(UnitExists, "pet")
     pet.root:SetShown(hasPet and true or false)
-    local at = s.petAt or "side"
-    petHolder:SetShown(hasPet and at == "free" and true or false)
+    local at = s.petAt or "corner"
+    local own = at == "free" or at == "corner"
+    petHolder:SetShown(hasPet and own and true or false)
     if hasPet then
         local pw, petSide
         local PET_TOP = 14
+        local scale = math.max(0.6, math.min(2.5, s.petScale or 1.3))
         pet.root:ClearAllPoints()
-        if at == "free" then
-            pw = math.max(140, math.min(260, s.petWidth or 200))
+        pet.root:SetScale(scale)
+        if own then
+            pw = math.max(140, math.min(420, s.petWidth or 240))
             petSide = "left"
             pet:Layout(petSide, pw, s, PET_TOP)
-            petHolder:SetSize(pw, pet.height)
+            petHolder:SetSize(pw * scale, pet.height * scale)
             pet.root:SetParent(petHolder)
             pet.root:SetPoint("TOPLEFT", petHolder, "TOPLEFT")
+            -- (the corner: the bottom-left of the screen, a distance in from
+            -- each edge, both settings; free: where it was dragged)
+            if at == "corner" then
+                petHolder:ClearAllPoints()
+                petHolder:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", s.petX or 30, s.petY or 30)
+            end
         elseif at == "below" then
             pw = math.max(120, math.floor(W * 0.5))
             petSide = side
@@ -858,7 +878,7 @@ local function Refresh()
             local x = side == "right" and (W - pw) or side == "center" and (W - pw) / 2 or 0
             pet.root:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -(h + PET_GAP))
         else
-            pw = math.max(140, math.min(260, s.petWidth or 200))
+            pw = math.max(140, math.min(420, s.petWidth or 240))
             petSide = side == "left" and "left" or "right"
             pet:Layout(petSide, pw, s, PET_TOP)
             pet.root:SetParent(frame)

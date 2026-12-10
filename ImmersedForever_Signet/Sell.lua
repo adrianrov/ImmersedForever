@@ -1,26 +1,53 @@
--- Signet's Sell tab: what's worth selling at the auction house, from your
--- bags, by the core's verdict source (Satchel's when installed, else the
--- core's simple one):
---   Worth selling here  worth clearly more here than at a vendor (Satchel's
---                       auction check: Auctionator's price, its thresholds)
---   No price yet        what Auctionator hasn't priced (not bound, not junk,
---                       not kept): A looks it up on the auction house now
--- Each row: the price it would ask (Auctionator's, or the lowest listed now,
--- less your undercut; left / right: 5% less / more), what you'd get after
--- the house's 5% cut, the deposit. Held A posts it (a whole stack; a
--- commodity, all you carry); the duration is X.
+-- Signet's Sell tab, laid out like a seller's desk: on the left what you can
+-- sell from your bags (one line an item, stacks together), on the right the
+-- sale of the one you're on:
+--   what's listed now (looked up as you land on an item: the lowest asks,
+--   how many, their item level, yours marked), the quantity, the price each
+--   (gold, silver and copper boxes), the duration (the game's three), the
+--   deposit and what you get after the house's cut, and a warning when the
+--   price looks off.
+-- The price starts from a preset (Y steps through them): undercut the lowest,
+-- match the lowest, the usual price (Auctionator's, or the lowest Signet's
+-- scans have seen), your last price for the item, or three times what a
+-- vendor pays when nothing's known; never under what a vendor pays (after
+-- the cut), a setting. Nothing posts before the live prices are in.
+-- The pad: up / down the item, left / right the price (held: faster), A the
+-- price in the boxes, A held posts (released when the bar's full: the game
+-- wants a press for it), X the quantity, Y the preset, LT / RT the duration,
+-- R3 a full scan of every price (one each 15 minutes), B back to the game's
+-- tabs.
+-- (ideas from Improved Forever's sell window, MIT: presets, your last price,
+-- the vendor floor, the search on landing; our own code)
 local IMF = ImmersedForever
 local SG = IMF.Signet
 local M, P = SG.Market, SG.Panel
-local T = { name = "Sell" }
+local T = { name = "Sell", chips = false, budget = false, paneWidth = 380,
+    keys = { left = true, right = true, groupPrev = true, groupNext = true } }
 SG.Sell = T
 
 local CUT = 0.95
-local DURATIONS = { "12 hours", "24 hours", "48 hours" }
+local GOLD = { 1, 0.82, 0 }
 local GREY = { 0.7, 0.7, 0.7 }
-local prices = {}     -- itemID -> { unit, from = "auctionator" | "listed" | "vendor" | "yours" }
-local confirm         -- { id, args } when the server asks to confirm
+local AMBER = { 1, 0.75, 0.2 }
+local RED = { 1, 0.4, 0.35 }
+local FRESH = 120              -- seconds a lookup stays current
 
+-- The game's three durations, by its own names (this client: 2 / 8 / 24 hours)
+local function Durations()
+    return {
+        _G.AUCTION_DURATION_ONE or "2 Hours",
+        _G.AUCTION_DURATION_TWO or "8 Hours",
+        _G.AUCTION_DURATION_THREE or "24 Hours",
+    }
+end
+T.Durations = Durations
+
+local function Glyph(k, size) return IMF.Glyphs.Markup(k, size or 22) end
+local function S() return IMF.DB("signet") end
+
+---------------------------------------------------------------------------
+-- What you can sell
+---------------------------------------------------------------------------
 local function Location(bag, slot)
     if ItemLocation and ItemLocation.CreateFromBagAndSlot then return ItemLocation:CreateFromBagAndSlot(bag, slot) end
 end
@@ -37,52 +64,240 @@ local function Sellable(loc)
     return not ok or v ~= false
 end
 
--- The bag items, one row per item: { id, name, link, icon, quality, bag,
--- slot, count (the stack), total (all you carry), verdict, each (vendor) }
+local function QualityColor(q)
+    local c = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q or 1]
+    if c then return { c.r, c.g, c.b } end
+    return { 1, 1, 1 }
+end
+
+-- The bag items, one per item: { id, key (id, or the link for gear), name,
+-- link, icon, quality, bag, slot (the first stack), count (that stack),
+-- total (all you carry), stack (the most a stack holds), section, each
+-- (what a vendor pays one) }
+local SECTIONS = { "Worth selling here", "No price yet", "Others you could sell" }
 local function Items()
-    local byID, order = {}, {}
-    local s = IMF.DB("signet")
+    local byKey, order = {}, {}
+    local s = S()
     local verdict = IMF.Use("verdict")
     for _, e in ipairs(verdict and verdict.Bags() or {}) do
         local info = C_Container.GetContainerItemInfo(e.bag, e.slot)
-        local wanted = e.verdict == "auction"
-            or (s.noPrice and e.verdict == "vendor" and not e.ahEach and info and not info.isBound and e.quality >= 1)
-        if wanted and e.itemID and not e.locked then
-            local it = byID[e.itemID]
-            if not it then
-                it = { id = e.itemID, name = e.name, link = e.link, icon = e.icon, quality = e.quality, bag = e.bag,
-                    slot = e.slot, count = e.count, total = 0, verdict = e.verdict, each = e.each, ahEach = e.ahEach }
-                byID[e.itemID] = it
-                order[#order + 1] = it
+        local free = info and not info.isBound and (e.quality or 1) >= 1
+        local section
+        if e.verdict == "auction" then section = 1
+        elseif free and e.verdict == "vendor" and s.noPrice and not e.ahEach then section = 2
+        elseif free and e.verdict == "vendor" and s.sellOthers then section = 3 end
+        if section and e.itemID and not e.locked then
+            local it = IMF.ItemInfo(e.link)
+            -- (gear: each piece its own line; the rest: by item)
+            local stackable = it and IMF.Number(it.stack) and it.stack > 1
+            local key = stackable and tostring(e.itemID) or e.link
+            local row = byKey[key]
+            if not row then
+                row = { id = e.itemID, key = key, name = e.name, link = e.link, icon = e.icon, quality = e.quality,
+                    bag = e.bag, slot = e.slot, count = e.count, total = 0, section = section, each = e.each,
+                    ahEach = e.ahEach, stack = stackable and it.stack or 1 }
+                byKey[key] = row
+                order[#order + 1] = row
             end
-            it.total = it.total + e.count
+            row.total = row.total + e.count
         end
     end
     return order
 end
 
-local function Price(it)
-    local p = prices[it.id]
-    if p then return p end
-    local s = IMF.DB("signet")
-    local a, from = SG.AuctionPrice(it.link)
-    if not a and it.ahEach then a, from = it.ahEach, "auctionator" end
-    if a then
-        p = { unit = math.max(1, math.floor(a * (1 - (s.undercut or 1) / 100))), from = from or "auctionator" }
-        prices[it.id] = p
-        return p
+---------------------------------------------------------------------------
+-- A sale: one an item, kept while the panel's up
+---------------------------------------------------------------------------
+local sales = {}   -- key -> { qty, unit, preset, touched, listings, searchedAt, searching, confirm }
+local function RealmKey()
+    return (GetRealmName and GetRealmName() or "?") .. "-" .. tostring(UnitFactionGroup and UnitFactionGroup("player") or "?")
+end
+local function LastPrice(id)
+    local all = S().lastPrices or {}
+    return (all[RealmKey()] or {})[id]
+end
+local function SetLastPrice(id, unit)
+    local s = S()
+    s.lastPrices = s.lastPrices or {}
+    local mine = s.lastPrices[RealmKey()] or {}
+    s.lastPrices[RealmKey()] = mine
+    mine[id] = unit
+end
+
+-- (whole silver where the auction house takes no copper)
+local function Round(copper)
+    copper = math.max(1, math.floor(copper + 0.5))
+    local AH = C_AuctionHouse
+    if AH and AH.SupportsCopperValues then
+        local ok, yes = pcall(AH.SupportsCopperValues)
+        if ok and yes == false then return math.max(100, math.floor(copper / 100 + 0.5) * 100) end
     end
+    return copper
 end
 
-local function Quantity(it, loc)
-    if Commodity(loc) then return it.total, true end
-    return it.count, false
+local function Undercut(price)
+    local how = tostring(S().undercutBy or "1%")
+    if how == "0" then return price end
+    local pct = how:match("^(%d+)%%$")
+    local cut
+    if pct then cut = math.max(1, math.floor(price * tonumber(pct) / 100))
+    elseif how:match("s$") then cut = (tonumber(how:match("^(%d+)")) or 1) * 100
+    else cut = tonumber(how:match("^(%d+)")) or 1 end
+    return math.max(1, price - cut)
 end
 
-local function Deposit(it, loc, qty, commodity)
-    local d = IMF.DB("signet").duration or 2
+-- (what a vendor pays, after the house's cut: the least worth asking)
+local function Floor(it)
+    if S().vendorFloor == false or not it.each or it.each <= 0 then return 0 end
+    return math.ceil(it.each / CUT)
+end
+
+-- The lowest listed now: by anyone else, and of all (ours may be lower)
+local function Lowest(sale)
+    local others, all
+    for _, l in ipairs(sale.listings or {}) do
+        if not all or l.unit < all then all = l.unit end
+        if not l.mine and (not others or l.unit < others) then others = l.unit end
+    end
+    return others, all
+end
+
+local PRESETS = {
+    { key = "undercut", label = "Undercut the lowest" },
+    { key = "match", label = "Match the lowest" },
+    { key = "usual", label = "Usual price" },
+    { key = "last", label = "Your last price" },
+    { key = "vendor", label = "3x the vendor's" },
+}
+local function PresetPrices(it, sale)
+    local others, all = Lowest(sale)
+    local usual, from = SG.AuctionPrice(it.link)
+    local out = {}
+    if others then
+        -- (the lowest is yours: matched, never undercut)
+        out.undercut = (all and all < others) and all or Undercut(others)
+        out.match = all
+    end
+    if usual then out.usual = usual end
+    out.last = LastPrice(it.id)
+    out.vendor = (it.each or 0) > 0 and it.each * 3 or nil
+    return out, from
+end
+
+local function ApplyPreset(it, sale, key)
+    local prices = PresetPrices(it, sale)
+    local floor = Floor(it)
+    local function set(k)
+        sale.preset = k
+        sale.floored = prices[k] < floor
+        sale.unit = Round(math.max(prices[k], floor))
+    end
+    if key and prices[key] then return set(key) end
+    -- (the setting's, else the first there is; your last price when the
+    -- live ones aren't in)
+    local want = S().pricing or "undercut"
+    if prices[want] then return set(want) end
+    for _, p in ipairs(PRESETS) do
+        if prices[p.key] then return set(p.key) end
+    end
+    sale.preset, sale.unit = nil, nil
+end
+
+local function Qty(it, sale)
+    return math.max(1, math.min(sale.qty or it.total, it.total))
+end
+
+local function Sale(it)
+    local sale = sales[it.key]
+    if not sale then
+        local want = S().sellQty or "all"
+        sale = { qty = want == "one" and 1 or want == "stack" and math.min(it.stack, it.total) or it.total }
+        sales[it.key] = sale
+        ApplyPreset(it, sale)
+    end
+    return sale
+end
+
+---------------------------------------------------------------------------
+-- Looking up what's listed now (on landing on an item, after a short rest)
+---------------------------------------------------------------------------
+local function ItemKey(it)
+    local loc = Location(it.bag, it.slot)
+    if loc and C_AuctionHouse.GetItemKeyFromItem then
+        local ok, k = pcall(C_AuctionHouse.GetItemKeyFromItem, loc)
+        if ok and k then return k, loc end
+    end
+    if C_AuctionHouse.MakeItemKey then
+        local ok, k = pcall(C_AuctionHouse.MakeItemKey, it.id)
+        if ok then return k, loc end
+    end
+    return nil, loc
+end
+
+local function ItemLevel(link)
+    if not link then return nil end
+    local ok, l = pcall(C_Item.GetDetailedItemLevelInfo, link)
+    return ok and IMF.Number(l) and l or nil
+end
+
+local function Search(it, again)
+    local sale = Sale(it)
+    -- (a lookup that never came back, dropped somewhere: not waited on forever)
+    if sale.searching and GetTime() - (sale.searchStart or 0) < 20 then return end
+    local key, loc = ItemKey(it)
+    if not key then
+        sale.failed, sale.searchedAt = true, GetTime()
+        return
+    end
+    local commodity = Commodity(loc)
+    sale.searching, sale.searchStart = true, GetTime()
+    M.Ask({ kind = "search", key = key, commodity = commodity, cap = 40 }, function(results)
+        sale.searching = false
+        if not results and not again then return Search(it, true) end
+        local list = {}
+        for _, r in ipairs(results or {}) do
+            local unit = commodity and r.unit or (IMF.Number(r.buyout) and r.buyout > 0 and
+                math.floor(r.buyout / math.max(1, r.quantity or 1))) or nil
+            if unit then
+                list[#list + 1] = { unit = unit, count = r.quantity or 1, mine = r.mine and true or false,
+                    ilvl = not commodity and ItemLevel(r.link) or nil }
+            end
+        end
+        table.sort(list, function(a, b) return a.unit < b.unit end)
+        sale.listings, sale.searchedAt, sale.failed = list, GetTime(), results == nil
+        -- (the price moves with the news: back to the setting's preset, now
+        -- that the live prices are in; unless you picked one, or set it)
+        if not sale.touched then ApplyPreset(it, sale, sale.chosen) end
+        P.Render()
+    end)
+end
+
+local pending
+local function LookSoon(it)
+    if not it then return end
+    local sale = Sale(it)
+    if (sale.searching and GetTime() - (sale.searchStart or 0) < 20)
+        or (sale.searchedAt and GetTime() - sale.searchedAt < FRESH) then return end
+    local token = {}
+    pending = token
+    C_Timer.After(0.4, function()
+        if pending == token and P.Focused() and P.Focused().item == it then Search(it) end
+    end)
+end
+
+---------------------------------------------------------------------------
+-- Deposit, what you get, the warning
+---------------------------------------------------------------------------
+local function Duration()
+    local d = S().duration or 3
+    return math.max(1, math.min(3, d))
+end
+
+local function Deposit(it, qty)
+    local loc = Location(it.bag, it.slot)
+    local d = Duration()
     local ok, v
-    if commodity then
+    if Commodity(loc) then
         ok, v = pcall(C_AuctionHouse.CalculateCommodityDeposit, it.id, d, qty)
     elseif loc then
         ok, v = pcall(C_AuctionHouse.CalculateItemDeposit, loc, d, qty)
@@ -90,172 +305,369 @@ local function Deposit(it, loc, qty, commodity)
     return ok and IMF.Number(v) and v or nil
 end
 
-local FROM = { auctionator = "Auctionator's price", own = "seen in Signet's scans", listed = "lowest listed now", vendor = "nobody lists it: 3x vendor",
-    yours = "your price" }
-
-local function QualityColor(q)
-    local c = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q or 1]
-    if c then return { c.r, c.g, c.b } end
-    return { 1, 1, 1 }
-end
-
-local function Row(it)
-    local loc = Location(it.bag, it.slot)
-    local qty, commodity = Quantity(it, loc)
-    local p = Price(it)
-    local row = { kind = "item", text = it.name .. (qty > 1 and (" x" .. qty) or ""), icon = it.icon,
-        color = QualityColor(it.quality), link = it.link, item = it, hold = p ~= nil }
-    if p then
-        local total = p.unit * qty
-        row.right = SG.Money(p.unit) .. (qty > 1 and " each" or "")
-        local dep = Deposit(it, loc, qty, commodity)
-        row.sub = FROM[p.from] or ""
-        row.subRight = ("you get %s"):format(SG.Money(math.floor(total * CUT))) .. (dep and (" · deposit " .. SG.Money(dep)) or "")
-    else
-        row.right = "?"
-        row.sub = "vendor " .. SG.Money(it.each or 0) .. " each"
-        row.subRight = "A: look it up"
-        row.color = GREY
+local function Warning(it, sale)
+    local others = Lowest(sale)
+    local usual = SG.AuctionPrice(it.link)
+    if sale.searching or not sale.searchedAt then return "Checking what's listed now...", GREY end
+    if sale.failed then return "No answer from the auction house: priced from what's known.", AMBER end
+    if sale.floored then return "Raised to what a vendor pays you (after the cut).", AMBER end
+    if others and sale.unit and sale.unit > others * 1.5 then
+        return ("Well above the lowest listed (%s): it may not sell."):format(SG.Money(others)), AMBER
     end
-    return row
+    if others and usual and others < usual * 0.7 then
+        return ("The lowest is %d%% under its usual price."):format(math.floor((1 - others / usual) * 100 + 0.5)), AMBER
+    end
+    if not others then return usual and "Nobody lists it now: priced from its usual price." or
+        "Nobody lists it now, and no price is known.", AMBER end
 end
 
+---------------------------------------------------------------------------
+-- The list
+---------------------------------------------------------------------------
+local current = {}   -- (the items last listed)
 function T.Rows()
     local items = Items()
-    local here, unknown = {}, {}
-    for _, it in ipairs(items) do
-        if it.verdict == "auction" or prices[it.id] then here[#here + 1] = it else unknown[#unknown + 1] = it end
-    end
+    current = items
+    local by = { {}, {}, {} }
+    for _, it in ipairs(items) do table.insert(by[it.section], it) end
     local rows = {}
-    if #here > 0 then
-        rows[#rows + 1] = { kind = "header", text = "Worth selling here" }
-        for _, it in ipairs(here) do rows[#rows + 1] = Row(it) end
-    end
-    if #unknown > 0 then
-        rows[#rows + 1] = { kind = "header", text = "No price yet" }
-        for _, it in ipairs(unknown) do rows[#rows + 1] = Row(it) end
+    for n, group in ipairs(by) do
+        if #group > 0 then
+            rows[#rows + 1] = { kind = "header", text = SECTIONS[n] .. ("  |cffaaaaaa(%d)|r"):format(#group) }
+            for _, it in ipairs(group) do
+                local sale = sales[it.key]
+                local unit = sale and sale.unit
+                if not unit then
+                    local a = SG.AuctionPrice(it.link)
+                    unit = a
+                end
+                rows[#rows + 1] = {
+                    kind = "item", item = it, icon = it.icon, link = it.link, color = QualityColor(it.quality),
+                    text = it.name .. (it.total > 1 and (" |cffaaaaaax" .. it.total .. "|r") or ""),
+                    right = unit and SG.Money(unit) or "?",
+                    sub = sale and sale.searchedAt and (Lowest(sale) and ("lowest " .. SG.Money((Lowest(sale)))) or "none listed")
+                        or (n == 2 and "no price yet" or nil),
+                    hold = true,
+                }
+            end
+        end
     end
     if #rows == 0 then
-        rows[1] = { kind = "note", text = "Nothing in your bags is worth more here than at a vendor." }
+        rows[1] = { kind = "note", text = "Nothing in your bags to sell here. (Sell's settings can list more.)" }
     end
     return rows
 end
 
 ---------------------------------------------------------------------------
--- Looking up a price now
+-- The pane
 ---------------------------------------------------------------------------
-local function Look(it)
-    local loc = Location(it.bag, it.slot)
-    local key
-    if loc and C_AuctionHouse.GetItemKeyFromItem then
-        local ok, k = pcall(C_AuctionHouse.GetItemKeyFromItem, loc)
-        if ok then key = k end
+local W = {}
+local function Label(parent, size, color)
+    local t = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    local font, _, flags = t:GetFont()
+    if font then t:SetFont(font, size or 14, flags) end
+    if color then t:SetTextColor(color[1], color[2], color[3]) end
+    t:SetJustifyH("LEFT")
+    return t
+end
+
+local LIST_ROWS = 7
+function T.BuildPane(root)
+    local bg = root:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints()
+    bg:SetColorTexture(0, 0, 0, 0.45)
+    W.icon = root:CreateTexture(nil, "ARTWORK")
+    W.icon:SetSize(36, 36)
+    W.icon:SetPoint("TOPLEFT", 10, -10)
+    W.name = Label(root, 16)
+    W.name:SetPoint("TOPLEFT", W.icon, "TOPRIGHT", 8, -1)
+    W.name:SetPoint("RIGHT", root, "RIGHT", -10, 0)
+    W.name:SetWordWrap(false)
+    W.have = Label(root, 12, GREY)
+    W.have:SetPoint("TOPLEFT", W.name, "BOTTOMLEFT", 0, -4)
+
+    local y = -58
+    local function Line(label)
+        local l = Label(root, 13, GREY)
+        l:SetPoint("TOPLEFT", 10, y - 5)
+        l:SetText(label)
+        y = y - 32
+        return l
     end
-    if not key and C_AuctionHouse.MakeItemKey then
-        local ok, k = pcall(C_AuctionHouse.MakeItemKey, it.id)
-        if ok then key = k end
+    W.qtyLabel = Line("Quantity")
+    W.qty = Label(root, 15)
+    W.qty:SetPoint("LEFT", W.qtyLabel, "LEFT", 90, 0)
+    W.priceLabel = Line("Price each")
+    W.price = P.MoneyBoxes(root)
+    W.price:SetPoint("LEFT", W.priceLabel, "LEFT", 90, 0)
+    W.preset = Label(root, 12, GOLD)
+    W.preset:SetPoint("TOPLEFT", W.priceLabel, "BOTTOMLEFT", 90, -10)
+    y = y - 14
+    W.durLabel = Line("Duration")
+    W.durs = {}
+    for i = 1, 3 do
+        local chip = CreateFrame("Frame", nil, root)
+        chip:SetSize(82, 22)
+        chip:SetPoint("LEFT", W.durLabel, "LEFT", 90 + (i - 1) * 88, 0)
+        chip.bg = chip:CreateTexture(nil, "BACKGROUND")
+        chip.bg:SetAllPoints()
+        chip.text = Label(chip, 12)
+        chip.text:SetPoint("CENTER")
+        W.durs[i] = chip
     end
-    if not key then return P.Message("The auction house can't look that up.") end
-    local commodity = Commodity(loc)
-    P.Message("Looking up " .. it.name .. "...")
-    M.Ask({ kind = "search", key = key, commodity = commodity, cap = 20 }, function(results)
-        local low
-        for _, r in ipairs(results) do
-            local unit = commodity and r.unit or (IMF.Number(r.buyout) and r.buyout / math.max(1, r.quantity or 1))
-            if unit and unit > 0 and not r.mine and (not low or unit < low) then low = unit end
+    W.depLabel = Line("Deposit")
+    W.dep = Label(root, 14)
+    W.dep:SetPoint("LEFT", W.depLabel, "LEFT", 90, 0)
+    W.getLabel = Line("You get")
+    W.get = Label(root, 14, { 0.4, 1, 0.5 })
+    W.get:SetPoint("LEFT", W.getLabel, "LEFT", 90, 0)
+    W.warn = Label(root, 12, AMBER)
+    W.warn:SetPoint("TOPLEFT", 10, y - 2)
+    W.warn:SetPoint("RIGHT", root, "RIGHT", -10, 0)
+    W.warn:SetWordWrap(true)
+    y = y - 34
+
+    -- what's listed now
+    W.listHead = CreateFrame("Frame", nil, root)
+    W.listHead:SetPoint("TOPLEFT", 6, y)
+    W.listHead:SetPoint("TOPRIGHT", -6, y)
+    W.listHead:SetHeight(18)
+    local hbg = W.listHead:CreateTexture(nil, "BACKGROUND")
+    hbg:SetAllPoints()
+    hbg:SetColorTexture(0.42, 0.29, 0.10, 0.55)
+    local cols = { { "Price each", 4, "LEFT" }, { "Available", 150, "RIGHT" }, { "Item level", 240, "RIGHT" }, { "Yours", 330, "RIGHT" } }
+    W.cols = cols
+    for _, c in ipairs(cols) do
+        local t = Label(W.listHead, 12, GREY)
+        t:SetPoint("LEFT", c[2], 0)
+        if c[3] == "RIGHT" then t:SetWidth(80); t:SetJustifyH("RIGHT"); t:ClearAllPoints(); t:SetPoint("RIGHT", W.listHead, "LEFT", c[2], 0) end
+        t:SetText(c[1])
+    end
+    W.rows = {}
+    for i = 1, LIST_ROWS do
+        local r = CreateFrame("Frame", nil, root)
+        r:SetPoint("TOPLEFT", W.listHead, "BOTTOMLEFT", 0, -(i - 1) * 20)
+        r:SetPoint("TOPRIGHT", W.listHead, "BOTTOMRIGHT", 0, -(i - 1) * 20)
+        r:SetHeight(20)
+        r.bg = r:CreateTexture(nil, "BACKGROUND")
+        r.bg:SetAllPoints()
+        r.bg:SetColorTexture(1, 1, 1, i % 2 == 0 and 0.06 or 0.02)
+        r.cells = {}
+        for n, c in ipairs(cols) do
+            local t = Label(r, 13)
+            if c[3] == "RIGHT" then
+                t:SetWidth(80)
+                t:SetJustifyH("RIGHT")
+                t:SetPoint("RIGHT", r, "LEFT", c[2], 0)
+            else
+                t:SetPoint("LEFT", c[2], 0)
+            end
+            r.cells[n] = t
         end
-        local s = IMF.DB("signet")
-        if low then
-            prices[it.id] = { unit = math.max(1, math.floor(low * (1 - (s.undercut or 1) / 100))), from = "listed" }
-            P.Message(("Lowest listed now: %s each."):format(SG.Money(math.floor(low))))
+        W.rows[i] = r
+    end
+    W.empty = Label(root, 13, GREY)
+    W.empty:SetPoint("TOPLEFT", W.listHead, "BOTTOMLEFT", 6, -6)
+end
+
+function T.DrawPane(row)
+    local it = row and row.item
+    local root = T.paneRoot
+    if not it then
+        W.icon:Hide()
+        W.name:SetText("Pick something to sell.")
+        W.have:SetText("")
+        for _, k in ipairs({ "qty", "preset", "dep", "get", "warn", "empty" }) do W[k]:SetText("") end
+        W.price:Hide()
+        for _, c in ipairs(W.durs) do c:Hide() end
+        for _, r in ipairs(W.rows) do r:Hide() end
+        return
+    end
+    local sale = Sale(it)
+    local qty = Qty(it, sale)
+    W.icon:Show()
+    W.icon:SetTexture(it.icon)
+    local c = QualityColor(it.quality)
+    W.name:SetText(it.name)
+    W.name:SetTextColor(c[1], c[2], c[3])
+    W.have:SetText(("You have %d · a vendor pays %s each"):format(it.total, SG.Money(it.each or 0)))
+    -- quantity
+    local steps = { "one", math.min(it.stack, it.total) > 1 and "a stack" or nil, it.total > 1 and "all" or nil }
+    W.qty:SetText(("%d   |cffaaaaaa%s %s|r"):format(qty, Glyph("PAD3", 20),
+        it.total > 1 and "One / a stack / all" or ""))
+    -- price
+    W.price:Show()
+    if not (P.editing() and P.editing().boxes == W.price) then W.price:Set(sale.unit or 0) end
+    local presetName = "No price yet"
+    for _, p in ipairs(PRESETS) do if p.key == sale.preset then presetName = p.label end end
+    if sale.touched then presetName = "Your price" end
+    W.preset:SetText(("%s   %s Preset   %s%s Adjust   %s Type it"):format(presetName, Glyph("PAD4", 18),
+        Glyph("PADDLEFT", 18), Glyph("PADDRIGHT", 18), Glyph("PAD1", 18)))
+    -- duration
+    local names, d = Durations(), Duration()
+    for i, chip in ipairs(W.durs) do
+        chip:Show()
+        chip.text:SetText(names[i])
+        if i == d then
+            chip.bg:SetColorTexture(GOLD[1] * 0.45, GOLD[2] * 0.45, 0.05, 1)
+            chip.text:SetTextColor(1, 0.95, 0.7)
         else
-            prices[it.id] = { unit = math.max(1, (it.each or 1) * 3), from = "vendor" }
-            P.Message("Nobody lists it now: priced at 3 times the vendor's. Left / right to change.")
+            chip.bg:SetColorTexture(1, 1, 1, 0.07)
+            chip.text:SetTextColor(0.75, 0.75, 0.75)
         end
-        P.Render()
-    end)
+    end
+    -- deposit, what you get
+    local dep = Deposit(it, qty)
+    W.dep:SetText(dep and SG.Money(dep) or "?")
+    if sale.unit then
+        local total = sale.unit * qty
+        W.get:SetText(("%s |cffaaaaaa(%d x %s, less 5%%)|r"):format(SG.Money(math.floor(total * CUT)), qty, SG.Money(sale.unit)))
+    else
+        W.get:SetText("?")
+    end
+    local warn, color = Warning(it, sale)
+    W.warn:SetText(warn or "")
+    if color then W.warn:SetTextColor(color[1], color[2], color[3]) end
+    -- what's listed
+    local list = sale.listings or {}
+    for i, r in ipairs(W.rows) do
+        local l = list[i]
+        if l then
+            r:Show()
+            r.cells[1]:SetText(SG.Money(l.unit))
+            r.cells[2]:SetText(tostring(l.count))
+            r.cells[3]:SetText(l.ilvl and tostring(l.ilvl) or "")
+            r.cells[4]:SetText(l.mine and "|cff59ff73yours|r" or "")
+        else
+            r:Hide()
+        end
+    end
+    W.empty:SetText(#list == 0 and (sale.searching and "Looking..." or sale.searchedAt and "Nobody lists it now." or "") or "")
+    LookSoon(it)
 end
 
 ---------------------------------------------------------------------------
--- Posting
+-- Posting (held A: the release is the press the game wants)
 ---------------------------------------------------------------------------
+local posting
 local function Post(it)
-    local p = Price(it)
-    if not p then return Look(it) end
+    local sale = Sale(it)
+    if not sale.searchedAt and not sale.touched then
+        Search(it)
+        return P.Banner("warn", "Checking what's listed now first. Hold " .. Glyph("PAD1", 20) .. " again once it's in.")
+    end
+    if not sale.unit then return P.Banner("fail", "Not posted: it has no price yet. Set one first.") end
     local loc = Location(it.bag, it.slot)
-    if not (loc and Sellable(loc)) then return P.Message("That can't be sold here.") end
+    if not (loc and Sellable(loc)) then return P.Banner("fail", "Not posted: that can't be sold here.") end
     local info = C_Container.GetContainerItemInfo(it.bag, it.slot)
-    if not info or info.hyperlink ~= it.link then return P.Message("It moved: try again.") end
-    local qty, commodity = Quantity(it, loc)
-    local d = IMF.DB("signet").duration or 2
+    if not info or info.hyperlink ~= it.link then return P.Banner("fail", "Not posted: it moved in your bags. Try again.") end
+    local qty = Qty(it, sale)
+    local commodity = Commodity(loc)
+    if not commodity then qty = math.min(qty, info.stackCount or 1) end
+    local d = Duration()
     local ok, needs
-    if confirm and confirm.id == it.id then
-        if commodity then
-            ok = pcall(C_AuctionHouse.ConfirmPostCommodity, loc, d, qty, p.unit)
-        else
-            ok = pcall(C_AuctionHouse.ConfirmPostItem, loc, d, qty, nil, p.unit * qty)
-        end
-        confirm = nil
+    if sale.confirm then
+        if commodity then ok = pcall(C_AuctionHouse.ConfirmPostCommodity, loc, d, qty, sale.unit)
+        else ok = pcall(C_AuctionHouse.ConfirmPostItem, loc, d, qty, nil, sale.unit * qty) end
+        sale.confirm = nil
     elseif commodity then
-        ok, needs = pcall(C_AuctionHouse.PostCommodity, loc, d, qty, p.unit)
+        ok, needs = pcall(C_AuctionHouse.PostCommodity, loc, d, qty, sale.unit)
     else
-        ok, needs = pcall(C_AuctionHouse.PostItem, loc, d, qty, nil, p.unit * qty)
+        ok, needs = pcall(C_AuctionHouse.PostItem, loc, d, qty, nil, sale.unit * qty)
     end
-    if not ok then return P.Message("The auction house didn't take it. Try again.") end
+    if not ok then return P.Banner("fail", "Not posted: the auction house didn't take it. Try again.") end
     if needs then
-        confirm = { id = it.id }
-        return P.Message(("The price looks unusual to the auction house. Hold %s again to post anyway."):format(
-            IMF.Glyphs.Markup("PAD1", 20)))
+        sale.confirm = true
+        return P.Banner("warn", ("The auction house finds %s an unusual price. Hold %s again to post anyway."):format(
+            SG.Money(sale.unit), Glyph("PAD1", 20)), 15)
     end
-    T.posting = it
-    P.Message("Posting " .. it.name .. "...")
+    posting = { it = it, qty = qty, unit = sale.unit, d = d }
+    P.Banner("info", ("Posting %s..."):format(it.name))
 end
 
 M.Listen(function(event)
-    if event == "AUCTION_HOUSE_AUCTION_CREATED" and T.posting then
-        local it = T.posting
-        T.posting = nil
-        PlaySound(SOUNDKIT and SOUNDKIT.AUCTION_WINDOW_OPEN or 5274)
-        P.Message("Posted " .. it.name .. ".")
+    if not posting then return end
+    if event == "AUCTION_HOUSE_AUCTION_CREATED" then
+        local p = posting
+        posting = nil
+        SetLastPrice(p.it.id, p.unit)
+        sales[p.it.key] = nil
+        local text = ("Posted %s%s at %s each, for %s."):format(p.qty > 1 and (p.qty .. " x ") or "", p.it.name,
+            SG.Money(p.unit), Durations()[p.d])
+        P.Banner("ok", text)
+        IMF.Print(text)
         C_Timer.After(0.5, function() if P.Current() == T then P.Render() end end)
-    elseif (event == "AUCTION_HOUSE_POST_ERROR" or event == "AUCTION_HOUSE_SHOW_ERROR") and T.posting then
-        T.posting = nil
-        P.Message("The auction house didn't post it.")
+    elseif event == "AUCTION_HOUSE_POST_ERROR" or event == "AUCTION_HOUSE_SHOW_ERROR" then
+        local p = posting
+        posting = nil
+        P.Banner("fail", ("Not posted: the auction house refused %s."):format(p.it.name))
     end
 end)
 
 ---------------------------------------------------------------------------
--- The tab
+-- The pad
 ---------------------------------------------------------------------------
-function T.Act(row, action)
-    local s = IMF.DB("signet")
-    if action == "X" then
-        s.duration = (s.duration or 2) % 3 + 1
-        return P.Message("Auctions last " .. DURATIONS[s.duration] .. ".")
-    elseif action == "R3" then
-        -- (every listing's price, into our own book: no Auctionator needed)
+-- (a price's step: about 1-10% of it, in a round coin)
+local function Step(price)
+    local step = 1
+    while step * 100 <= price do step = step * 10 end
+    return step
+end
+
+function T.Act(row, action, repeats)
+    local s = S()
+    if action == "R3" then
         local ok, why = SG.Market.FullScan(function(n)
-            wipe(prices)
-            P.Message(("Prices read: %d listings."):format(n))
+            P.Banner("ok", ("Prices read: %d listings."):format(n))
         end)
-        wipe(prices)
-        return P.Message(ok and "Reading every listing's price..." or why)
+        return P.Banner(ok and "info" or "warn", ok and "Reading every listing's price..." or why)
     end
     local it = row and row.item
+    if action == "groupPrev" or action == "groupNext" then
+        s.duration = math.max(1, math.min(3, Duration() + (action == "groupPrev" and -1 or 1)))
+        PlaySound(SOUNDKIT and SOUNDKIT.U_CHAT_SCROLL_BUTTON or 1115)
+        if it then Sale(it).confirm = nil end
+        return
+    end
     if not it then return end
+    local sale = Sale(it)
     if action == "A" then
-        Look(it)
+        -- (the price in the boxes, with the pad or the keyboard)
+        P.EditMoney(W.price, sale.unit or 0, {
+            done = function(v) sale.unit, sale.touched, sale.confirm = math.max(1, v), true, nil end,
+        })
     elseif action == "hold" then
         Post(it)
     elseif action == "left" or action == "right" then
-        local p = Price(it)
-        if not p then return Look(it) end
-        local f = action == "left" and 0.95 or 1.05
-        p.unit = math.max(1, math.floor(p.unit * f + (action == "right" and 0.5 or 0)))
-        p.from = "yours"
-        confirm = nil
+        if not sale.unit then return end
+        local mult = (repeats or 0) > 20 and 10 or (repeats or 0) > 8 and 5 or 1
+        local step = Step(sale.unit) * mult
+        sale.unit = Round(math.max(1, sale.unit + (action == "right" and step or -step)))
+        sale.touched, sale.confirm = true, nil
+    elseif action == "X" then
+        local steps = { 1 }
+        for _, n in ipairs({ math.min(it.stack, it.total), it.total }) do
+            if n > steps[#steps] then steps[#steps + 1] = n end
+        end
+        local at = 1
+        for i, n in ipairs(steps) do if n <= Qty(it, sale) then at = i end end
+        sale.qty = steps[at % #steps + 1]
+        sale.confirm = nil
+    elseif action == "Y" then
+        local prices = PresetPrices(it, sale)
+        local have = {}
+        for _, p in ipairs(PRESETS) do if prices[p.key] then have[#have + 1] = p.key end end
+        if #have == 0 then return P.Message("No price known for it yet.") end
+        local at = 0
+        for i, k in ipairs(have) do if k == sale.preset then at = i end end
+        sale.touched = false
+        sale.chosen = have[at % #have + 1]
+        ApplyPreset(it, sale, sale.chosen)
+        sale.confirm = nil
     end
 end
+
+function T.Shown() wipe(sales) end
 
 local function Ago(sec)
     if sec < 3600 then return math.max(1, math.floor(sec / 60)) .. " min" end
@@ -264,26 +676,19 @@ local function Ago(sec)
 end
 
 function T.Status()
-    local s = IMF.DB("signet")
     local known, last = IMF.Prices.Count()
     local full = SG.Market.full
-    local prices
-    if full and full.state == "reading" then
-        prices = ("reading prices %d / %d"):format(full.done, full.total)
-    elseif full and full.state == "asking" then
-        prices = "asking for every listing..."
-    else
-        local wait = SG.Market.FullScanWait()
-        prices = ("%d prices known%s"):format(known, last and (" · full scan " .. Ago(time() - last) .. " ago") or "")
-            .. (wait > 0 and (" · next in " .. math.ceil(wait / 60) .. " min") or " · R3: scan all prices")
-    end
-    return ("Auctions last %s · undercut %d%% · %s"):format(DURATIONS[s.duration or 2], s.undercut or 1, prices)
+    if full and full.state == "reading" then return ("Reading prices: %d / %d"):format(full.done, full.total) end
+    if full and full.state == "asking" then return "Asking for every listing..." end
+    local wait = SG.Market.FullScanWait()
+    return ("%d prices known%s%s"):format(known, last and (" · full scan " .. Ago(time() - last) .. " ago") or "",
+        wait > 0 and (" · next full scan in " .. math.ceil(wait / 60) .. " min") or "")
 end
 
 function T.Legend()
-    local G = function(k) return IMF.Glyphs.Markup(k, 24) end
-    return ("%s Look up   %s%s Price   %s held: Post   %s Duration   %s Scan all prices   %s Close"):format(
-        G("PAD1"), G("PADDLEFT"), G("PADDRIGHT"), G("PAD1"), G("PAD3"), G("PADRSTICK"), G("PAD2"))
+    local G = function(k) return Glyph(k, 24) end
+    return ("%s Price   %s Hold: Post   %s Quantity   %s Preset   %s%s Duration   %s Scan prices   %s Back"):format(
+        G("PAD1"), G("PAD1"), G("PAD3"), G("PAD4"), G("PADLTRIGGER"), G("PADRTRIGGER"), G("PADRSTICK"), G("PAD2"))
 end
 
 local ev = CreateFrame("Frame")

@@ -70,6 +70,16 @@ end
 local ground = frame:CreateTexture(nil, "BACKGROUND")
 ground:SetAllPoints()
 ground:SetColorTexture(0.05, 0.04, 0.03, 0.92)
+-- (the stone the game's own framed windows use, tiled, over the dark: the
+-- auction window's look; when this client lacks it, the dark alone)
+local stone = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
+stone:SetAllPoints()
+if stone:SetTexture("Interface\\FrameGeneral\\UI-Background-Rock", "REPEAT", "REPEAT") == false then
+    stone:Hide()
+else
+    if stone.SetHorizTile then stone:SetHorizTile(true); stone:SetVertTile(true) end
+    stone:SetVertexColor(0.55, 0.52, 0.5, 1)
+end
 
 -- (the tabs, L1 and R1 at their sides)
 local tabsLine = CreateFrame("Frame", nil, frame)
@@ -84,13 +94,160 @@ local chips = CreateFrame("Frame", nil, frame)
 chips:SetPoint("TOPLEFT", tabsLine, "BOTTOMLEFT", 0, -2)
 chips:SetPoint("TOPRIGHT", tabsLine, "BOTTOMRIGHT", 0, -2)
 chips:SetHeight(70)
+---------------------------------------------------------------------------
+-- Money boxes: gold, silver, copper, each its coin after it; typed into with
+-- a keyboard (the mouse: click one), or set with the pad (P.EditMoney)
+---------------------------------------------------------------------------
+local COIN = { "Interface\\MoneyFrame\\UI-GoldIcon", "Interface\\MoneyFrame\\UI-SilverIcon",
+    "Interface\\MoneyFrame\\UI-CopperIcon" }
+local UNIT = { 10000, 100, 1 }
+function P.MoneyBoxes(parent)
+    local f = CreateFrame("Frame", nil, parent)
+    f:SetSize(196, 26)
+    f.boxes, f.edges, f.value = {}, {}, 0
+    local x = 0
+    for i = 1, 3 do
+        local w = i == 1 and 64 or 34
+        local edge = f:CreateTexture(nil, "BACKGROUND")
+        edge:SetColorTexture(0.45, 0.4, 0.3, 1)
+        edge:SetSize(w, 24)
+        edge:SetPoint("LEFT", f, "LEFT", x, 0)
+        local fill = f:CreateTexture(nil, "BORDER")
+        fill:SetColorTexture(0.02, 0.02, 0.02, 1)
+        fill:SetPoint("TOPLEFT", edge, "TOPLEFT", 1, -1)
+        fill:SetPoint("BOTTOMRIGHT", edge, "BOTTOMRIGHT", -1, 1)
+        local eb = CreateFrame("EditBox", nil, f)
+        eb:SetAllPoints(edge)
+        eb:SetAutoFocus(false)
+        if eb.SetNumeric then eb:SetNumeric(true) end
+        if eb.SetMaxLetters then eb:SetMaxLetters(i == 1 and 6 or 2) end
+        if eb.SetFontObject then eb:SetFontObject("GameFontHighlight") end
+        if eb.SetJustifyH then eb:SetJustifyH("RIGHT") end
+        if eb.SetTextInsets then eb:SetTextInsets(4, 5, 0, 0) end
+        eb:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+        eb:SetScript("OnEscapePressed", function(self) self.cancel = true; self:ClearFocus() end)
+        eb:SetScript("OnEditFocusLost", function(self)
+            if self.cancel then self.cancel = nil; f:Set(f.value) return end
+            local v = f:Read()
+            f:Set(v)
+            if f.onType then f.onType(v) end
+        end)
+        local coin = f:CreateTexture(nil, "ARTWORK")
+        coin:SetTexture(COIN[i])
+        coin:SetSize(14, 14)
+        coin:SetPoint("LEFT", edge, "RIGHT", 3, 0)
+        f.boxes[i], f.edges[i] = eb, edge
+        x = x + w + 22
+    end
+    f:SetWidth(x)
+    function f:Set(copper)
+        copper = math.max(0, math.floor(copper or 0))
+        f.value = copper
+        f.boxes[1]:SetText(tostring(math.floor(copper / 10000)))
+        f.boxes[2]:SetText(tostring(math.floor(copper / 100) % 100))
+        f.boxes[3]:SetText(tostring(copper % 100))
+    end
+    function f:Read()
+        local v = 0
+        for i = 1, 3 do v = v + (tonumber(f.boxes[i]:GetText() or "") or 0) * UNIT[i] end
+        return v
+    end
+    -- (the field the pad changes, marked gold; nil: none)
+    function f:Mark(i)
+        for n = 1, 3 do
+            if n == i then f.edges[n]:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 1)
+            else f.edges[n]:SetColorTexture(0.45, 0.4, 0.3, 1) end
+        end
+    end
+    function f:Dim(on) f:SetAlpha(on and 0.45 or 1) end
+    return f
+end
+
+-- The pad's money editor: up / down change the marked coin (held: faster),
+-- left / right pick gold, silver or copper, LB / RB ten at a time, A keeps
+-- it, B puts it back; X and Y can be the caller's (o.x, o.y: { label, fn })
+local edit
+P.editing = function() return edit end
+function P.EditMoney(boxes, copper, o)
+    edit = { boxes = boxes, value = copper or 0, start = copper or 0, field = 1, o = o or {}, n = 0 }
+    boxes:Set(edit.value)
+    boxes:Mark(1)
+    PlaySound(SOUNDKIT and SOUNDKIT.U_CHAT_SCROLL_BUTTON or 1115)
+    P.Render()
+end
+local function EndEdit(keep)
+    local e = edit
+    if not e then return end
+    edit = nil
+    e.boxes:Mark(nil)
+    if keep then
+        if e.o.done then e.o.done(e.value) end
+    else
+        e.boxes:Set(e.start)
+        if e.o.cancel then e.o.cancel() end
+    end
+    P.Render()
+end
+local function EditAction(action, repeats)
+    local e = edit
+    if action == "up" or action == "down" or action == "tabPrev" or action == "tabNext" then
+        local mult = (repeats or 0) > 20 and 10 or (repeats or 0) > 8 and 5 or 1
+        if action == "tabPrev" or action == "tabNext" then mult = 10 end
+        local dir = (action == "up" or action == "tabNext") and 1 or -1
+        e.value = math.max(0, math.min(99999999, e.value + dir * mult * UNIT[e.field]))
+        e.boxes:Set(e.value)
+        if e.o.live then e.o.live(e.value) end
+    elseif action == "left" or action == "right" then
+        e.field = math.max(1, math.min(3, e.field + (action == "left" and -1 or 1)))
+        e.boxes:Mark(e.field)
+    elseif action == "A" then
+        return EndEdit(true)
+    elseif action == "B" then
+        return EndEdit(false)
+    elseif (action == "X" or action == "Y") and e.o[action:lower()] then
+        local fn = e.o[action:lower()][2]
+        edit = nil
+        e.boxes:Mark(nil)
+        fn()
+    end
+    P.Render()
+end
+local function EditLegend()
+    local e = edit
+    local G = function(k) return Glyph(k, 22) end
+    local parts = {
+        G("PADDUP") .. G("PADDDOWN") .. " Change", G("PADDLEFT") .. G("PADDRIGHT") .. " Coin",
+        G("PADLSHOULDER") .. G("PADRSHOULDER") .. " By 10", G("PAD1") .. " Set",
+    }
+    if e.o.x then parts[#parts + 1] = G("PAD3") .. " " .. e.o.x[1] end
+    if e.o.y then parts[#parts + 1] = G("PAD4") .. " " .. e.o.y[1] end
+    parts[#parts + 1] = G("PAD2") .. " Cancel"
+    return table.concat(parts, "   ")
+end
+
+-- (the budget: its boxes, then what it is)
+local budgetLabel = Text(chips, 14)
+budgetLabel:SetPoint("TOPLEFT", 2, -6)
+budgetLabel:SetText("Budget")
+budgetLabel:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+local budgetBoxes = P.MoneyBoxes(chips)
+budgetBoxes:SetPoint("LEFT", budgetLabel, "RIGHT", 10, 0)
 local budgetText = Text(chips, 14)
-budgetText:SetPoint("TOPLEFT", 2, -2)
-budgetText:SetPoint("RIGHT", -2, 0)
+budgetText:SetPoint("LEFT", budgetBoxes, "RIGHT", 6, 0)
+budgetText:SetPoint("RIGHT", chips, "RIGHT", -2, 0)
 budgetText:SetJustifyH("LEFT")
 budgetText:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+-- (typed: a limit of your own)
+budgetBoxes.onType = function(v)
+    local s = IMF.DB("signet")
+    s.budget, s.limit = "limit", v / 10000
+    local tab = P.Current and P.Current()
+    if tab and tab.BudgetChanged then tab.BudgetChanged() end
+    P.Render()
+end
+P.budgetBoxes = budgetBoxes
 local profileText = Text(chips, 14)
-profileText:SetPoint("TOPLEFT", budgetText, "BOTTOMLEFT", 0, -5)
+profileText:SetPoint("TOPLEFT", budgetLabel, "BOTTOMLEFT", 0, -12)
 profileText:SetPoint("RIGHT", -2, 0)
 profileText:SetJustifyH("LEFT")
 local summaryText = Text(chips, 13)
@@ -101,9 +258,47 @@ summaryText:SetWordWrap(false)
 summaryText:SetTextColor(GREY[1], GREY[2], GREY[3])
 
 local list = NewFrame("Frame", nil, frame, "InsetFrameTemplate")
-list:SetPoint("TOPLEFT", chips, "BOTTOMLEFT", -4, -4)
-list:SetPoint("TOPRIGHT", chips, "BOTTOMRIGHT", 4, -4)
-list:SetPoint("BOTTOM", frame, "BOTTOM", 0, 112)
+-- (a tab's own pane on the right, for what the focused row needs: Sell's
+-- sale; the list then takes the left part)
+local pane = CreateFrame("Frame", nil, frame)
+pane:Hide()
+P.pane = pane
+local paneFor
+-- (where the list goes: under the chips, or under the tabs line when the
+-- tab has none; full width, or left of its pane)
+local function PlaceList(tab)
+    local noChips = tab and tab.chips == false
+    chips:SetShown(not noChips)
+    local above = noChips and tabsLine or chips
+    local w = tab and tab.paneWidth
+    list:ClearAllPoints()
+    list:SetPoint("TOPLEFT", above, "BOTTOMLEFT", -4, noChips and -8 or -4)
+    list:SetPoint("BOTTOM", frame, "BOTTOM", 0, 112)
+    if w then
+        list:SetPoint("RIGHT", frame, "RIGHT", -(PAD + w + 8), 0)
+        pane:ClearAllPoints()
+        pane:SetPoint("TOPLEFT", list, "TOPRIGHT", 8, 0)
+        pane:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -PAD, 112)
+        if paneFor ~= tab and tab.BuildPane then
+            if pane.built and pane.built ~= tab then pane.built.paneRoot:Hide() end
+            if not tab.paneRoot then
+                tab.paneRoot = CreateFrame("Frame", nil, pane)
+                tab.paneRoot:SetAllPoints()
+                tab.BuildPane(tab.paneRoot)
+            end
+            tab.paneRoot:Show()
+            pane.built = tab
+            paneFor = tab
+        end
+        pane:Show()
+    else
+        list:SetPoint("RIGHT", above, "RIGHT", 4, 0)
+        pane:Hide()
+        paneFor = nil
+    end
+end
+P.PlaceList = PlaceList
+PlaceList(nil)
 
 -- (the column headings, for tabs laid out as a table)
 local COLHEAD_H = 20
@@ -167,21 +362,40 @@ local function Row(i)
     r.badges = CreateFrame("Frame", nil, r)
     r.badges:SetSize(170, 20)
     -- (the picks: each a tag of its own, its own colour, bordered)
+    -- (a capsule, its round ends from IMF.PILL's halves: three pieces, so it
+    -- stretches without squashing the ends)
+    local function Capsule(owner, layer, sub, inset)
+        local c = {}
+        for i, tc in ipairs({ { 0, 0.25 }, { 0.25, 0.75 }, { 0.75, 1 } }) do
+            local t = owner:CreateTexture(nil, layer, nil, sub)
+            t:SetTexture(IMF.PILL)
+            t:SetTexCoord(tc[1], tc[2], 0, 1)
+            c[i] = t
+        end
+        c[1]:SetPoint("TOPLEFT", inset, -inset)
+        c[1]:SetPoint("BOTTOMLEFT", inset, inset)
+        c[3]:SetPoint("TOPRIGHT", -inset, -inset)
+        c[3]:SetPoint("BOTTOMRIGHT", -inset, inset)
+        c[2]:SetPoint("TOPLEFT", c[1], "TOPRIGHT")
+        c[2]:SetPoint("BOTTOMRIGHT", c[3], "BOTTOMLEFT")
+        function c.Size(h) local cap = (h - inset * 2) / 2; c[1]:SetWidth(cap); c[3]:SetWidth(cap) end
+        function c.Color(r, g, b, a) for i = 1, 3 do c[i]:SetVertexColor(r, g, b, a) end end
+        return c
+    end
     local function Pill(color, icon, iconColor)
         local pill = CreateFrame("Frame", nil, r.badges)
         pill:SetHeight(20)
-        local border = pill:CreateTexture(nil, "BACKGROUND")
-        border:SetAllPoints()
-        border:SetColorTexture(color[1], color[2], color[3], 0.95)
-        local fill = pill:CreateTexture(nil, "BORDER")
-        fill:SetPoint("TOPLEFT", 1, -1)
-        fill:SetPoint("BOTTOMRIGHT", -1, 1)
-        fill:SetColorTexture(color[1] * 0.22, color[2] * 0.22, color[3] * 0.22, 0.95)
+        local border = Capsule(pill, "BACKGROUND", 0, 0)
+        border.Size(20)
+        border.Color(color[1], color[2], color[3], 0.95)
+        local fill = Capsule(pill, "BACKGROUND", 1, 1)
+        fill.Size(20)
+        fill.Color(color[1] * 0.22, color[2] * 0.22, color[3] * 0.22, 1)
         pill.icon = pill:CreateTexture(nil, "ARTWORK")
         pill.icon:SetTexture(icon)
         if iconColor then pill.icon:SetVertexColor(iconColor[1], iconColor[2], iconColor[3]) end
         pill.icon:SetSize(12, 12)
-        pill.icon:SetPoint("LEFT", 5, 0)
+        pill.icon:SetPoint("LEFT", 6, 0)
         pill.text = Text(pill, 12)
         pill.text:SetPoint("LEFT", pill.icon, "RIGHT", 4, 0)
         pill.text:SetTextColor(color[1] * 0.5 + 0.5, color[2] * 0.5 + 0.5, color[3] * 0.5 + 0.5)
@@ -223,7 +437,7 @@ local function Badges(r, row, words)
             pill:ClearAllPoints()
             pill:SetPoint("LEFT", r.badges, "LEFT", x, 0)
             pill.text:SetText(words and k[3] or "")
-            local w = words and (pill.text:GetStringWidth() or 50) + 30 or 22
+            local w = words and (pill.text:GetStringWidth() or 50) + 34 or 24
             if not IMF.Number(w) then w = 80 end
             pill:SetWidth(w)
             pill:Show()
@@ -349,6 +563,47 @@ end
 
 function P.Message(text) state.message = text; P.Render() end
 
+-- A banner over the top of the list, for what must not be missed (a
+-- purchase's end): kind "ok" (green), "fail" (red), "warn" (amber), "info"
+-- (grey); it goes after a few seconds, or when the next one comes
+local banner = CreateFrame("Frame", nil, list)
+banner:SetPoint("TOPLEFT", list, "TOPLEFT", 4, -4)
+banner:SetPoint("RIGHT", frame, "RIGHT", -PAD - 4, 0)
+banner:SetHeight(34)
+banner:SetFrameLevel(list:GetFrameLevel() + 40)
+banner.edge = banner:CreateTexture(nil, "BACKGROUND")
+banner.edge:SetAllPoints()
+banner.fill = banner:CreateTexture(nil, "BORDER")
+banner.fill:SetPoint("TOPLEFT", 2, -2)
+banner.fill:SetPoint("BOTTOMRIGHT", -2, 2)
+banner.text = Text(banner, 15)
+banner.text:SetPoint("LEFT", 12, 0)
+banner.text:SetPoint("RIGHT", -12, 0)
+banner.text:SetJustifyH("LEFT")
+banner.text:SetWordWrap(false)
+banner:Hide()
+local BANNER = {
+    ok = { 0.25, 0.85, 0.35 }, fail = { 0.95, 0.3, 0.25 }, warn = { 1, 0.75, 0.2 }, info = { 0.7, 0.7, 0.7 },
+}
+function P.Banner(kind, text, seconds)
+    local c = BANNER[kind] or BANNER.info
+    banner.edge:SetColorTexture(c[1], c[2], c[3], 1)
+    banner.fill:SetColorTexture(c[1] * 0.18, c[2] * 0.18, c[3] * 0.18, 0.97)
+    banner.text:SetText(text)
+    banner.text:SetTextColor(c[1] * 0.4 + 0.6, c[2] * 0.4 + 0.6, c[3] * 0.4 + 0.6)
+    banner:Show()
+    local token = {}
+    banner.token = token
+    if C_Timer then
+        C_Timer.After(seconds or (kind == "fail" and 12 or kind == "info" and 20 or 7), function()
+            if banner.token == token then banner:Hide() end
+        end)
+    end
+    if kind == "ok" then PlaySound(SOUNDKIT and SOUNDKIT.LOOT_WINDOW_COIN_SOUND or 120)
+    elseif kind == "fail" then PlaySound(SOUNDKIT and SOUNDKIT.IG_PLAYER_INVITE_DECLINE or 882) end
+end
+function P.BannerText() return banner:IsShown() and banner.text:GetText() or nil end
+
 function P.Render()
     if not frame:IsShown() then return end
     local tab = Current()
@@ -366,7 +621,18 @@ function P.Render()
     tabText:SetText(Glyph("PADLSHOULDER", 28) .. "   " .. table.concat(parts, "     ") .. "   " .. Glyph("PADRSHOULDER", 28))
     -- chips
     local budget, words = SG.Budget()
-    budgetText:SetText(("Budget: %s · %s   %s"):format(budget and SG.Money(budget) or "any price", words, Glyph("PAD4", 24)))
+    local showBudget = tab.budget ~= false
+    budgetLabel:SetShown(showBudget)
+    budgetBoxes:SetShown(showBudget)
+    budgetText:SetShown(showBudget)
+    if showBudget and not (edit and edit.boxes == budgetBoxes) then
+        budgetBoxes:Set(budget or 0)
+        budgetBoxes:Dim(budget == nil)
+        budgetText:SetText(("%s   %s Change"):format(budget and words or "Any price", Glyph("PAD4", 24)))
+    elseif edit and edit.boxes == budgetBoxes then
+        budgetBoxes:Dim(false)
+        budgetText:SetText("Setting your limit")
+    end
     if tab.profile then
         profileText:SetText(("For: %s   %s"):format(SG.Profile().label, Glyph("PADBACK", 24)))
         profileText:Show()
@@ -374,6 +640,7 @@ function P.Render()
         profileText:Hide()
     end
     summaryText:SetText(tab.Summary and tab.Summary() or "")
+    PlaceList(tab)
     -- rows
     local filtering = state.filters and tab.Filters ~= nil
     local layout = not filtering and Layout(tab) or nil
@@ -546,14 +813,20 @@ function P.Render()
         end
     end
     local focusedRow = rows[state.focus]
-    local d = focusedRow and Selectable(focusedRow) and focusedRow.detail
+    -- (what it changes, as a line: only when the game's tooltip, which shows
+    -- the same comparison, is off)
+    local d = not P.TipOn() and focusedRow and Selectable(focusedRow) and focusedRow.detail
     if type(d) == "function" then
         local ok, text = pcall(d)
         d = ok and text or ""
     end
     detail:SetText(d or "")
     status:SetText(state.message or (tab.Status and tab.Status()) or "")
-    legend:SetText(tab.Legend and tab.Legend() or "")
+    legend:SetText(edit and EditLegend() or (tab.Legend and tab.Legend()) or "")
+    if tab.paneWidth and tab.DrawPane then
+        local ok, err = pcall(tab.DrawPane, P.Focused())
+        if not ok and IMF.LogError then IMF.LogError("Signet pane", err) end
+    end
     P.Tooltip()
 end
 
@@ -562,10 +835,16 @@ function P.Focused() return state.rows[state.focus] end
 -- The game's tooltip: only while the mouse is on a row, or asked for (a
 -- tab's toggle: P.tip), and beside the window on its roomier side, never
 -- over the list
-P.tip = false
+-- (on by default, a setting; D-pad right turns it off and on)
+function P.TipOn() return IMF.DB("signet").tooltip ~= false end
+function P.ToggleTip()
+    local s = IMF.DB("signet")
+    s.tooltip = not P.TipOn()
+    P.Render()
+end
 function P.Tooltip()
     local row = P.Focused()
-    if not (row and row.link and frame:IsShown() and (P.tip or P.mouseTip)) then
+    if not (row and row.link and frame:IsShown() and (P.TipOn() or P.mouseTip)) then
         if GameTooltip:GetOwner() == frame then GameTooltip:Hide() end
         return
     end
@@ -644,11 +923,18 @@ function P.Act(action)
         end
         if action ~= "Y" and action ~= "BACK" then return P.Render() end
     end
-    if action == "Y" then
-        SG.NextBudget()
-        PlaySound(SOUNDKIT and SOUNDKIT.U_CHAT_SCROLL_BUTTON or 1115)
-        if tab.BudgetChanged then tab.BudgetChanged() end
-        return P.Render()
+    if action == "Y" and tab.budget ~= false then
+        -- (the budget: set with the pad; X what you carry, Y any price)
+        local function changed()
+            if tab.BudgetChanged then tab.BudgetChanged() end
+            P.Render()
+        end
+        local s = IMF.DB("signet")
+        return P.EditMoney(budgetBoxes, SG.Budget() or 0, {
+            done = function(v) s.budget, s.limit = "limit", v / 10000; changed() end,
+            x = { "What you carry", function() s.budget = "carry"; changed() end },
+            y = { "Any price", function() s.budget = "none"; changed() end },
+        })
     elseif action == "BACK" and tab.profile then
         SG.NextProfile()
         if tab.ProfileChanged then tab.ProfileChanged() end
@@ -693,10 +979,14 @@ end
 
 local function PressA(down)
     local row = P.Focused()
+    local tab = Current()
     if down then
         if row and row.hold then
             hold = { start = GetTime(), index = state.focus, progress = 0 }
             holder:Show()
+            -- (a tab can start something as the hold begins: a commodity's
+            -- price asked, to be confirmed on the release)
+            if tab and tab.HoldStart then pcall(tab.HoldStart, row) end
         end
         return
     end
@@ -706,6 +996,7 @@ local function PressA(down)
         local index = hold.index
         EndHold()
         if full and index == state.focus then return P.Act("hold") end
+        if tab and tab.HoldCancel then pcall(tab.HoldCancel, row) end
         if not full then return P.Act("A") end
         return
     end
@@ -723,6 +1014,7 @@ local NAV = {
     UP = "up", DOWN = "down", LEFT = "left", RIGHT = "right", ENTER = "A",
 }
 local REPEAT = { up = true, down = true, left = true, right = true }
+-- (A goes to the money editor while it's up, not to the row's hold)
 local repeater = CreateFrame("Frame")
 repeater:Hide()
 local held
@@ -732,7 +1024,15 @@ local function CloseAH()
     if C_AuctionHouse and C_AuctionHouse.CloseAuctionHouse then pcall(C_AuctionHouse.CloseAuctionHouse) end
 end
 
-local function Do(action)
+local function Do(action, repeats)
+    if edit then return EditAction(action, repeats) end
+    -- (a tab can take a button for itself: Sell's triggers are its duration)
+    local tab = Current()
+    if tab and tab.keys and tab.keys[action] and not state.filters then
+        state.message = nil
+        if tab.Act then tab.Act(P.Focused(), action, repeats) end
+        return P.Render()
+    end
     if action == "up" then Move(-1)
     elseif action == "down" then Move(1)
     elseif action == "groupPrev" then Jump(-1)
@@ -742,7 +1042,9 @@ local function Do(action)
     elseif action == "L3" then P.ToggleFilters()
     elseif action == "B" and state.filters then P.ToggleFilters()
     elseif action == "B" then
-        CloseAH()
+        -- (out of Signet, to the game's own tab under it: the window stays;
+        -- View brings Signet back, B there closes the window)
+        P.Close()
     else
         P.Act(action)
     end
@@ -752,7 +1054,8 @@ repeater:SetScript("OnUpdate", function()
     if not held then repeater:Hide() return end
     if GetTime() >= held.next then
         held.next = GetTime() + 0.09
-        Do(held.action)
+        held.n = (held.n or 0) + 1
+        Do(held.action, held.n)
     end
 end)
 
@@ -764,6 +1067,13 @@ for key, action in pairs(NAV) do
         b:SetSize(1, 1)
         b:RegisterForClicks("AnyDown", "AnyUp")
         b:SetScript("OnClick", function(_, _, down)
+            -- (A pressed in the money editor: its release is the editor's too,
+            -- not a press on the row under it)
+            if action == "A" and (edit or b.swallow) then
+                if down then b.swallow = true; Do("A")
+                else b.swallow = nil end
+                return
+            end
             if action == "A" then return PressA(down) end
             if not down then
                 if held and held.action == action then held = nil end
@@ -803,6 +1113,7 @@ local function Dock()
     frame:ClearAllPoints()
     chrome:Show()
     ground:Hide()
+    stone:Hide()
     tabsLine:SetPoint("TOPLEFT", PAD, -30)
     tabsLine:SetPoint("TOPRIGHT", -PAD, -30)
     P.anchor = frame
@@ -897,13 +1208,14 @@ local function MakeTab()
                 P.Open()
             end)
             tabButton:SetScript("OnShow", nil)
-            tabButton:SetText("Signet")
+            local label = "Signet " .. Glyph("PADBACK", 16)
+            tabButton:SetText(label)
             if not tabButton:GetFontString() then
                 -- (no template here: a label of our own)
                 local label = tabButton:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
                 label:SetPoint("CENTER", 0, 2)
                 tabButton:SetFontString(label)
-                tabButton:SetText("Signet")
+                tabButton:SetText("Signet " .. Glyph("PADBACK", 16))
             end
             local fs = tabButton:GetFontString()
             local tw = fs and fs:GetStringWidth() or 50
@@ -1002,6 +1314,28 @@ function P.Close()
     frame:Hide()
 end
 
+-- While the auction window is up without Signet: View (the pad's Back /
+-- Select button) brings Signet back, so the pad never gets stuck on the
+-- game's own tabs
+local opener = CreateFrame("Button", "ImmersedForeverSignetOpen", UIParent)
+opener:SetSize(1, 1)
+opener:RegisterForClicks("AnyDown")
+opener:SetScript("OnClick", function() P.Open() end)
+local function Opener()
+    if InCombatLockdown() then return end
+    ClearOverrideBindings(opener)
+    local s = IMF.DB("signet")
+    if s.enabled and SG.Market.IsOpen() and not frame:IsShown() then
+        SetOverrideBindingClick(opener, true, "PADBACK", opener:GetName())
+    end
+end
+P.Opener = Opener
+frame:HookScript("OnShow", Opener)
+frame:HookScript("OnHide", function()
+    edit = nil
+    if C_Timer then C_Timer.After(0, Opener) else Opener() end
+end)
+
 SG.Market.Listen(function(event)
     if event == "AUCTION_HOUSE_SHOW" then
         -- (a moment later: after the game's own setup, and other addons' tabs)
@@ -1011,8 +1345,10 @@ SG.Market.Listen(function(event)
             if Tabbed() then MakeTab() elseif tabButton then tabButton:Hide() end
             if s.openWithAH then P.Open() end
         end)
+        C_Timer.After(0.2, Opener)
     elseif event == "AUCTION_HOUSE_CLOSED" then
         frame:Hide()
+        if not InCombatLockdown() then ClearOverrideBindings(opener) end
     end
 end)
 

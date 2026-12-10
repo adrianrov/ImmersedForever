@@ -58,8 +58,10 @@ IMF.RegisterDefaults({
         enabled = true, x = 0, y = 0, placed = false, scale = 1.0, width = 300, align = "auto", hideGame = true,
         font = "friz", outline = "", showName = false, healthNumbers = true, healthPercent = true,
         showPower = true, powerNumbers = true, showXP = true, showPet = true,
-        -- your pet: "side" (beside you, on your health line), "below", "free"
-        petAt = "side", petWidth = 200,
+        -- your pet: "corner" (the bottom-left: petX / petY in from the
+        -- edges), "side" (beside you, on your health line), "below", "free"
+        -- (dragged); its width and size in every place
+        petAt = "corner", petWidth = 240, petScale = 1.3, petX = 30, petY = 30,
         debuffs = true, buffs = true, auraSize = 22, auraMax = 8,
         numberLabels = "short", xpText = "both", showRested = true,
         namePos = "top", nameFormat = "first",

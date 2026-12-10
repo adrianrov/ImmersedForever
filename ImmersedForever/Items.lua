@@ -22,10 +22,10 @@ IMF.RegisterDefaults({ items = { scoring = "auto", margin = 0, armorOnly = true 
 function IMF.ItemInfo(link)
     local get = C_Item and C_Item.GetItemInfo or _G.GetItemInfo
     if not (get and link) then return nil end
-    local ok, name, _, quality, _, minLevel, _, _, _, equipLoc, _, sell, classID, subclassID = pcall(get, link)
+    local ok, name, _, quality, _, minLevel, _, _, stack, equipLoc, _, sell, classID, subclassID = pcall(get, link)
     if not ok or not name then return nil end
     return { name = name, quality = quality, minLevel = minLevel, equipLoc = equipLoc, sell = sell,
-        classID = classID, subclassID = subclassID }
+        classID = classID, subclassID = subclassID, stack = stack }
 end
 
 local infos = {}   -- profile key -> link -> { stats, ilvl }
@@ -83,18 +83,18 @@ local DPS = "ITEM_MOD_DAMAGE_PER_SECOND_SHORT"
 local SCALES = {
     WARRIOR = { dps = 3, rdps = 0.5, str = 1, agi = 0.6, sta = 0.5, ap = 0.5, armor = 0.01, sec = 0.4 },
     WARRIOR_TANK = { dps = 1, sta = 1, str = 0.6, agi = 0.5, armor = 0.04, sec = 0.3 },
-    ROGUE = { dps = 3, rdps = 0.5, agi = 1, str = 0.5, sta = 0.4, ap = 0.5, sec = 0.4 },
-    HUNTER = { dps = 0.5, rdps = 3, agi = 1, int = 0.3, sta = 0.5, ap = 0.3, rap = 0.5, sec = 0.4 },
-    MAGE = { rdps = 1, int = 1, sp = 1, sta = 0.6, spi = 0.4, sec = 0.4 },
-    WARLOCK = { rdps = 1, int = 0.8, sp = 1, sta = 0.8, spi = 0.4, sec = 0.4 },
-    PRIEST = { rdps = 1, int = 1, sp = 0.9, heal = 0.6, spi = 0.8, sta = 0.5, sec = 0.4 },
-    PALADIN = { dps = 2.5, str = 1, int = 0.5, sta = 0.5, agi = 0.4, ap = 0.4, sec = 0.4 },
-    PALADIN_HEAL = { int = 1, heal = 0.8, sp = 0.4, spi = 0.4, sta = 0.4, sec = 0.4 },
+    ROGUE = { dps = 3, rdps = 0.5, agi = 1, str = 0.5, sta = 0.4, ap = 0.5, sec = 0.4, armor = 0.02 },
+    HUNTER = { dps = 0.5, rdps = 3, agi = 1, int = 0.3, sta = 0.5, ap = 0.3, rap = 0.5, sec = 0.4, armor = 0.02 },
+    MAGE = { rdps = 1, int = 1, sp = 1, sta = 0.6, spi = 0.4, sec = 0.4, armor = 0.02 },
+    WARLOCK = { rdps = 1, int = 0.8, sp = 1, sta = 0.8, spi = 0.4, sec = 0.4, armor = 0.02 },
+    PRIEST = { rdps = 1, int = 1, sp = 0.9, heal = 0.6, spi = 0.8, sta = 0.5, sec = 0.4, armor = 0.02 },
+    PALADIN = { dps = 2.5, str = 1, int = 0.5, sta = 0.5, agi = 0.4, ap = 0.4, sec = 0.4, armor = 0.02 },
+    PALADIN_HEAL = { int = 1, heal = 0.8, sp = 0.4, spi = 0.4, sta = 0.4, sec = 0.4, armor = 0.02 },
     PALADIN_TANK = { dps = 1, sta = 1, str = 0.6, int = 0.3, armor = 0.03, sec = 0.3 },
-    SHAMAN = { dps = 2.5, str = 0.8, agi = 0.7, int = 0.5, sta = 0.5, ap = 0.4, sec = 0.4 },
-    SHAMAN_CASTER = { int = 1, sp = 0.9, heal = 0.5, spi = 0.4, sta = 0.5, sec = 0.4 },
-    DRUID = { agi = 0.9, str = 0.9, sta = 0.6, ap = 0.4, int = 0.3, sec = 0.4 },
-    DRUID_CASTER = { int = 1, sp = 0.9, heal = 0.5, spi = 0.6, sta = 0.4, sec = 0.4 },
+    SHAMAN = { dps = 2.5, str = 0.8, agi = 0.7, int = 0.5, sta = 0.5, ap = 0.4, sec = 0.4, armor = 0.02 },
+    SHAMAN_CASTER = { int = 1, sp = 0.9, heal = 0.5, spi = 0.4, sta = 0.5, sec = 0.4, armor = 0.02 },
+    DRUID = { agi = 0.9, str = 0.9, sta = 0.6, ap = 0.4, int = 0.3, sec = 0.4, armor = 0.02 },
+    DRUID_CASTER = { int = 1, sp = 0.9, heal = 0.5, spi = 0.6, sta = 0.4, sec = 0.4, armor = 0.02 },
 }
 -- The talent tree with the most points, for the classes it changes
 local TREE_SCALE = {
@@ -198,7 +198,7 @@ local function Scale(p)
     local stat
     if p.me then _, stat = SpecID() end
     local primary = STAT_PRIMARY[stat] or "str"
-    return { [primary] = 1, sta = 0.5, sec = 0.4, dps = primary ~= "int" and 2.5 or 0, rdps = primary == "agi" and 1 or 0 }
+    return { [primary] = 1, sta = 0.5, sec = 0.4, dps = primary ~= "int" and 2.5 or 0, rdps = primary == "agi" and 1 or 0, armor = 0.02 }
 end
 
 -- The armour a profile wears at its level (now by default)
@@ -256,12 +256,16 @@ I.Info = Info
 
 -- The new item's value and the value of what it replaces, in one unit both
 -- sides share: weighted stats if both have them, else level
+-- (by stats when either side has any that count, the other counting 0:
+-- mixing stat scores with item levels made a plain armour piece look like
+-- a huge upgrade next to one with stats; by item level only when neither
+-- side has any)
 local function Values(new, olds)
     local mode = IMF.DB("items").scoring
     local useStats = mode == "stats"
     if mode == "auto" then
         useStats = new.stats ~= nil
-        for _, o in ipairs(olds) do if o.stats == nil then useStats = false end end
+        for _, o in ipairs(olds) do if o.stats ~= nil then useStats = true end end
     end
     local a, b = 0, 0
     if useStats then

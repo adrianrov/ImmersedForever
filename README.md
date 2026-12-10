@@ -103,6 +103,8 @@ for, R3 to search again, B to close the auction house.
 - **Prices of its own**: every search adds the lowest buyouts it sees to Immersed Forever's own price
   book, and R3 on Sell reads every listing's price (one full scan every 15 minutes). Auctionator's
   prices are used when it's installed; without it, nothing is missing.
+- **Consumables**: food, potions, elixirs, flasks, bandages and scrolls for your level, the
+  strongest you can use first; left / right sets how many, held A buys.
 - **Upgrades**: one search of what the character can wear (its armour type, cloaks, jewellery,
   its shields, relic and the weapons its class learns), scored by the core. A table: the item,
   its pick, its gain, its buyout, and what it **costs you** (the buyout less what a vendor pays
@@ -125,12 +127,16 @@ for, R3 to search again, B to close the auction house.
 - **Whom for**: you by default (your class and the talent tree with the most points). Your other
   characters are kept as they log in (class, level, talents, gear), and one more you describe in
   the settings (class, talent tree, level) for someone else's character.
-- **Sell**: what's worth more at the auction house (Satchel's verdict when installed, else the
-  core's simple one), priced from Auctionator less
-  your undercut (left / right change it), what you'd get after the house's cut and the deposit;
-  items with no price yet are looked up on the spot.
-- Signet never runs a full scan of its own: Auctionator's scans price things, and Signet's own
-  searches are small ones. Another addon's query in the middle of Signet's is waited out.
+- **Sell**: your sellable items on the left; on the right the sale of the one you're on: what's
+  listed now (looked up as you land on it), the quantity (X), the price each in gold, silver and
+  copper boxes (A to type, left / right to nudge), where it starts (Y: undercut the lowest, match
+  it, the usual price, your last price), the duration (LT / RT), the deposit and what you get.
+  Held A posts, never before the live prices are in. Defaults in the settings.
+- **Buying ends in a banner**: bought, not bought and why, or no answer (check your mail).
+- **Budget**: gold, silver and copper boxes, filled with what you carry; Y edits it with the pad.
+- **B** leaves Signet for the game's own tab (the window stays open); **View** brings it back.
+- Signet's own searches are small ones; its full price scan (R3 on Sell) is the game's, once every
+  15 minutes. Another addon's query in the middle of Signet's is waited out.
 
 ## The core: shared by every component
 
