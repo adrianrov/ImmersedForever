@@ -153,12 +153,22 @@ local function SpecID()
 end
 
 local function MainTree()
+    -- (a spec, where the game has one)
+    for _, f in ipairs({ _G.GetSpecialization, C_SpecializationInfo and C_SpecializationInfo.GetSpecialization,
+        _G.GetPrimaryTalentTree }) do
+        if type(f) == "function" then
+            local ok, v = pcall(f)
+            if ok and type(v) == "number" and v >= 1 and v <= 4 then return v end
+        end
+    end
+    -- (else the talent tab with the most points: in the active group)
     if not (GetNumTalentTabs and GetTalentTabInfo) then return nil end
+    local group = GetActiveTalentGroup and select(2, pcall(GetActiveTalentGroup)) or nil
     local best, bestPoints = nil, 0
     local ok, n = pcall(GetNumTalentTabs)
     for i = 1, (ok and type(n) == "number") and n or 0 do
         -- Classic: name, icon, points...; later clients: id, name, text, icon, points...
-        local info = { pcall(GetTalentTabInfo, i) }
+        local info = { pcall(GetTalentTabInfo, i, false, false, type(group) == "number" and group or nil) }
         if info[1] then
             local points = type(info[2]) == "number" and info[6] or info[4]
             if type(points) == "number" and points > bestPoints then best, bestPoints = i, points end
@@ -507,15 +517,23 @@ function I.Diff(link, p, at)
         for _, name in ipairs(STAT[key] or {}) do weightOf[name] = w end
     end
     weightOf[DPS] = (it and RANGED[it.equipLoc or ""]) and scale.rdps or scale.dps
-    local out, seen = {}, {}
+    local out, seen, seenLabel = {}, {}, {}
     local function add(k)
         if seen[k] then return end
         seen[k] = true
         local d = (IMF.Number(new[k]) and new[k] or 0) - (IMF.Number(old[k]) and old[k] or 0)
         if math.abs(d) >= 0.05 then
             local label = _G[k]
-            if type(label) ~= "string" then label = k:gsub("^ITEM_MOD_", ""):gsub("_SHORT$", ""):lower() end
-            out[#out + 1] = { name = label, delta = d, weight = weightOf[k] or 0, key = k }
+            if type(label) ~= "string" then
+                label = k:gsub("^ITEM_MOD_", ""):gsub("_SHORT$", ""):gsub("_NAME$", ""):gsub("_", " "):lower()
+                label = label:gsub("^%l", string.upper)
+            end
+            -- (the same stat under two names, as resistances come: once)
+            local norm = label:lower():gsub("%s", "")
+            if not seenLabel[norm] then
+                seenLabel[norm] = true
+                out[#out + 1] = { name = label, delta = d, weight = weightOf[k] or 0, key = k }
+            end
         end
     end
     for k in pairs(new) do add(k) end

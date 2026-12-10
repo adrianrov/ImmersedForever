@@ -446,8 +446,6 @@ function T.Summary()
     }
     if margin > 0 then parts[#parts + 1] = "from +" .. margin .. "%" end
     if s.valueBy == "cost" then parts[#parts + 1] = "value by what it costs you" end
-    local scale = ScaleLabel(p)
-    if scale then parts[#parts + 1] = "Pawn: " .. scale end
     local text = table.concat(parts, " · ")
     return text:sub(1, 1):upper() .. text:sub(2) .. "   " .. IMF.Glyphs.Markup("PADLSTICK", 20)
 end
@@ -482,6 +480,23 @@ function T.Filters()
         { text = "Levels below the character's", value = tostring(s.levelsBelow or 15) .. " (search again)",
             Change = function(dir) s.levelsBelow = Step(LEVELS, s.levelsBelow or 15, dir) end },
     }
+    -- (the talent tree: found, or chosen; Pawn's pick follows it)
+    local trees = SG.TREES[pr.profile.class or ""]
+    if trees then
+        local tree, chosen = SG.TreeOf(pr)
+        local found = pr.profile.tree
+        local options = { 0 }
+        for i = 1, #trees do options[#options + 1] = i end
+        local cur = chosen and tree or 0
+        list[#list + 1] = { text = "Talent tree (" .. (pr.label or "this character"):gsub(" %(.*$", "") .. ")",
+            value = chosen and trees[tree] or ("Found: " .. (trees[found or 0] or "none yet")),
+            Change = function(dir)
+                s.trees = s.trees or {}
+                s.trees[pr.key] = Step(options, cur, dir)
+                local key = pr.profile.key
+                if scans[key] then Rescore(key) end
+            end }
+    end
     local scales = U.PawnScales()
     if #scales > 0 then
         local names = { "" }

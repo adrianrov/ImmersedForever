@@ -27,7 +27,7 @@ IMF.RegisterDefaults({
         levelsBelow = 15, autoScan = true,
         -- filters: the least gain shown (%), Best deal by "price" or "cost"
         -- (what it costs you), a Pawn scale for each character ("" built in)
-        minGain = 0, valueBy = "price", pawnScales = {},
+        minGain = 0, valueBy = "price", pawnScales = {}, trees = {},
         customName = "Another character", customClass = "WARRIOR", customTree = 0, customLevel = 20,
         -- selling
         undercut = 1, duration = 3, noPrice = true,
@@ -204,9 +204,29 @@ local function AutoPawn(pr)
 end
 SG.AutoPawn = AutoPawn
 
+-- (a talent tree chosen for a profile in the filters: over the one found)
+function SG.TreeOf(pr)
+    local t = (IMF.DB("signet").trees or {})[pr.key]
+    if t and t > 0 then return t, true end
+    return pr.profile and pr.profile.tree, false
+end
+SG.TreeName = TreeName
+
 local function WithScale(pr)
-    local scale = pr and (IMF.DB("signet").pawnScales or {})[pr.key]
-    if scale == nil and pr then scale = AutoPawn(pr) end
+    if not pr then return pr end
+    local s = IMF.DB("signet")
+    local tree, chosen = SG.TreeOf(pr)
+    local base = pr
+    if chosen and tree ~= pr.profile.tree then
+        base = { key = pr.key, label = pr.label, profile = {} }
+        for k, v in pairs(pr.profile) do base.profile[k] = v end
+        base.profile.tree = tree
+        local name = TreeName(pr.profile.class, tree)
+        if name and pr.key == "me" then base.label = "You (" .. name .. ")" end
+    end
+    pr = base
+    local scale = (s.pawnScales or {})[pr.key]
+    if scale == nil then scale = AutoPawn(pr) end
     if not scale or scale == "" then return pr end
     local copy, prof = {}, {}
     for k, v in pairs(pr) do copy[k] = v end

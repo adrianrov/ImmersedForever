@@ -94,7 +94,7 @@ function T.Scan()
             P.Render()
         end)
     end
-    P.Message("Searching for consumables...")
+    if P.Current() == T then P.Message("Searching for consumables...") end
 end
 
 ---------------------------------------------------------------------------

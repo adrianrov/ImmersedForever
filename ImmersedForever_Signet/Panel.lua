@@ -634,7 +634,18 @@ function P.Render()
         budgetText:SetText("Setting your limit")
     end
     if tab.profile then
-        profileText:SetText(("For: %s   %s"):format(SG.Profile().label, Glyph("PADBACK", 24)))
+        -- (who, and what scores it: the tree and Pawn's scale; L3 changes them)
+        local pr = SG.Profile()
+        local scored = ""
+        if pr.profile.pawn then
+            local label = pr.profile.pawn
+            for _, sc in ipairs(IMF.Items.PawnScales and IMF.Items.PawnScales() or {}) do
+                if sc.name == pr.profile.pawn then label = sc.label end
+            end
+            scored = " · Pawn: " .. label
+        end
+        profileText:SetText(("For: %s%s   %s Who   %s Tree, scale"):format(pr.label, scored, Glyph("PADBACK", 24),
+            Glyph("PADLSTICK", 24)))
         profileText:Show()
     else
         profileText:Hide()
@@ -1274,8 +1285,12 @@ local function MakeTab()
         end
         -- (over the window's content: opaque, above whatever tab is showing)
         frame:SetParent(ah)
-        frame:SetFrameStrata(ah:GetFrameStrata())
-        frame:SetFrameLevel(ah:GetFrameLevel() + 60)
+        -- (a layer above the whole window: the game's Sell screen keeps
+        -- buttons at levels no offset reaches, and they drew over us)
+        local NEXT = { BACKGROUND = "LOW", LOW = "MEDIUM", MEDIUM = "HIGH", HIGH = "DIALOG", DIALOG = "FULLSCREEN",
+            FULLSCREEN = "FULLSCREEN_DIALOG" }
+        frame:SetFrameStrata(NEXT[ah:GetFrameStrata() or "HIGH"] or "DIALOG")
+        frame:SetFrameLevel(10)
         frame:SetScale(1)
         frame:ClearAllPoints()
         frame:SetPoint("TOPLEFT", ah, "TOPLEFT", 6, -26)

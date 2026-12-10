@@ -3,6 +3,12 @@
 From 1.0.0 the whole suite (the core and every component) has one version and one release.
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
+## 1.8.2
+- Signet: **the talent tree can be chosen** (L3, the filters: "Talent tree"), and Pawn's scale follows it. The tree couldn't be read in this client, so Pawn's pick fell back to its first scale for the class (a Combat rogue scored as Assassination). The tree is now read more ways (the game's spec, then the talent tab with the most points in the active group), and what's used shows on the "For" line: "For: You (Combat) · Pawn: Combat Forever", with the buttons that change them.
+- Signet's panel no longer has the game's Sell screen (the item slot, Create Auction, Buyout Mode) drawn over it after visiting that tab: it sits a layer above the whole auction window now.
+- The stat line names each stat once (resistances came under two names, one of them raw).
+- "Searching for consumables..." no longer shows on the Upgrades tab.
+
 ## 1.8.1
 - Signet's upgrade search no longer stops at the 500 cheapest items. The auction house sends results in pages; Signet asked for the next page at once, and when the auction house wasn't ready yet (usual, right after a page) it gave up and kept the first. It now waits for it, so a better dagger at 15s isn't missed because 500 cheaper things came first.
 - Items with random stats ("of the Boar", "of Healing") are scored and bought **variant by variant**. A link made from the auction house's item key loses the suffix in this client, so every variant looked like the plain item with the same score: they were merged into one row, the cheapest, and buying it bought that cheapest variant, whatever it was (a Curved Dagger of Healing for a rogue). Now each such item's listings are looked up after the search (the status line counts them), each variant is scored from its real link and listed under its own name, and holding A buys that very variant's listing.
