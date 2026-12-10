@@ -22,7 +22,9 @@ SOFTWARE.
 
 ---------------------------------------------------------------------------
 Portions of this software (the quest arrow's gem, the quest lookup, the
-nameplates and the cast bar's approach) are adapted from Improved Forever
+nameplates and the cast bar's approach, the recipe tables in
+ImmersedForever/Data/Recipes.lua, the item-verdict rules' order, the gear
+weights) are adapted from Improved Forever
 (https://github.com/markgravity/ImprovedForever), used under its MIT License:
 
 MIT License
@@ -73,3 +75,9 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+---
+
+QuestieDB (https://github.com/Questie/QuestieDB) is not part of this software: when the player
+has it installed, Immersed Forever reads it at runtime through its public API
+(GetLibQuestieDB). None of its data is copied here.

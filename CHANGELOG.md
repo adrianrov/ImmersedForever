@@ -3,6 +3,14 @@
 From 1.0.0 the whole suite (the core and every component) has one version and one release.
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
+## 1.4.0
+- Core, game data: the game's recipe tables are built in (what each profession makes things from, the recipes that teach them, the tools), and the character's professions are known. **QuestieDB** (it comes with Questie), when installed, is read live through its own API for the quests you can still pick up and where items come from; nothing of it is copied into this addon.
+- Core, gear scoring: moved out of Satchel so every component shares it (Satchel's arrows, Signet's upgrades), with its own **Gear scoring** settings page (your old Satchel settings carried over).
+- Core, **Sources**: what one component asks of another is answered by whichever addon is installed, set on the new Sources page (Automatic by default): auction prices (Auctionator, or vendor only) and what's junk or worth selling (Satchel's verdict, or the core's simple one: greys are junk, quest items and upgrades kept).
+- Core, **/imf report**: a text to share when something goes wrong: actions the game blocked (from any addon, with where and when), errors our components caught, versions, the other addons loaded. Shown to copy, and saved in the SavedVariables file. `/imf report clear` empties its log.
+- Signet no longer needs Satchel: alone it uses the core's scoring and simple verdict; with Satchel its Sell tab is smarter.
+- Satchel: items for quests you can still pick up are protected too (with QuestieDB: "Needed later for ..."), and so are reagents for your professions and recipes for them you don't know yet. Both are switches on its Quest items page.
+
 ## 1.3.0
 - New component: **Signet**, the auction house with the controller. It opens beside the game's auction window (never over it), with its own tab in the settings window. Needs Satchel.
   - Upgrades: one search for what the character can wear, scored by Satchel. In each slot the **Top pick** (the biggest gain within your budget, a gold diamond) and the **Best deal** (the most gain for each gold, a gold coin); one item can be both, in a badge area sized for both. Dimmed, the strongest beyond your budget. By slot, or all together sorted by gain, gain a gold or price (X).

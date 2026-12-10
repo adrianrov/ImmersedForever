@@ -20,19 +20,14 @@ function IMF.Satchel.Options(root, rootLayout)
     Checkbox(root, "satchel", "full", "Full bags helper", "When the bags are nearly full: what to throw away, marked.")
 
     -- Upgrade arrows
-    local cat = Page(root, "Upgrade arrows")
+    local cat, alayout = Page(root, "Upgrade arrows")
     Dropdown(cat, "satchel", "source", "Upgrades from", {
         { "auto", "Automatic (Pawn, else another upgrade addon, else Satchel)" },
         { "pawn", "Pawn" },
         { "builtin", "Satchel's own scoring" },
         { "none", "None (let another addon mark them)" } },
         "Pawn uses your Pawn scales. With Upgrade Scout or Cheap Upgrades, pick None or Automatic: they mark the bags themselves.")
-    Dropdown(cat, "satchel", "scoring", "Satchel's scoring by", {
-        { "auto", "Stats for your spec, else item level" },
-        { "stats", "Stats for your spec" },
-        { "ilvl", "Item level" } })
-    Slider(cat, "satchel", "margin", "Better by at least (%)", 0, 25, 1, "Small gains below this get no arrow.")
-    Checkbox(cat, "satchel", "armorOnly", "Only your armour type", "Plate for a warrior, cloth for a mage...")
+    Header(alayout, "How gear is scored (by stats or level, better by at least, your armour type): Immersed Forever's Gear scoring page.")
     Dropdown(cat, "satchel", "arrowColor", "Arrow colour", Colors("satchel", "arrowColor"))
     Slider(cat, "satchel", "arrowSize", "Arrow size", 10, 30, 1)
     Dropdown(cat, "satchel", "arrowCorner", "Arrow corner", {
@@ -59,6 +54,10 @@ function IMF.Satchel.Options(root, rootLayout)
     cat = Page(root, "Quest items")
     Checkbox(cat, "satchel", "questTips", "Say which quest needs it", 'An orange line on ordinary items a quest asks for: Needed for "Raptor Horns".')
     Checkbox(cat, "satchel", "questWarn", "Warn when one is sold", "With where to buy it back.")
+    Checkbox(cat, "satchel", "questLater", "Also for quests you can still pick up",
+        "Needs QuestieDB (it comes with Questie): the quests you haven't taken yet that ask for the item.")
+    Checkbox(cat, "satchel", "keepReagents", "Keep reagents and recipes for your professions",
+        "Never junk, sold or suggested: what your professions make things from, and recipes you don't know yet.")
 
     -- Merchants
     cat = Page(root, "Merchants")

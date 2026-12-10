@@ -3,8 +3,9 @@
 --   keep     marked "keep" by you; a quest's (Quest.lua: even if marked junk,
 --            while the quest needs it); a vendor won't buy it; a tool for a
 --            profession you have, or your class's, that nothing you carry
---            replaces (Tools.lua); an upgrade; a bag, reagent, ammunition,
---            quiver, quest item or key
+--            replaces (Tools.lua); a reagent for one of your professions, a
+--            recipe for one you don't know yet (the core's recipe data); an
+--            upgrade; a bag, reagent, ammunition, quiver, quest item or key
 --   junk     marked "junk" by you
 --   auction  worth clearly more at the auction house than at a vendor:
 --            Auctionator's price, less the house's 5% cut, at least
@@ -59,12 +60,11 @@ end
 ---------------------------------------------------------------------------
 -- Prices
 ---------------------------------------------------------------------------
+-- (the core's prices source: Auctionator when installed, its Sources page)
 function J.AuctionEach(link)
     if IMF.DB("satchel").prices == "vendor" then return nil end
-    local api = Auctionator and Auctionator.API and Auctionator.API.v1
-    if not (api and api.GetAuctionPriceByItemLink) then return nil end
-    local ok, p = pcall(api.GetAuctionPriceByItemLink, "Immersed Forever", link)
-    if ok and IMF.Number(p) and p > 0 then return p end
+    local p = IMF.Use("prices")
+    return p and p.Auction(link) or nil
 end
 
 ---------------------------------------------------------------------------
@@ -81,13 +81,24 @@ local function Verdict(e, it, info, ignoreMarks)
     local s = IMF.DB("satchel")
     local mark = not ignoreMarks and e.mark or nil
     if mark == "keep" then return "keep", "kept by you" end
-    local why = S.Quest.Reason(e.bag, e.slot, it.name)
+    local why = S.Quest.Reason(e.bag, e.slot, it.name, e.itemID)
     if why then return "keep", why end
     if info.hasNoValue or e.each <= 0 then return "keep", "a vendor won't buy it" end
     if mark == "junk" then return "junk", "marked by you" end
     -- (a tool: kept for your professions unless something you carry replaces it)
     local tool, toolWhy = S.Tools.Verdict(e.bag, e.slot, e.itemID, e.link)
     if tool == "keep" then return "keep", toolWhy end
+    -- (your professions: their reagents, and recipes for them you don't know yet)
+    if s.keepReagents and e.itemID then
+        local Game = IMF.Game
+        local line = Game.ReagentFor(e.itemID)
+        if line then return "keep", "a reagent for your " .. (Game.SkillName(line) or "profession") end
+        local teachLine, yours, spell = Game.Teaches(e.itemID)
+        if teachLine and yours then
+            local known = spell and IsPlayerSpell and IsPlayerSpell(spell)
+            if not known then return "keep", "a recipe for your " .. (Game.SkillName(teachLine) or "profession") end
+        end
+    end
     if not tool and S.Upgrades.IsUpgrade(e.bag, e.slot, e.link) then return "keep", "an upgrade" end
     if KEEP_CLASS[it.classID] then return "keep", "kept by its kind" end
     if e.ahEach and not info.isBound then
@@ -265,3 +276,11 @@ for _, e in ipairs({ "PLAYER_LEVEL_UP", "PLAYER_EQUIPMENT_CHANGED", "CHARACTER_P
 ev:SetScript("OnEvent", function() J.Changed() end)
 
 function J.Apply() wipe(cache) end
+
+-- Satchel answers the core's "verdict" service (Signet's Sell tab...)
+IMF.Provide("verdict", "satchel", {
+    name = "Satchel (smart junk, quests, professions)", order = 10,
+    Available = function() return IMF.DB("satchel").enabled end,
+    Judge = function(bag, slot) return J.Judge(bag, slot) end,
+    Bags = function(filter) return J.Bags(filter) end,
+})

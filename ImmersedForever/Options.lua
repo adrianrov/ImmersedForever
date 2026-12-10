@@ -188,6 +188,20 @@ function O.Build()
         "The colour of what's picked: the row, the tab, the section, the sliders and ticks.")
     Checkbox(wcat, "menu", "doubleStart", "Double-tap Start to open it", "Out of a fight.")
     Slider(wcat, "menu", "scale", "Window size", 0.7, 1.5, 0.05, nil, 2)
+    -- (gear scoring: shared by Satchel's arrows and Signet's searches)
+    local gcat, glayout = O.Page(root, "Gear scoring")
+    Header(glayout, "How every component scores gear: Satchel's arrows, Signet's upgrades.")
+    Dropdown(gcat, "items", "scoring", "Score by", {
+        { "auto", "Stats for your class and talents, else item level" },
+        { "stats", "Stats for your class and talents" }, { "ilvl", "Item level" } })
+    Slider(gcat, "items", "margin", "Better by at least (%)", 0, 25, 1, "Smaller gains don't count as upgrades.")
+    Checkbox(gcat, "items", "armorOnly", "Only your armour type", "Plate for a warrior from 40, cloth for a mage...")
+    -- (sources: which installed addon answers what the components ask)
+    local scat, slayout = O.Page(root, "Sources")
+    Header(slayout, "What the components ask for, and which installed addon answers. Automatic picks the best one there.")
+    Dropdown(scat, "services", "prices", "Auction prices", IMF.ProviderChoices("prices"))
+    Dropdown(scat, "services", "verdict", "What's junk, what's worth selling", IMF.ProviderChoices("verdict"))
+    Header(slayout, "Game data: the game's recipe tables, built in. QuestieDB, when installed, adds quests and where items come from. /imf report for a text to share when something's wrong.")
     -- (each component's tab: its switches on the main game page and its own
     -- general page here, then its pages)
     for _, c in ipairs(IMF.components) do

@@ -1,7 +1,9 @@
 -- Satchel: quest items protected. The game marks only quest-class items
 -- and quest starters; the items a quest asks you to collect (cloth, meat,
 -- ore...) are ordinary goods. Those are found by matching the item
--- objectives of your quest log by name, and then:
+-- objectives of your quest log by name, and (with QuestieDB installed: the
+-- core's game data) the quests you haven't taken yet but can still do, and
+-- then:
 --   never junk, never sold by Satchel, never a discard pick (Junk.lua);
 --   their tooltip says so, in orange: Needed for "Raptor Horns";
 --   sold to a merchant anyway: a warning, with where to buy it back.
@@ -77,8 +79,13 @@ local function Done(questID)
     return false
 end
 
--- Why a bag item is kept for a quest, or nil; second: the game says so itself
-function Q.Reason(bag, slot, name)
+-- Why a bag item (or an item, by id) is kept for a quest, or nil; second:
+-- the game says so itself
+function Q.Reason(bag, slot, name, itemID)
+    if bag and not itemID then
+        local info = C_Container.GetContainerItemInfo(bag, slot)
+        itemID = info and info.itemID
+    end
     if bag and C_Container.GetContainerItemQuestInfo then
         local ok, q = pcall(C_Container.GetContainerItemQuestInfo, bag, slot)
         if ok and type(q) == "table" then
@@ -88,6 +95,14 @@ function Q.Reason(bag, slot, name)
     end
     local title = Q.NeededFor(name)
     if title then return ('Needed for "%s"'):format(title), false end
+    -- (a quest not taken yet that asks for it: QuestieDB, when installed)
+    if IMF.DB("satchel").questLater and itemID then
+        local later = IMF.Game.QuestsNeeding(itemID)
+        if later[1] then
+            local qname = IMF.Game.QuestName(later[1])
+            return ('Needed later for "%s"%s'):format(qname or "a quest", #later > 1 and (" and " .. (#later - 1) .. " more") or ""), false
+        end
+    end
 end
 
 ---------------------------------------------------------------------------
@@ -114,7 +129,7 @@ local function OnTooltip(tooltip, data)
     local bag, slot = TipSlot(tooltip, itemID)
     local name = C_Item.GetItemNameByID and C_Item.GetItemNameByID(itemID)
     if s.questTips then
-        local why, gameSays = Q.Reason(bag, slot, name)
+        local why, gameSays = Q.Reason(bag, slot, name, itemID)
         if why and not gameSays then tooltip:AddLine(why, ORANGE[1], ORANGE[2], ORANGE[3], true) end
     end
     if s.junkTips and bag and S.Junk then

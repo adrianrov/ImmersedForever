@@ -1,5 +1,6 @@
 -- Signet's Sell tab: what's worth selling at the auction house, from your
--- bags, by Satchel's verdict:
+-- bags, by the core's verdict source (Satchel's when installed, else the
+-- core's simple one):
 --   Worth selling here  worth clearly more here than at a vendor (Satchel's
 --                       auction check: Auctionator's price, its thresholds)
 --   No price yet        what Auctionator hasn't priced (not bound, not junk,
@@ -10,7 +11,6 @@
 -- commodity, all you carry); the duration is X.
 local IMF = ImmersedForever
 local SG = IMF.Signet
-local S = IMF.Satchel
 local M, P = SG.Market, SG.Panel
 local T = { name = "Sell" }
 SG.Sell = T
@@ -42,7 +42,8 @@ end
 local function Items()
     local byID, order = {}, {}
     local s = IMF.DB("signet")
-    for _, e in ipairs(S.Junk.Bags()) do
+    local verdict = IMF.Use("verdict")
+    for _, e in ipairs(verdict and verdict.Bags() or {}) do
         local info = C_Container.GetContainerItemInfo(e.bag, e.slot)
         local wanted = e.verdict == "auction"
             or (s.noPrice and e.verdict == "vendor" and not e.ahEach and info and not info.isBound and e.quality >= 1)
@@ -64,7 +65,7 @@ local function Price(it)
     local p = prices[it.id]
     if p then return p end
     local s = IMF.DB("signet")
-    local a = it.ahEach or SG.AuctionatorPrice(it.link)
+    local a = it.ahEach or SG.AuctionPrice(it.link)
     if a then
         p = { unit = math.max(1, math.floor(a * (1 - (s.undercut or 1) / 100))), from = "auctionator" }
         prices[it.id] = p

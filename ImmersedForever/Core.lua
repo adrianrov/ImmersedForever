@@ -14,7 +14,7 @@ local ADDON = ...
 local IMF = {}
 _G.ImmersedForever = IMF
 IMF.name = ADDON or "ImmersedForever"
-IMF.version = "1.3.0"
+IMF.version = "1.4.0"
 
 ---------------------------------------------------------------------------
 -- Settings
@@ -294,6 +294,7 @@ function IMF.ApplyAll()
     for _, m in ipairs(IMF.modules) do
         if m.Apply then
             local ok, err = pcall(m.Apply)
+            if not ok and IMF.LogError then IMF.LogError(m.name or "a module", err) end
             if not ok then IMF.Print(m.name .. ": " .. tostring(err)) end
         end
     end
@@ -309,6 +310,7 @@ function IMF.Guard(label)
         if not ok then
             broken = true
             IMF.Print(label .. " stopped after an error: " .. tostring(err))
+            if IMF.LogError then IMF.LogError(label, err) end
         end
         return ok
     end

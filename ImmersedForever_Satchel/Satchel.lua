@@ -23,7 +23,7 @@ IMF.RegisterDefaults({
         smartJunk = true, junkIcons = true, auctionIcons = true, junkTips = true,
         auctionRatio = 2, auctionMin = 20, markKey = "PADLTRIGGER+PADLSTICK",
         -- quest items
-        questTips = true, questWarn = true,
+        questTips = true, questWarn = true, questLater = true, keepReagents = true,
         -- merchants
         sellJunk = true, repair = true, guildRepair = true, report = true, buybackSafe = true,
         -- clean-up
@@ -217,25 +217,10 @@ function S.Loaded(name)
     return ok and v and true or false
 end
 
-function S.Money(copper)
-    if type(copper) ~= "number" then return "?" end
-    local fn = (C_CurrencyInfo and C_CurrencyInfo.GetCoinTextureString) or _G.GetCoinTextureString
-    if fn then
-        local ok, s = pcall(fn, copper)
-        if ok and type(s) == "string" then return s end
-    end
-    return ("%dg %ds %dc"):format(copper / 10000, (copper / 100) % 100, copper % 100)
-end
+S.Money = IMF.Money
 
--- Item info that may still be loading: nil until the game has it
-function S.ItemInfo(link)
-    local get = C_Item and C_Item.GetItemInfo or _G.GetItemInfo
-    if not (get and link) then return nil end
-    local ok, name, _, quality, _, minLevel, _, _, _, equipLoc, _, sell, classID, subclassID = pcall(get, link)
-    if not ok or not name then return nil end
-    return { name = name, quality = quality, minLevel = minLevel, equipLoc = equipLoc, sell = sell,
-        classID = classID, subclassID = subclassID }
-end
+-- Item info that may still be loading (the core's)
+S.ItemInfo = IMF.ItemInfo
 
 -- (the game said it has an item's info now: redraw)
 local loader = CreateFrame("Frame")

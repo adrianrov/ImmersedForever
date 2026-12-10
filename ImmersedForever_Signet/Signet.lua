@@ -7,10 +7,11 @@
 --             from Auctionator's scans; hold A to post
 -- Prices come from Auctionator when it's installed (its scans, never a scan
 -- of ours competing with them for the server's limit) and from the live
--- searches the tabs make. Scoring is Satchel's (Pawn's when it's chosen).
--- Needs the core and Satchel.
+-- searches the tabs make. Gear is scored by the core (IMF.Items); what's
+-- worth selling is the core's "verdict" source: Satchel's when installed,
+-- else the core's simple one. Needs only the core.
 local IMF = ImmersedForever
-local S = IMF.Satchel
+local Items = IMF.Items
 
 local SG = IMF.Component({ key = "signet", title = "Signet", addon = "ImmersedForever_Signet",
     notes = "The auction house with the controller: upgrades within your budget, selling priced from Auctionator." })
@@ -34,7 +35,7 @@ IMF.RegisterDefaults({
 ---------------------------------------------------------------------------
 -- Money
 ---------------------------------------------------------------------------
-SG.Money = S.Money
+SG.Money = IMF.Money
 local GOLD = 10000
 
 -- The budget in copper, nil for none; its words
@@ -57,14 +58,11 @@ function SG.NextBudget()
     s.budget = MODES[i % #MODES + 1]
 end
 
--- Auctionator's price for an item, or nil
-function SG.AuctionatorPrice(link)
-    local api = Auctionator and Auctionator.API and Auctionator.API.v1
-    if not (api and link) then return nil end
-    local fn = api.GetAuctionPriceByItemLink
-    if not fn then return nil end
-    local ok, p = pcall(fn, "Immersed Forever Signet", link)
-    if ok and IMF.Number(p) and p > 0 then return p end
+-- The auction house price of an item from the prices source (Auctionator
+-- when installed: the core's Sources page), or nil
+function SG.AuctionPrice(link)
+    local p = IMF.Use("prices")
+    return p and link and p.Auction(link) or nil
 end
 
 ---------------------------------------------------------------------------
@@ -100,7 +98,7 @@ SG.MyKey = Me
 -- (this character, kept for when another of yours shops for it)
 local function Snapshot()
     local s = IMF.DB("signet")
-    local p = S.Upgrades.Me()
+    local p = Items.Me()
     if not p.class then return end
     local gear = {}
     for slot = 1, 18 do gear[slot] = GetInventoryItemLink("player", slot) end
@@ -119,7 +117,7 @@ end
 function SG.Profiles()
     local s = IMF.DB("signet")
     local list = {}
-    local me = S.Upgrades.Me()
+    local me = Items.Me()
     local tree = TreeName(me.class, me.tree)
     list[1] = { key = "me", label = "You" .. (tree and (" (" .. tree .. ")") or ""), profile = me }
     local others = {}

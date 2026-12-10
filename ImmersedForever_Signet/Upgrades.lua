@@ -1,6 +1,6 @@
 -- Signet's Upgrades tab: gear on the auction house that beats what the
 -- profile wears (you by default; an alt; a character you describe), within
--- the budget, scored by Satchel.
+-- the budget, scored by the core (IMF.Items: its Gear scoring page).
 --   One search: the profile's armour type, cloaks, jewellery and held items,
 --   its shields and relic, the weapons its class learns; from a few levels
 --   below it (levelsBelow) up to its level.
@@ -13,8 +13,7 @@
 --   checked again first, never above your money or your limit).
 local IMF = ImmersedForever
 local SG = IMF.Signet
-local S = IMF.Satchel
-local U = S.Upgrades
+local U = IMF.Items
 local M, P = SG.Market, SG.Panel
 local T = { name = "Upgrades", profile = true }
 SG.Upgrades = T
@@ -69,12 +68,12 @@ local function Rescore(key)
     local p
     for _, pr in ipairs(SG.Profiles()) do if pr.profile.key == key then p = pr.profile end end
     if not p then return end
-    local margin = (IMF.DB("satchel").margin or 0) / 100
+    local margin = (IMF.DB("items").margin or 0) / 100
     local out, waiting = {}, false
     for _, r in ipairs(sc.raw or {}) do
         local link = r.link
         local gain, at, empty, a, b = U.Gain(link, p)
-        if gain == nil and S.ItemInfo(link) == nil then
+        if gain == nil and IMF.ItemInfo(link) == nil then
             waiting = true
             if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, r.key.itemID) end
         elseif gain and a and b and (empty or (a - b > 0 and gain > margin)) then

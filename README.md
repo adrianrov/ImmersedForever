@@ -6,10 +6,10 @@ Like [Improved Forever](https://github.com/markgravity/ImprovedForever), it's a 
 
 | Component | Folder | What it does |
 |---|---|---|
-| **Immersed Forever** (core) | `ImmersedForever` | Settings page, button glyphs (PlayStation / Xbox / Switch / automatic), movers, `/imf`. Required; shows nothing by itself. |
+| **Immersed Forever** (core) | `ImmersedForever` | Settings window, button glyphs (PlayStation / Xbox / Switch / automatic), movers, gear scoring, game data (the game's recipes; quests from QuestieDB when installed), sources (which installed addon answers what), `/imf report`. Required; shows nothing by itself. |
 | **Immersed Forever: Lens** | `ImmersedForever_Lens` | The HUD: quest arrow, compass, cast bar, nameplates, target frame, player and pet frame, gamepad action bar, sidebar. Inspired by (and partly adapted from) Improved Forever: Immersion. |
 | **Immersed Forever: Satchel** | `ImmersedForever_Satchel` | Additions to the game's own bags: upgrade arrows (from Pawn or its own scoring), clean-up on a stick press, junk sold and gear repaired at merchants, and a helper that picks what to throw away when the bags fill up. |
-| **Immersed Forever: Signet** | `ImmersedForever_Signet` | The auction house with the controller, beside the game's own window: gear upgrades within your budget (Top pick and Best deal in each slot) for you, an alt or a friend's character, and selling what Satchel says is worth more there, priced from Auctionator's scans. Needs Satchel. |
+| **Immersed Forever: Signet** | `ImmersedForever_Signet` | The auction house with the controller, beside the game's own window: gear upgrades within your budget (Top pick and Best deal in each slot) for you, an alt or a friend's character, and selling what's worth more there, priced from Auctionator's scans. Works alone; Satchel makes its selling smarter. |
 
 Lens also has banners and notices (zone, level up, quest progress, skill ups), timer bars (breath, fatigue) and bubbles on the player frame under water. Parts of Lens are adapted from Improved Forever (MIT, markgravity).
 
@@ -79,9 +79,11 @@ Satchel adds to the game's bags and never replaces them; it only draws over the 
   gold coin instead.
 - **Mark junk from the pad**: with the bags open, **L2 + L3** on an item flips it between junk and
   not junk, remembered for the character (`/imf satchel why` says why an item is what it is).
-- **Quest items protected**: ordinary items a quest in your log asks for (cloth, meat...) are
-  never junk, never sold, never suggested; their tooltip says `Needed for "<quest>"`, and selling one
-  by hand warns you where to buy it back.
+- **Quest items protected**: ordinary items a quest in your log asks for (cloth, meat...), and with
+  QuestieDB installed the quests you can still pick up, are never junk, never sold, never
+  suggested; their tooltip says `Needed for "<quest>"` (or "Needed later for"), and selling one by
+  hand warns you where to buy it back.
+- **Professions**: their reagents, and recipes for them you don't know yet, are kept too.
 - **Clean-up**: press **L3** (the stick alone) while the bags are open for the game's own sort.
   The button and your free slots show over the bag window. With Improved Forever's own L3 clean-up
   on, Satchel leaves the press to it.
@@ -109,11 +111,28 @@ for, R3 to search again, B to close the auction house.
 - **Whom for**: you by default (your class and the talent tree with the most points). Your other
   characters are kept as they log in (class, level, talents, gear), and one more you describe in
   the settings (class, talent tree, level) for someone else's character.
-- **Sell**: what Satchel says is worth more at the auction house, priced from Auctionator less
+- **Sell**: what's worth more at the auction house (Satchel's verdict when installed, else the
+  core's simple one), priced from Auctionator less
   your undercut (left / right change it), what you'd get after the house's cut and the deposit;
   items with no price yet are looked up on the spot.
 - Signet never runs a full scan of its own: Auctionator's scans price things, and Signet's own
   searches are small ones. Another addon's query in the middle of Signet's is waited out.
+
+## The core: shared by every component
+
+- **Gear scoring** (its own settings page): how much better an item is than what a character
+  wears, for its class, talent tree and level. Satchel's arrows and Signet's upgrades both use it.
+- **Game data**: the game's recipe tables (built in): what your professions use, the recipes
+  that teach them, the tools. **QuestieDB** (it comes with Questie), when installed, is read live
+  for the quests you can still pick up and where items come from; nothing of it is copied into
+  this addon.
+- **Sources** (its own settings page): what one component asks of another (auction prices, what's
+  junk and what's worth selling) is answered by whichever addon is installed, Automatic picking
+  the best: Auctionator or vendor prices; Satchel's verdict or the core's simple one. Every
+  component stands on its own, and alternatives are a setting.
+- **/imf report**: a text to share when something goes wrong: actions the game blocked, errors our
+  components caught, versions, the other addons loaded. Shown to copy, and saved in
+  `ImmersedForever.lua` in your SavedVariables folder.
 
 ## Roadmap
 
@@ -147,7 +166,8 @@ both use that press.
 
 ## Reporting a problem
 
-Install **BugGrabber + BugSack**, reproduce the problem, open BugSack and paste the whole error. A
+Type `/imf report` and share what it shows (or the `report` part of `ImmersedForever.lua` in your
+SavedVariables folder). For a Lua error, **BugGrabber + BugSack** give the whole error too. A
 screenshot (Steam + R1) helps when something looks wrong.
 
 ## Known limits
@@ -169,7 +189,10 @@ its TOC. Through the shared `ImmersedForever` table it uses:
 - `IMF.Module(name)` with `.Apply()`: re-run whenever a setting changes.
 - `IMF.Command(words, fn, help)`, `IMF.ColorSettings{ ... }`, `IMF.OnLogin(fn)`.
 - Helpers: `IMF.DB`, `IMF.Fade`, `IMF.FadeFor`, `IMF.Place`, `IMF.Movable`, `IMF.Glyphs`, fonts and
-  colours.
+  colours, `IMF.Money`, `IMF.ItemInfo`.
+- Shared services: `IMF.Items` (gear scoring for any profile), `IMF.Game` (professions, recipes,
+  QuestieDB), `IMF.Provide(service, key, provider)` / `IMF.Use(service)` (prices, verdict),
+  `IMF.LogError(label, err)` for the report.
 
 **Releasing:** one version for the whole suite. Run `scripts/bump.sh <version>` (it sets `VERSION`,
 every TOC and the core's `IMF.version`), add a `## <version>` section to `CHANGELOG.md`, and push to

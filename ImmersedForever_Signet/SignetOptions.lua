@@ -31,7 +31,7 @@ function SG.Options(root, rootLayout)
     Slider(cat, "signet", "levelsBelow", "Search from this many levels below", 0, 60, 1,
         "Gear made for levels far below is rarely an upgrade; a smaller search is quicker.")
     Checkbox(cat, "signet", "autoScan", "Search as the auction house opens", "Off: R3 in the panel searches.")
-    Header(layout, "Better by at least a percent, and the armour rule, are Satchel's (its Upgrade arrows page).")
+    Header(layout, "How gear is scored (better by at least, the armour rule): Immersed Forever's Gear scoring page.")
 
     -- Another character
     cat, layout = Page(root, "Another character")
