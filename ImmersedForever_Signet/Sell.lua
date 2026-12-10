@@ -65,9 +65,10 @@ local function Price(it)
     local p = prices[it.id]
     if p then return p end
     local s = IMF.DB("signet")
-    local a = it.ahEach or SG.AuctionPrice(it.link)
+    local a, from = SG.AuctionPrice(it.link)
+    if not a and it.ahEach then a, from = it.ahEach, "auctionator" end
     if a then
-        p = { unit = math.max(1, math.floor(a * (1 - (s.undercut or 1) / 100))), from = "auctionator" }
+        p = { unit = math.max(1, math.floor(a * (1 - (s.undercut or 1) / 100))), from = from or "auctionator" }
         prices[it.id] = p
         return p
     end
@@ -89,7 +90,7 @@ local function Deposit(it, loc, qty, commodity)
     return ok and IMF.Number(v) and v or nil
 end
 
-local FROM = { auctionator = "Auctionator's price", listed = "lowest listed now", vendor = "nobody lists it: 3x vendor",
+local FROM = { auctionator = "Auctionator's price", own = "seen in Signet's scans", listed = "lowest listed now", vendor = "nobody lists it: 3x vendor",
     yours = "your price" }
 
 local function QualityColor(q)
@@ -204,7 +205,7 @@ local function Post(it)
     if needs then
         confirm = { id = it.id }
         return P.Message(("The price looks unusual to the auction house. Hold %s again to post anyway."):format(
-            IMF.Glyphs.Markup("PAD1", 16)))
+            IMF.Glyphs.Markup("PAD1", 20)))
     end
     T.posting = it
     P.Message("Posting " .. it.name .. "...")
@@ -232,8 +233,13 @@ function T.Act(row, action)
         s.duration = (s.duration or 2) % 3 + 1
         return P.Message("Auctions last " .. DURATIONS[s.duration] .. ".")
     elseif action == "R3" then
+        -- (every listing's price, into our own book: no Auctionator needed)
+        local ok, why = SG.Market.FullScan(function(n)
+            wipe(prices)
+            P.Message(("Prices read: %d listings."):format(n))
+        end)
         wipe(prices)
-        return
+        return P.Message(ok and "Reading every listing's price..." or why)
     end
     local it = row and row.item
     if not it then return end
@@ -251,13 +257,32 @@ function T.Act(row, action)
     end
 end
 
+local function Ago(sec)
+    if sec < 3600 then return math.max(1, math.floor(sec / 60)) .. " min" end
+    if sec < 86400 then return math.floor(sec / 3600) .. " h" end
+    return math.floor(sec / 86400) .. " days"
+end
+
 function T.Status()
-    return ("Auctions last %s · undercut %d%%"):format(DURATIONS[IMF.DB("signet").duration or 2], IMF.DB("signet").undercut or 1)
+    local s = IMF.DB("signet")
+    local known, last = IMF.Prices.Count()
+    local full = SG.Market.full
+    local prices
+    if full and full.state == "reading" then
+        prices = ("reading prices %d / %d"):format(full.done, full.total)
+    elseif full and full.state == "asking" then
+        prices = "asking for every listing..."
+    else
+        local wait = SG.Market.FullScanWait()
+        prices = ("%d prices known%s"):format(known, last and (" · full scan " .. Ago(time() - last) .. " ago") or "")
+            .. (wait > 0 and (" · next in " .. math.ceil(wait / 60) .. " min") or " · R3: scan all prices")
+    end
+    return ("Auctions last %s · undercut %d%% · %s"):format(DURATIONS[s.duration or 2], s.undercut or 1, prices)
 end
 
 function T.Legend()
-    local G = function(k) return IMF.Glyphs.Markup(k, 18) end
-    return ("%s Look up   %s%s Price   %s held: Post   %s Duration   %s Prices again   %s Close"):format(
+    local G = function(k) return IMF.Glyphs.Markup(k, 24) end
+    return ("%s Look up   %s%s Price   %s held: Post   %s Duration   %s Scan all prices   %s Close"):format(
         G("PAD1"), G("PADDLEFT"), G("PADDRIGHT"), G("PAD1"), G("PAD3"), G("PADRSTICK"), G("PAD2"))
 end
 

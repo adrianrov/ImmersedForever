@@ -124,9 +124,12 @@ local function ReadBrowse(job)
     local ok, list = pcall(AH.GetBrowseResults)
     list = ok and type(list) == "table" and list or {}
     local out = {}
+    job.session = job.session or IMF.Prices.Session()
     for _, r in ipairs(list) do
         if r.itemKey and IMF.Number(r.minPrice) then
             out[#out + 1] = { key = r.itemKey, price = r.minPrice, quantity = r.totalQuantity }
+            -- (every look at the market fills our own price book)
+            IMF.Prices.Record(r.itemKey.itemID, r.itemKey.itemSuffix, r.minPrice, job.session)
         end
     end
     job.results = out
@@ -166,6 +169,12 @@ local function ReadSearch(job)
                     link = r.itemLink, quantity = r.quantity, mine = r.containsOwnerItem }
             end
         end
+    end
+    -- (the cheapest of these, for our price book)
+    local session = IMF.Prices.Session()
+    for _, r in ipairs(out) do
+        local unit = r.unit or (IMF.Number(r.buyout) and r.buyout > 0 and r.buyout / math.max(1, r.quantity or 1))
+        if unit then IMF.Prices.Record(job.key.itemID, job.key.itemSuffix, math.floor(unit), session) end
     end
     job.results = out
     Finish(job, out)
@@ -209,6 +218,84 @@ end
 local listeners = {}
 -- fn(event, ...) for the panel and the tabs
 function M.Listen(fn) listeners[#listeners + 1] = fn end
+
+---------------------------------------------------------------------------
+-- A full scan: every listing at once (the game allows one every 15
+-- minutes), read a chunk a frame so the game never stutters; the lowest
+-- buyout of each item goes into the price book
+---------------------------------------------------------------------------
+local FULL_WAIT = 15 * 60
+local full = { state = "idle" }
+M.full = full
+local reader = CreateFrame("Frame")
+reader:Hide()
+
+function M.FullScanWait()
+    local _, last = IMF.Prices.Count()
+    local own = IMF.DB("signet").lastFullScan
+    last = math.max(last or 0, own or 0)
+    local left = last + FULL_WAIT - time()
+    return left > 0 and left or 0
+end
+
+function M.FullScan(onDone)
+    if not open then return false, "Open the auction house first." end
+    if not AH.ReplicateItems then return false, "This game's auction house has no full scan." end
+    if full.state ~= "idle" then return false, "Already scanning." end
+    local wait = M.FullScanWait()
+    if wait > 0 then return false, ("The game allows one every 15 minutes: %d:%02d to go."):format(wait / 60, wait % 60) end
+    full.state, full.onDone, full.done, full.total, full.at = "asking", onDone, 0, 0, GetTime()
+    local ok = pcall(AH.ReplicateItems)
+    if not ok then full.state = "idle" return false, "The auction house said no." end
+    IMF.DB("signet").lastFullScan = time()
+    Note("full scan asked")
+    return true
+end
+
+reader:SetScript("OnUpdate", function()
+    if full.state ~= "reading" then reader:Hide() return end
+    local stop = math.min(full.total, full.done + 800)
+    for i = full.done, stop - 1 do
+        local ok, _, _, count, _, _, _, _, _, _, buyout, _, _, _, _, _, _, itemID = pcall(AH.GetReplicateItemInfo, i)
+        if ok and IMF.Number(buyout) and buyout > 0 and IMF.Number(itemID) then
+            local suffix
+            if AH.GetReplicateItemLink then
+                local okL, link = pcall(AH.GetReplicateItemLink, i)
+                if okL and link then
+                    local _, sfx = IMF.Prices.Parse(link)
+                    suffix = sfx
+                end
+            end
+            IMF.Prices.Record(itemID, suffix, math.floor(buyout / math.max(1, IMF.Number(count) and count or 1)), full.session)
+        end
+    end
+    full.done = stop
+    local panel = SG.Panel
+    if panel and panel.frame and panel.frame:IsShown() then pcall(panel.Render) end
+    if full.done >= full.total then
+        full.state = "idle"
+        reader:Hide()
+        IMF.Prices.MarkFullScan(time())
+        Note(("full scan read: %d listings"):format(full.total))
+        if full.onDone then pcall(full.onDone, full.total) end
+    end
+end)
+
+local fullEv = CreateFrame("Frame")
+fullEv:RegisterEvent("REPLICATE_ITEM_LIST_UPDATE")
+fullEv:RegisterEvent("AUCTION_HOUSE_CLOSED")
+fullEv:SetScript("OnEvent", function(_, event)
+    if event == "AUCTION_HOUSE_CLOSED" then
+        if full.state ~= "idle" then full.state = "idle" end
+        return
+    end
+    if full.state ~= "asking" then return end
+    local ok, n = pcall(AH.GetNumReplicateItems)
+    full.total = ok and IMF.Number(n) and n or 0
+    full.done, full.session = 0, IMF.Prices.Session()
+    full.state = "reading"
+    reader:Show()
+end)
 
 ev:SetScript("OnEvent", function(_, event, arg)
     if event ~= "AUCTION_HOUSE_THROTTLED_SYSTEM_READY" then

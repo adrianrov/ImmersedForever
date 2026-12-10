@@ -335,7 +335,7 @@ local fold = {}   -- slot -> "all" | "folded" (nil: the first few)
 function T.Columns()
     return {
         { key = "name", title = "Item" },
-        { key = "pick", title = "Pick", width = 150, narrow = 34, justify = "LEFT", shortTitle = "" },
+        { key = "pick", title = "Pick", width = 180, narrow = 50, justify = "LEFT", shortTitle = "" },
         { key = "gain", title = "Gain", width = 62, narrow = 54 },
         { key = "price", title = "Buyout", width = 104, narrow = 92 },
         { key = "cost", title = "Costs you", width = 104, wide = true },
@@ -362,7 +362,7 @@ function T.Summary()
     local scale = ScaleLabel(p)
     if scale then parts[#parts + 1] = "Pawn: " .. scale end
     local text = table.concat(parts, " · ")
-    return text:sub(1, 1):upper() .. text:sub(2) .. "   " .. IMF.Glyphs.Markup("PADLSTICK", 14)
+    return text:sub(1, 1):upper() .. text:sub(2) .. "   " .. IMF.Glyphs.Markup("PADLSTICK", 20)
 end
 
 -- The filters (L3): { text, value, Change(dir) }
@@ -466,7 +466,9 @@ function T.Rows()
             elseif f == "all" or #within <= per then count = ("  |cffaaaaaa(%d)|r"):format(#within)
             else count = ("  |cffaaaaaa(%d of %d)|r"):format(per, #within) end
             rows[#rows + 1] = { kind = "header", text = SLOT_NAMES[slot] .. count, right = Worn(p, slot),
-                toggle = #within > 0, slot = slot }
+                toggle = #within > 0, slot = slot,
+                -- (a plus: there's more to show; a minus: A folds it)
+                more = f == "folded" or (f == nil and #within > per) }
             if done[slot] then
                 rows[#rows + 1] = { kind = "note", text = "Bought " .. done[slot] .. ": it's in your mailbox.", dim = true }
             end
@@ -512,7 +514,7 @@ local function Look(c, after)
         listing[c.ks] = { auctionID = best.auctionID, buyout = best.buyout, link = best.link, at = GetTime() }
         if best.link then c.link = best.link end
         c.price = best.buyout
-        P.Message(("Cheapest: %s. Hold %s to buy."):format(SG.Money(best.buyout), IMF.Glyphs.Markup("PAD1", 16)))
+        P.Message(("Cheapest: %s. Hold %s to buy."):format(SG.Money(best.buyout), IMF.Glyphs.Markup("PAD1", 20)))
         if after then after() end
     end)
 end
@@ -613,7 +615,7 @@ function T.Status()
 end
 
 function T.Legend()
-    local G = function(k) return IMF.Glyphs.Markup(k, 18) end
+    local G = function(k) return IMF.Glyphs.Markup(k, 24) end
     local row = P.Focused()
     local onHeader = row and row.kind == "header"
     return ("%s %s   %s held: Buy   %s View   %s Filters   %s Details   %s%s Slot   %s Search   %s Close"):format(

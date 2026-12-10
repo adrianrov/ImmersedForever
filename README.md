@@ -100,6 +100,9 @@ the pad: L1 / R1 the tabs, the D-pad to move, L2 / R2 to jump a slot, A to act, 
 buy or post (a bar fills; let go when it's full), D-pad right the tooltip, X the view, Y the budget, Back whom it shops
 for, R3 to search again, B to close the auction house.
 
+- **Prices of its own**: every search adds the lowest buyouts it sees to Immersed Forever's own price
+  book, and R3 on Sell reads every listing's price (one full scan every 15 minutes). Auctionator's
+  prices are used when it's installed; without it, nothing is missing.
 - **Upgrades**: one search of what the character can wear (its armour type, cloaks, jewellery,
   its shields, relic and the weapons its class learns), scored by the core. A table: the item,
   its pick, its gain, its buyout, and what it **costs you** (the buyout less what a vendor pays

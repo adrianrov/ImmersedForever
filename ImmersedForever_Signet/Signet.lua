@@ -71,9 +71,16 @@ end
 
 -- The auction house price of an item from the prices source (Auctionator
 -- when installed: the core's Sources page), or nil
+-- (a price, and whose it is: "auctionator", "own"...)
 function SG.AuctionPrice(link)
     local p = IMF.Use("prices")
-    return p and link and p.Auction(link) or nil
+    local v = p and link and p.Auction(link) or nil
+    if v then return v, p.key end
+    -- (the chosen source doesn't know it: our own book might)
+    if p and p.key ~= "own" and IMF.Prices then
+        local own = IMF.Prices.Get(link)
+        if own then return own, "own" end
+    end
 end
 
 ---------------------------------------------------------------------------

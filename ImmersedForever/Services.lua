@@ -8,7 +8,8 @@
 --   IMF.Providers(service) -> { { key, name, available } ... }
 -- The services, and what the core answers on its own:
 --   prices   Auction(link) -> a unit price or nil; Vendor(link)
---            core: Auctionator's prices (when installed), else vendor only
+--            core: Auctionator's prices (when installed), then its own (the
+--            lowest buyouts Signet has seen), else vendor only
 --   verdict  Judge(bag, slot) -> { verdict = "junk" | "auction" | "vendor" |
 --            "keep", why, link, itemID, name, quality, count, icon, each,
 --            value, ahEach, locked }; Bags(filter) -> entries
@@ -107,6 +108,124 @@ IMF.Provide("prices", "auctionator", {
     end,
     Vendor = Vendor,
 })
+---------------------------------------------------------------------------
+-- Immersed Forever's own prices: the lowest buyout seen for each item (per
+-- realm and faction), filled by whatever looks at the auction house (Signet:
+-- its searches, and a full scan of every listing). So nothing needs
+-- Auctionator to know what a thing sells for.
+--   IMF.Prices.Session()                 a new look at the market (its id)
+--   IMF.Prices.Record(itemID, suffix, unit, session)
+--       within one look: the lowest kept; a newer look replaces older ones
+--   IMF.Prices.Get(link or itemID) -> unit, seen (a time()) or nil
+--   IMF.Prices.Count() -> items known, the last full scan's time()
+---------------------------------------------------------------------------
+local Prices = {}
+IMF.Prices = Prices
+local KEEP_DAYS = 14
+
+local function RealmKey()
+    local realm = GetRealmName and GetRealmName() or "?"
+    local faction = UnitFactionGroup and UnitFactionGroup("player") or "?"
+    return realm .. "-" .. tostring(faction)
+end
+
+local function Book()
+    local db = _G.ImmersedForeverDB
+    if not db then return nil end
+    db.priceBook = db.priceBook or {}
+    local key = RealmKey()
+    db.priceBook[key] = db.priceBook[key] or { items = {}, count = 0 }
+    return db.priceBook[key]
+end
+
+-- (an item's id and random-suffix from a link: "item:id:enchant:g1:g2:g3:g4:suffix")
+function Prices.Parse(link)
+    if type(link) == "number" then return link, nil end
+    if type(link) ~= "string" then return nil end
+    local id, rest = link:match("item:(%d+):?([%-%d:]*)")
+    if not id then return nil end
+    local parts = {}
+    for v in (rest .. ":"):gmatch("([^:]*):") do parts[#parts + 1] = v end
+    local suffix = tonumber(parts[6] or "")
+    if suffix == 0 then suffix = nil end
+    return tonumber(id), suffix
+end
+
+local function Key(id, suffix)
+    if suffix and suffix ~= 0 then return id .. ":" .. suffix end
+    return tostring(id)
+end
+
+local lastSession = 0
+function Prices.Session()
+    local t = time()
+    if t <= lastSession then t = lastSession + 1 end
+    lastSession = t
+    return t
+end
+
+function Prices.Record(id, suffix, unit, session)
+    if not (IMF.Number(id) and IMF.Number(unit) and unit > 0) then return end
+    local book = Book()
+    if not book then return end
+    session = session or time()
+    local k = Key(id, suffix)
+    local e = book.items[k]
+    if not e then
+        book.items[k] = { unit, session }
+        book.count = (book.count or 0) + 1
+    elseif session > e[2] then
+        e[1], e[2] = unit, session
+    elseif session == e[2] and unit < e[1] then
+        e[1] = unit
+    end
+    -- (the plain item too: what a suffixed piece goes for, at the least)
+    if suffix and suffix ~= 0 then Prices.Record(id, nil, unit, session) end
+end
+
+function Prices.Get(link)
+    local book = Book()
+    if not book then return nil end
+    local id, suffix = Prices.Parse(link)
+    if not id then return nil end
+    local e = (suffix and book.items[Key(id, suffix)]) or book.items[Key(id)]
+    if not e then return nil end
+    if time() - e[2] > KEEP_DAYS * 86400 then return nil end
+    return e[1], e[2]
+end
+
+function Prices.Count()
+    local book = Book()
+    if not book then return 0, nil end
+    return book.count or 0, book.fullScan
+end
+
+function Prices.MarkFullScan(t)
+    local book = Book()
+    if book then book.fullScan = t or time() end
+end
+
+-- (prices older than a month: let go, at login)
+IMF.OnLogin(function()
+    local book = Book()
+    if not book then return end
+    local cut, n = time() - 2 * KEEP_DAYS * 86400, 0
+    for k, e in pairs(book.items) do
+        if e[2] < cut then book.items[k] = nil else n = n + 1 end
+    end
+    book.count = n
+end)
+
+IMF.Provide("prices", "own", {
+    name = "Immersed Forever's own (Signet's scans)", order = 20,
+    Available = function() return (Prices.Count()) > 0 end,
+    Auction = function(link)
+        local p = Prices.Get(link)
+        return p
+    end,
+    Vendor = Vendor,
+})
+
 IMF.Provide("prices", "vendor", {
     name = "Vendor prices only", order = 90,
     Auction = function() return nil end,

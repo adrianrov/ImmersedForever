@@ -406,7 +406,15 @@ IMF.UnitBlock = Block
 local you = Block.New(frame, 30, { lineH = 5, powerH = 3, xp = true, level = true, nameSize = 13, cast = true })
 local pet = Block.New(frame, 20, { lineH = 3, powerH = 2, nameSize = 11, pet = true, top = 14 })
 
-IMF.Movable(frame, "player", "You and your pet")
+IMF.Movable(frame, "player", "You")
+
+-- (your pet's own place, when it's free: dragged like the rest)
+local petHolder = CreateFrame("Frame", "ImmersedForeverPet", UIParent)
+petHolder:SetSize(200, 40)
+petHolder:SetFrameStrata("LOW")
+petHolder:Hide()
+IMF.Movable(petHolder, "pet", "Your pet")
+frame:HookScript("OnHide", function() petHolder:Hide() end)
 
 ---------------------------------------------------------------------------
 -- Flair: the heartbeat (the rim beating red when your health runs low) and
@@ -430,25 +438,57 @@ function IMF.LowHealthGlow(tile, size)
     local beat = CreateFrame("Frame", nil, tile)
     beat:SetAllPoints()
     beat:SetFrameLevel(math.max(0, tile:GetFrameLevel() - 1))
-    local glow = beat:CreateTexture(nil, "BACKGROUND")
-    glow:SetTexture(IMF.WHITE)
-    glow:SetPoint("CENTER")
-    glow:SetSize(size * 1.75, size * 1.75)
-    glow:SetRotation(math.pi / 4)
-    glow:SetBlendMode("ADD")
-    glow:SetVertexColor(1, 0.1, 0.1)
-    glow:SetAlpha(0)
-    local g = beat:CreateAnimationGroup()
+    -- (a soft glow: three diamonds, each larger and fainter, behind the
+    -- portrait; the holder carries what the health says, the pulse rides
+    -- on a frame of its own so the two never fight)
+    local pulse = CreateFrame("Frame", nil, beat)
+    pulse:SetAllPoints()
+    local glow = beat   -- (on/off: the holder's alpha)
+    local layers = {}
+    for i, k in ipairs({ { 1.35, 0.55 }, { 1.65, 0.3 }, { 2.0, 0.15 } }) do
+        local t = pulse:CreateTexture(nil, "BACKGROUND", nil, -i)
+        t:SetTexture(IMF.DIAMOND)
+        t:SetPoint("CENTER")
+        t:SetSize(size * k[1], size * k[1])
+        t:SetBlendMode("ADD")
+        t:SetVertexColor(1, 0.12, 0.08, k[2])
+        layers[i] = t
+    end
+    beat:SetAlpha(0)
+    -- (a slow breath: in and out, eased, with the glow swelling a little)
+    local g = pulse:CreateAnimationGroup()
     local up = g:CreateAnimation("Alpha")
-    up:SetFromAlpha(0.25)
+    up:SetFromAlpha(0.35)
     up:SetToAlpha(1)
-    up:SetDuration(0.25)
+    up:SetDuration(0.55)
     up:SetOrder(1)
+    up:SetSmoothing("IN_OUT")
+    local grow = g:CreateAnimation("Scale")
+    if grow.SetScaleFrom then
+        grow:SetScaleFrom(1, 1)
+        grow:SetScaleTo(1.12, 1.12)
+    else
+        grow:SetScale(1.12, 1.12)
+    end
+    grow:SetDuration(0.55)
+    grow:SetOrder(1)
+    grow:SetSmoothing("IN_OUT")
     local down = g:CreateAnimation("Alpha")
     down:SetFromAlpha(1)
-    down:SetToAlpha(0.25)
-    down:SetDuration(0.6)
+    down:SetToAlpha(0.35)
+    down:SetDuration(0.75)
     down:SetOrder(2)
+    down:SetSmoothing("IN_OUT")
+    local shrink = g:CreateAnimation("Scale")
+    if shrink.SetScaleFrom then
+        shrink:SetScaleFrom(1.12, 1.12)
+        shrink:SetScaleTo(1, 1)
+    else
+        shrink:SetScale(1 / 1.12, 1 / 1.12)
+    end
+    shrink:SetDuration(0.75)
+    shrink:SetOrder(2)
+    shrink:SetSmoothing("IN_OUT")
     g:SetLooping("REPEAT")
     g:Play()
     local hb = { glow = glow }
@@ -791,16 +831,43 @@ local function Refresh()
     local h = you.height
     local blockH = h
     if s.auraAt == "bottom" and side ~= "center" then h = h + #Listed(s) * (s.auraSize + 4) end
+    -- Your pet never changes your frame's size (it's placed by its centre:
+    -- growing it moved you). Beside you (the default): on your health line,
+    -- past the end nearest the screen's middle side, its diamond nearest
+    -- yours; under you; or wherever you drag it (free).
     local hasPet = s.showPet and Flag(UnitExists, "pet")
     pet.root:SetShown(hasPet and true or false)
+    local at = s.petAt or "side"
+    petHolder:SetShown(hasPet and at == "free" and true or false)
     if hasPet then
-        local pw = math.max(120, math.floor(W * 0.6))
-        pet:Layout(side, pw, s, 14)
+        local pw, petSide
+        local PET_TOP = 14
         pet.root:ClearAllPoints()
-        local x = side == "right" and (W - pw) or side == "center" and (W - pw) / 2 or 0
-        pet.root:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -(h + PET_GAP))
+        if at == "free" then
+            pw = math.max(140, math.min(260, s.petWidth or 200))
+            petSide = "left"
+            pet:Layout(petSide, pw, s, PET_TOP)
+            petHolder:SetSize(pw, pet.height)
+            pet.root:SetParent(petHolder)
+            pet.root:SetPoint("TOPLEFT", petHolder, "TOPLEFT")
+        elseif at == "below" then
+            pw = math.max(120, math.floor(W * 0.5))
+            petSide = side
+            pet:Layout(petSide, pw, s, PET_TOP)
+            pet.root:SetParent(frame)
+            local x = side == "right" and (W - pw) or side == "center" and (W - pw) / 2 or 0
+            pet.root:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -(h + PET_GAP))
+        else
+            pw = math.max(140, math.min(260, s.petWidth or 200))
+            petSide = side == "left" and "left" or "right"
+            pet:Layout(petSide, pw, s, PET_TOP)
+            pet.root:SetParent(frame)
+            -- (the two diamonds' centres on one line)
+            local dy = -(top + you.across / 2) + (PET_TOP + pet.across / 2)
+            if side == "left" then pet.root:SetPoint("TOPLEFT", frame, "TOPRIGHT", 18, dy)
+            else pet.root:SetPoint("TOPRIGHT", frame, "TOPLEFT", -18, dy) end
+        end
         pet:Refresh("pet", s)
-        h = h + PET_GAP + pet.height
     end
     frame:SetHeight(h)
     PlaceAuras(s, side, W, blockH, top)
@@ -863,6 +930,7 @@ function P.Apply()
     local s = IMF.DB("player")
     if not s.placed then DefaultPlace(s) end
     IMF.Place(frame, "player")
+    IMF.Place(petHolder, "pet")
     you.key, pet.key, frame.auraKey = nil, nil, nil
     since = STEP
     local on = s.enabled and true or false

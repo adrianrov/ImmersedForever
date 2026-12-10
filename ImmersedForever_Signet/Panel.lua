@@ -83,7 +83,7 @@ tabText:SetPoint("CENTER")
 local chips = CreateFrame("Frame", nil, frame)
 chips:SetPoint("TOPLEFT", tabsLine, "BOTTOMLEFT", 0, -2)
 chips:SetPoint("TOPRIGHT", tabsLine, "BOTTOMRIGHT", 0, -2)
-chips:SetHeight(58)
+chips:SetHeight(70)
 local budgetText = Text(chips, 14)
 budgetText:SetPoint("TOPLEFT", 2, -2)
 budgetText:SetPoint("RIGHT", -2, 0)
@@ -93,7 +93,7 @@ local profileText = Text(chips, 14)
 profileText:SetPoint("TOPLEFT", budgetText, "BOTTOMLEFT", 0, -5)
 profileText:SetPoint("RIGHT", -2, 0)
 profileText:SetJustifyH("LEFT")
-local summaryText = Text(chips, 12)
+local summaryText = Text(chips, 13)
 summaryText:SetPoint("TOPLEFT", profileText, "BOTTOMLEFT", 0, -5)
 summaryText:SetPoint("RIGHT", -2, 0)
 summaryText:SetJustifyH("LEFT")
@@ -103,7 +103,7 @@ summaryText:SetTextColor(GREY[1], GREY[2], GREY[3])
 local list = NewFrame("Frame", nil, frame, "InsetFrameTemplate")
 list:SetPoint("TOPLEFT", chips, "BOTTOMLEFT", -4, -4)
 list:SetPoint("TOPRIGHT", chips, "BOTTOMRIGHT", 4, -4)
-list:SetPoint("BOTTOM", frame, "BOTTOM", 0, 96)
+list:SetPoint("BOTTOM", frame, "BOTTOM", 0, 112)
 
 -- (the column headings, for tabs laid out as a table)
 local COLHEAD_H = 20
@@ -134,7 +134,7 @@ status:SetPoint("RIGHT", frame, "RIGHT", -PAD, 0)
 status:SetJustifyH("LEFT")
 status:SetTextColor(GREY[1], GREY[2], GREY[3])
 
-local legend = Text(foot, 13)
+local legend = Text(foot, 14)
 legend:SetPoint("BOTTOMLEFT", PAD, 10)
 legend:SetPoint("BOTTOMRIGHT", -PAD, 10)
 legend:SetJustifyH("LEFT")
@@ -165,16 +165,35 @@ local function Row(i)
     r.right = Text(r, 15)
     r.right:SetJustifyH("RIGHT")
     r.badges = CreateFrame("Frame", nil, r)
-    r.badges:SetSize(170, 16)
-    r.topIcon = r.badges:CreateTexture(nil, "ARTWORK")
-    r.topIcon:SetTexture(IMF.DIAMOND)
-    r.topIcon:SetVertexColor(GOLD[1], GOLD[2], GOLD[3])
-    r.topIcon:SetSize(12, 12)
-    r.dealIcon = r.badges:CreateTexture(nil, "ARTWORK")
-    r.dealIcon:SetTexture("Interface\\MoneyFrame\\UI-GoldIcon")
-    r.dealIcon:SetSize(13, 13)
-    r.badgeText = Text(r.badges, 12)
-    r.badgeText:SetJustifyH("LEFT")
+    r.badges:SetSize(170, 20)
+    -- (the picks: each a tag of its own, its own colour, bordered)
+    local function Pill(color, icon, iconColor)
+        local pill = CreateFrame("Frame", nil, r.badges)
+        pill:SetHeight(20)
+        local border = pill:CreateTexture(nil, "BACKGROUND")
+        border:SetAllPoints()
+        border:SetColorTexture(color[1], color[2], color[3], 0.95)
+        local fill = pill:CreateTexture(nil, "BORDER")
+        fill:SetPoint("TOPLEFT", 1, -1)
+        fill:SetPoint("BOTTOMRIGHT", -1, 1)
+        fill:SetColorTexture(color[1] * 0.22, color[2] * 0.22, color[3] * 0.22, 0.95)
+        pill.icon = pill:CreateTexture(nil, "ARTWORK")
+        pill.icon:SetTexture(icon)
+        if iconColor then pill.icon:SetVertexColor(iconColor[1], iconColor[2], iconColor[3]) end
+        pill.icon:SetSize(12, 12)
+        pill.icon:SetPoint("LEFT", 5, 0)
+        pill.text = Text(pill, 12)
+        pill.text:SetPoint("LEFT", pill.icon, "RIGHT", 4, 0)
+        pill.text:SetTextColor(color[1] * 0.5 + 0.5, color[2] * 0.5 + 0.5, color[3] * 0.5 + 0.5)
+        pill:Hide()
+        return pill
+    end
+    r.topPill = Pill(GOLD, IMF.DIAMOND, GOLD)
+    r.dealPill = Pill(GREEN, "Interface\\MoneyFrame\\UI-GoldIcon")
+    r.toggle = r:CreateTexture(nil, "ARTWORK")
+    r.toggle:SetSize(16, 16)
+    r.toggle:SetPoint("LEFT", 8, 0)
+    r.toggle:Hide()
     r.sub = Text(r, 12)
     r.sub:SetJustifyH("LEFT")
     r.sub:SetTextColor(GREY[1], GREY[2], GREY[3])
@@ -197,28 +216,21 @@ end
 -- (the picks: a diamond for the Top pick, a coin for the Best deal; with
 -- words where there's room, both fitting in the same space)
 local function Badges(r, row, words)
-    r.topIcon:Hide()
-    r.dealIcon:Hide()
-    r.badgeText:SetText("")
     local x = 0
-    if row.top then
-        r.topIcon:ClearAllPoints()
-        r.topIcon:SetPoint("LEFT", r.badges, "LEFT", x, 0)
-        r.topIcon:Show()
-        x = x + 15
-    end
-    if row.deal then
-        r.dealIcon:ClearAllPoints()
-        r.dealIcon:SetPoint("LEFT", r.badges, "LEFT", x, 0)
-        r.dealIcon:Show()
-        x = x + 16
-    end
-    if words and (row.top or row.deal) then
-        r.badgeText:ClearAllPoints()
-        r.badgeText:SetPoint("LEFT", r.badges, "LEFT", x + 2, 0)
-        r.badgeText:SetText(row.top and row.deal and "Top pick · Best deal" or row.top and "Top pick" or "Best deal")
-        local c = row.top and GOLD or GREEN
-        r.badgeText:SetTextColor(c[1], c[2], c[3])
+    for _, k in ipairs({ { "top", r.topPill, "Top pick" }, { "deal", r.dealPill, "Best deal" } }) do
+        local pill = k[2]
+        if row[k[1]] then
+            pill:ClearAllPoints()
+            pill:SetPoint("LEFT", r.badges, "LEFT", x, 0)
+            pill.text:SetText(words and k[3] or "")
+            local w = words and (pill.text:GetStringWidth() or 50) + 30 or 22
+            if not IMF.Number(w) then w = 80 end
+            pill:SetWidth(w)
+            pill:Show()
+            x = x + w + 4
+        else
+            pill:Hide()
+        end
     end
     return (row.top or row.deal) and true or false
 end
@@ -351,12 +363,12 @@ function P.Render()
             parts[#parts + 1] = "|cff999999" .. t.name .. "|r"
         end
     end
-    tabText:SetText(Glyph("PADLSHOULDER", 20) .. "   " .. table.concat(parts, "     ") .. "   " .. Glyph("PADRSHOULDER", 20))
+    tabText:SetText(Glyph("PADLSHOULDER", 28) .. "   " .. table.concat(parts, "     ") .. "   " .. Glyph("PADRSHOULDER", 28))
     -- chips
     local budget, words = SG.Budget()
-    budgetText:SetText(("Budget: %s · %s   %s"):format(budget and SG.Money(budget) or "any price", words, Glyph("PAD4", 16)))
+    budgetText:SetText(("Budget: %s · %s   %s"):format(budget and SG.Money(budget) or "any price", words, Glyph("PAD4", 24)))
     if tab.profile then
-        profileText:SetText(("For: %s   %s"):format(SG.Profile().label, Glyph("PADBACK", 16)))
+        profileText:SetText(("For: %s   %s"):format(SG.Profile().label, Glyph("PADBACK", 24)))
         profileText:Show()
     else
         profileText:Hide()
@@ -400,6 +412,7 @@ function P.Render()
         shown = Fit(rows, state.top, room, tabled)
     end
     local y = -4 - headH
+    local stripe = 0
     for i = 1, math.max(#pool, #shown) do
         local idx = shown[i]
         local row = idx and rows[idx]
@@ -415,6 +428,7 @@ function P.Render()
             r:SetHeight(hgt)
             y = y - hgt
             for _, c in pairs(r.cells) do c:Hide() end
+            r.toggle:Hide()
             r.icon:SetShown(row.icon ~= nil)
             r.icon:ClearAllPoints()
             r.icon:SetPoint("LEFT", 6, 0)
@@ -441,7 +455,7 @@ function P.Render()
                 for _, col in ipairs(layout.cols) do
                     if col.key == "pick" then
                         r.badges:SetPoint("RIGHT", r, "RIGHT", -col.x, 0)
-                        r.badges:SetSize(col.width, 16)
+                        r.badges:SetSize(col.width, 20)
                         badged = Badges(r, row, not layout.narrow)
                     else
                         local cell = Cell(r, col.key, 14)
@@ -464,7 +478,12 @@ function P.Render()
                     -- a header: one line, the group on the left, a note (what's
                     -- worn) on the right; an option: its name, its value
                     local option = row.kind == "option"
-                    r.name:SetPoint("LEFT", r, "LEFT", option and 16 or 8, 0)
+                    if header and row.toggle then
+                        r.toggle:SetTexture(row.more and "Interface\\Buttons\\UI-PlusButton-Up"
+                            or "Interface\\Buttons\\UI-MinusButton-Up")
+                        r.toggle:Show()
+                    end
+                    r.name:SetPoint("LEFT", r, "LEFT", option and 16 or (header and row.toggle) and 30 or 8, 0)
                     r.right:SetPoint("RIGHT", r, "RIGHT", -8, 0)
                     r.right:SetText(row.right or "")
                     if option then r.right:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
@@ -497,10 +516,10 @@ function P.Render()
                     r.name:SetPoint("RIGHT", r.right, "LEFT", -6, 0)
                     r.right:SetText(row.right or "")
                     r.badges:SetPoint("BOTTOMLEFT", r.icon, "BOTTOMRIGHT", 8, -2)
-                    r.badges:SetSize(170, 16)
+                    r.badges:SetSize(220, 20)
                     local badged = Badges(r, row, true)
                     r.badges:SetShown(badged)
-                    if badged then r.sub:SetPoint("LEFT", r.badgeText, "RIGHT", 8, 0)
+                    if badged then r.sub:SetPoint("LEFT", r.badges, "RIGHT", 8, 0)
                     elseif row.icon then r.sub:SetPoint("BOTTOMLEFT", r.icon, "BOTTOMRIGHT", 8, -2)
                     else r.sub:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -3) end
                     r.sub:SetText(row.sub or "")
@@ -509,14 +528,17 @@ function P.Render()
             end
             r:SetAlpha(row.dim and 0.55 or 1)
             local focused = idx == state.focus and Selectable(row)
+            -- (rows striped like a spreadsheet, counted from each header;
+            -- headers a warm colour of their own; the focus over both)
+            if header then stripe = 0 else stripe = stripe + 1 end
             if focused then
-                r.bg:SetColorTexture(accent[1], accent[2], accent[3], 0.22)
+                r.bg:SetColorTexture(accent[1], accent[2], accent[3], 0.32)
             elseif header then
-                r.bg:SetColorTexture(1, 1, 1, 0.06)
-            elseif i % 2 == 0 then
-                r.bg:SetColorTexture(1, 1, 1, 0.02)
+                r.bg:SetColorTexture(0.42, 0.29, 0.10, 0.55)
+            elseif stripe % 2 == 0 then
+                r.bg:SetColorTexture(1, 1, 1, 0.09)
             else
-                r.bg:SetColorTexture(1, 1, 1, 0)
+                r.bg:SetColorTexture(1, 1, 1, 0.025)
             end
             r:Show()
         elseif r then
@@ -833,19 +855,24 @@ local function PlaceTab()
     if not (ah and tabButton) then return end
     local bottom = ah:GetBottom()
     local last, lastRight
-    if bottom then
-        for _, child in ipairs({ ah:GetChildren() }) do
-            if child ~= tabButton and child.IsObjectType and child:IsObjectType("Button") and child:IsShown() then
-                local top, right, left = child:GetTop(), child:GetRight(), child:GetLeft()
-                local w, h = child:GetWidth() or 0, child:GetHeight() or 0
-                -- (a tab: hangs below the window's bottom edge, tab-sized)
-                if top and right and left and top <= bottom + 12 and top >= bottom - 20 and w >= 40 and w <= 220
-                    and h >= 16 and h <= 50 and (not lastRight or right > lastRight) then
-                    last, lastRight = child, right
+    -- (Auctionator keeps its tabs in a holder of its own: a few levels down)
+    local function Look(parent, depth)
+        for _, child in ipairs({ parent:GetChildren() }) do
+            if child ~= tabButton and child:IsShown() then
+                if child.IsObjectType and child:IsObjectType("Button") then
+                    local top, right, left = child:GetTop(), child:GetRight(), child:GetLeft()
+                    local w, h = child:GetWidth() or 0, child:GetHeight() or 0
+                    -- (a tab: hangs below the window's bottom edge, tab-sized)
+                    if top and right and left and top <= bottom + 14 and top >= bottom - 24 and w >= 40
+                        and w <= 240 and h >= 16 and h <= 50 and (not lastRight or right > lastRight) then
+                        last, lastRight = child, right
+                    end
                 end
+                if depth < 3 then Look(child, depth + 1) end
             end
         end
     end
+    if bottom then pcall(Look, ah, 1) end
     tabButton:ClearAllPoints()
     if last then tabButton:SetPoint("TOPLEFT", last, "TOPRIGHT", 2, 0)
     else tabButton:SetPoint("TOPLEFT", ah, "BOTTOMLEFT", 20, 2) end
@@ -900,13 +927,19 @@ local function MakeTab()
             end)
             ah:HookScript("OnHide", function() if InTabNow and InTabNow() then frame:Hide() end end)
             ah:HookScript("OnShow", function()
-                if C_Timer then C_Timer.After(1, PlaceTab) end
+                if C_Timer then
+                    C_Timer.After(0.5, PlaceTab)
+                    C_Timer.After(2, PlaceTab)
+                end
             end)
         end
         tabButton:Show()
         PlaceTab()
-        -- (once more a moment later: other addons add their tabs late)
-        if C_Timer then C_Timer.After(1, PlaceTab) end
+        -- (again a moment later: other addons add their tabs late)
+        if C_Timer then
+            C_Timer.After(0.5, PlaceTab)
+            C_Timer.After(2, PlaceTab)
+        end
         -- (over the window's content: opaque, above whatever tab is showing)
         frame:SetParent(ah)
         frame:SetFrameStrata(ah:GetFrameStrata())

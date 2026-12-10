@@ -3,6 +3,15 @@
 From 1.0.0 the whole suite (the core and every component) has one version and one release.
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
+## 1.7.0
+- Lens: your pet no longer moves you. The player frame is placed by its centre, and the pet was added to its height, so summoning one pushed you up and the pet off the bottom of the screen. Now the pet sits **beside you** by default: past the end of your frame, its diamond on the same line as yours, narrower (Your pet's width, 140 to 260). Or under you as before, or anywhere you drag it (Unlock).
+- Lens: the low-health warning **pulses** instead of flickering: a soft red glow (three layered diamonds) breathing in and out, eased, instead of a hard square snapping bright.
+- Signet: **Top pick** and **Best deal** are separate tags, each in its own colour (gold, green) with a border and a background; where it's narrow, just their icons, still apart.
+- Signet: rows are striped like a spreadsheet, slot headers have a warm colour of their own, and a **+ / −** on each header shows whether it has more to show or folds.
+- Signet: larger controller glyphs throughout the panel.
+- Signet: its tab now looks for tabs a few levels down (Auctionator keeps its own in a holder of their own) and goes after the right-most one.
+- **Prices without Auctionator.** Immersed Forever keeps its own price book: the lowest buyout of every item Signet sees, per realm and faction. Every Upgrades search and every lookup adds to it, and **R3 on Sell** reads every listing's price at once (the game allows one full scan every 15 minutes; read a chunk a frame, so no stutter). Sell, Satchel's verdicts and Signet use it when Auctionator isn't installed or doesn't know an item (the core's Sources page can pick it too). Prices over two weeks old aren't used; over a month, they're let go.
+
 ## 1.6.0
 - Signet's tab no longer hides under Auctionator's tabs: it goes after the right-most tab under the auction window, whoever added it, and looks again a moment after the window opens (other addons add theirs late).
 - **Only what you can afford**, by default: items beyond your budget are no longer listed unless you ask for them, and slots with nothing better are hidden (both switched on once for settings saved before).
