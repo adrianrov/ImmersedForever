@@ -706,12 +706,15 @@ local function Pips(pu)
         fade = since <= 0 and 1 or math.max(0, 1 - since / 0.6)
     end
     for n, p in ipairs(pips) do
-        p:SetAlpha(fade)
         local e = list[n]
-        if e and not picking then
+        if e and not picking and fade > 0 then
             local on, off = e.state == PAGE_ACTIVE, e.state == PAGE_DISABLED
             p:Show()
-            p:SetVertexColor(on and GOLD[1] or 0.6, on and GOLD[2] or 0.6, on and GOLD[3] or 0.6, on and 1 or (off and 0.3 or 0.75))
+            -- (a texture's vertex alpha and SetAlpha are the same value: the
+            -- fade goes into the colour, or the colour would undo it)
+            local a = (on and 1 or (off and 0.3 or 0.75)) * fade
+            p:SetVertexColor(on and GOLD[1] or 0.6, on and GOLD[2] or 0.6, on and GOLD[3] or 0.6, a)
+            p:SetAlpha(a)
             p:SetSize(on and 8 or 6, on and 8 or 6)
             p:ClearAllPoints()
             p:SetPoint("CENTER", holder, "TOP", (n - (#list + 1) / 2) * 12, -6)

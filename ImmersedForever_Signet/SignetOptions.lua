@@ -23,7 +23,7 @@ function SG.Options(root, rootLayout)
 
     -- Upgrades
     cat, layout = Page(root, "Upgrades")
-    Dropdown(cat, "signet", "view", "Show", { { "slots", "By slot" }, { "all", "All together" } }, "X in the panel switches it too.")
+    Dropdown(cat, "signet", "view", "Show", { { "slots", "By slot" }, { "mix", "Best mix within budget" }, { "all", "All together" } }, "X in the panel switches it too.")
     Dropdown(cat, "signet", "sort", "All together, sorted by", {
         { "gain", "Biggest gain" }, { "pergold", "Gain a gold" }, { "price", "Price" } })
     Slider(cat, "signet", "perSlot", "Items a slot", 1, 8, 1, "Its Best deal always shows too.")

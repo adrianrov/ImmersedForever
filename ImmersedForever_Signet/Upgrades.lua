@@ -5,9 +5,14 @@
 --   its shields and relic, the weapons its class learns; from a few levels
 --   below it (levelsBelow) up to its level.
 --   In each slot: the Top pick (the biggest gain within the budget), the
---   Best deal (the most gain for each gold), and, dimmed, the strongest
---   beyond the budget (what to save for).
---   By slot (the default) or all together, sorted by gain, gain a gold or
+--   Best deal (the most gain for each gold, among those giving at least a
+--   third of the Top pick's gain), and, dimmed, the strongest beyond the
+--   budget (what to save for). A slot folds: the first few, all, folded (A
+--   on its header).
+--   A table: the item, its pick, its gain, its buyout, and what it costs
+--   you (the buyout less what a vendor pays for the piece it replaces).
+--   By slot (the default), the best mix within the budget (the most gain
+--   it buys, one item a slot), or all together by gain, gain a gold or
 --   price (X).
 --   A on a row: its cheapest listing, looked up; A held: bought (the price
 --   checked again first, never above your money or your limit).
@@ -69,7 +74,7 @@ local function Rescore(key)
     for _, pr in ipairs(SG.Profiles()) do if pr.profile.key == key then p = pr.profile end end
     if not p then return end
     local margin = (IMF.DB("items").margin or 0) / 100
-    local out, waiting = {}, false
+    local out, waiting, seen = {}, false, {}
     for _, r in ipairs(sc.raw or {}) do
         local link = r.link
         local gain, at, empty, a, b = U.Gain(link, p)
@@ -78,9 +83,19 @@ local function Rescore(key)
             if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, r.key.itemID) end
         elseif gain and a and b and (empty or (a - b > 0 and gain > margin)) then
             local name, quality, icon = ItemData(link)
-            out[#out + 1] = { key = r.key, ks = M.KeyString(r.key), link = link, price = r.price, gain = gain,
-                at = GROUP[at] or at, empty = empty, a = a, b = b, points = a - b,
+            local c = { key = r.key, ks = M.KeyString(r.key), link = link, price = r.price, gain = gain,
+                at = GROUP[at] or at, slot = at, empty = empty, a = a, b = b, points = a - b,
                 name = name or ("item " .. r.key.itemID), quality = quality, icon = icon }
+            -- (the same item and score listed under more than one key:
+            -- only the cheapest)
+            local same = c.name .. ":" .. math.floor(c.a * 10 + 0.5) .. ":" .. c.at
+            local was = seen[same]
+            if not was then
+                seen[same] = c
+                out[#out + 1] = c
+            elseif c.price < was.price then
+                for k, v in pairs(c) do was[k] = v end
+            end
         end
     end
     sc.results = out
@@ -142,6 +157,10 @@ end)
 ---------------------------------------------------------------------------
 -- The picks
 ---------------------------------------------------------------------------
+-- Gain for each gold spent (a price under a gold counts as what it is, not
+-- as a whole gold: a 50 silver upgrade gives twice its gain per gold)
+local function PerGold(c) return c.points / math.max(c.price, 1) * GOLD end
+
 local function Groups(results, budget)
     local groups = {}
     for _, c in ipairs(results) do
@@ -157,10 +176,15 @@ local function Groups(results, budget)
         end)
         local top = g.within[1]
         if top then top.top = true end
+        -- (the Best deal: the most gain a gold among those giving at least a
+        -- third of the Top pick's gain, so a crumb of a gain never wins it)
         local deal, best
+        local floor = top and top.points / 3 or 0
         for _, c in ipairs(g.within) do
-            local per = c.points / math.max(1, c.price / GOLD)
-            if not best or per > best then deal, best = c, per end
+            if c.points >= floor then
+                local per = PerGold(c)
+                if not best or per > best then deal, best = c, per end
+            end
         end
         if deal then deal.deal = true end
         g.dealC = deal
@@ -173,11 +197,61 @@ local function Groups(results, budget)
     return groups
 end
 
-local function Worn(p, slot)
-    local names = {}
+-- The most gain the budget buys, one item a slot at most: a knapsack over
+-- the slots (the money in steps, a few hundred of them)
+local function BestMix(groups, budget)
+    local slots = {}
+    for _, slot in ipairs(SLOT_ORDER) do
+        local g = groups[slot]
+        if g and #g.within > 0 then slots[#slots + 1] = g.within end
+    end
+    if not budget then
+        local out, total = {}, 0
+        for _, list in ipairs(slots) do out[#out + 1] = list[1]; total = total + list[1].price end
+        return out, total
+    end
+    local STEPS = 300
+    local unit = math.max(1, budget / STEPS)
+    local best = { [0] = { points = 0, picks = {} } }
+    for _, list in ipairs(slots) do
+        local nextBest = {}
+        for spent, st in pairs(best) do
+            if not nextBest[spent] or nextBest[spent].points < st.points then nextBest[spent] = st end
+            for _, c in ipairs(list) do
+                local cost = math.ceil(c.price / unit)
+                local to = spent + cost
+                if to <= STEPS then
+                    local pts = st.points + c.points
+                    if not nextBest[to] or nextBest[to].points < pts then
+                        local picks = { (unpack or table.unpack)(st.picks) }
+                        picks[#picks + 1] = c
+                        nextBest[to] = { points = pts, picks = picks }
+                    end
+                end
+            end
+        end
+        best = nextBest
+    end
+    local top
+    for _, st in pairs(best) do if not top or st.points > top.points then top = st end end
+    local total = 0
+    for _, c in ipairs(top and top.picks or {}) do total = total + c.price end
+    return top and top.picks or {}, total
+end
+
+local function WornLinks(p, slot)
+    local links = {}
     for _, s in ipairs(slot == 11 and { 11, 12 } or slot == 13 and { 13, 14 } or { slot }) do
         local link = U.Gear(p, s)
-        local name = link and ItemData(link)
+        if link then links[#links + 1] = link end
+    end
+    return links
+end
+
+local function Worn(p, slot)
+    local names = {}
+    for _, link in ipairs(WornLinks(p, slot)) do
+        local name = ItemData(link)
         if name then names[#names + 1] = name end
     end
     if #names == 0 then return p.me and "nothing worn" or (p.gear and next(p.gear) and "nothing worn" or "gear unknown") end
@@ -190,20 +264,89 @@ local function QualityColor(q)
     return { 1, 1, 1 }
 end
 
-local function ItemRow(c, slotName)
-    local per = (not c.empty and c.price > 0) and (c.gain * 100) / (c.price / GOLD) or nil
+-- What it costs you: the buyout, less what a vendor pays for the piece it
+-- replaces (sold once the new one's on)
+local function CostsYou(c, p)
+    local worn = c.slot and U.Gear(p, c.slot)
+    local it = worn and IMF.ItemInfo(worn)
+    local back = it and IMF.Number(it.sell) and it.sell or 0
+    if c.slot == 16 then
+        local oh = U.Gear(p, 17)
+        local ci = IMF.ItemInfo(c.link)
+        if oh and ci and ci.equipLoc == "INVTYPE_2HWEAPON" then
+            local oi = IMF.ItemInfo(oh)
+            back = back + (oi and IMF.Number(oi.sell) and oi.sell or 0)
+        end
+    end
+    return math.max(0, c.price - back), back
+end
+
+-- (the stats it changes against what's worn, as a line under the list)
+local function Detail(c, p)
+    return function()
+        local diff, olds = U.Diff(c.link, p, c.slot)
+        if not diff then return "Loading the item..." end
+        local wornName = olds and olds[1] and ItemData(olds[1])
+        local parts = {}
+        for _, d in ipairs(diff) do
+            if #parts >= 6 then break end
+            local v = math.floor(math.abs(d.delta) * 10 + 0.5) / 10
+            local txt = (d.delta > 0 and "+" or "-") .. (v == math.floor(v) and ("%d"):format(v) or ("%.1f"):format(v))
+            local color = d.delta > 0 and "|cff59ff73" or "|cffff6650"
+            if d.weight <= 0 then color = "|cffaaaaaa" end
+            parts[#parts + 1] = color .. txt .. " " .. d.name .. "|r"
+        end
+        local against = wornName and ("vs " .. wornName .. ": ") or (c.empty and "Fills an empty slot: " or "")
+        if #parts == 0 then return against .. "no stat changes (a level gain)" end
+        return against .. table.concat(parts, "   ")
+    end
+end
+
+local function ItemRow(c, p, prefix)
+    local cost, back = CostsYou(c, p)
+    local gain = c.empty and "New" or ("+" .. Pct(c.gain))
     return {
-        kind = "item", text = c.name, color = QualityColor(c.quality), icon = c.icon, link = c.link,
-        right = c.empty and "New" or ("+" .. Pct(c.gain)),
-        sub = slotName, top = c.top, deal = c.deal,
-        subRight = SG.Money(c.price) .. (per and (" · " .. ("%.1f%% a gold"):format(per)) or ""),
-        hold = true, cand = c,
+        kind = "item", text = (prefix and ("|cffaaaaaa" .. prefix .. ":|r ") or "") .. c.name,
+        color = QualityColor(c.quality), icon = c.icon, link = c.link,
+        top = c.top, deal = c.deal, hold = true, cand = c,
+        cols = { gain = gain, price = SG.Money(c.price), cost = back > 0 and SG.Money(cost) or "-" },
+        colColors = { gain = { 0.35, 1, 0.45 } },
+        -- (two-line fallback)
+        right = gain, sub = prefix, subRight = SG.Money(c.price),
+        detail = Detail(c, p),
     }
+end
+
+local fold = {}   -- slot -> "all" | "folded" (nil: the first few)
+
+function T.Columns()
+    return {
+        { key = "name", title = "Item" },
+        { key = "pick", title = "Pick", width = 150, narrow = 34, justify = "LEFT", shortTitle = "" },
+        { key = "gain", title = "Gain", width = 62, narrow = 54 },
+        { key = "price", title = "Buyout", width = 104, narrow = 92 },
+        { key = "cost", title = "Costs you", width = 104, wide = true },
+    }
+end
+
+function T.Summary()
+    local pr = SG.Profile()
+    local p = pr.profile
+    local s = IMF.DB("signet")
+    local armor = U.MainArmor(p.level, p)
+    local ARMOR = { [1] = "cloth", [2] = "leather", [3] = "mail", [4] = "plate" }
+    local margin = IMF.DB("items").margin or 0
+    local view = s.view == "slots" and ("top " .. (s.perSlot or 3) .. " a slot")
+        or s.view == "mix" and "best mix within budget" or "all together"
+    return ("Levels %d-%d · %s · %s%s"):format(math.max(1, (p.level or 1) - (s.levelsBelow or 15)), p.level or 1,
+        armor and (ARMOR[armor] .. " and jewellery") or "all armour", view,
+        margin > 0 and (" · gains over " .. margin .. "%") or "")
 end
 
 function T.Rows()
     local pr = SG.Profile()
-    local key = pr.profile.key
+    local p = pr.profile
+    local key = p.key
     local sc = scans[key]
     local s = IMF.DB("signet")
     if not sc then
@@ -213,47 +356,67 @@ function T.Rows()
     local groups = Groups(sc.results, budget)
     local rows = {}
     local done = bought[key] or {}
+    if s.view == "mix" then
+        local picks, total = BestMix(groups, budget)
+        local gain = 0
+        for _, c in ipairs(picks) do gain = gain + c.points end
+        rows[1] = { kind = "header", text = budget and ("The most your " .. SG.Money(budget) .. " buys") or "The Top pick in every slot",
+            right = #picks > 0 and (#picks .. " items · " .. SG.Money(total)) or "" }
+        for _, c in ipairs(picks) do rows[#rows + 1] = ItemRow(c, p, SLOT_NAMES[c.at]) end
+        if #picks == 0 then rows[2] = { kind = "note", text = sc.done and "Nothing better within your budget." or "...", dim = true } end
+        return rows
+    end
     if s.view == "all" then
         local all = {}
         for _, g in pairs(groups) do for _, c in ipairs(g.within) do all[#all + 1] = c end end
         local by = s.sort
         table.sort(all, function(x, y)
             if by == "price" then return x.price < y.price end
-            local vx = by == "pergold" and x.points / math.max(1, x.price / GOLD) or (x.empty and 99 or x.gain)
-            local vy = by == "pergold" and y.points / math.max(1, y.price / GOLD) or (y.empty and 99 or y.gain)
+            local vx = by == "pergold" and PerGold(x) or (x.empty and 99 or x.gain)
+            local vy = by == "pergold" and PerGold(y) or (y.empty and 99 or y.gain)
             if vx ~= vy then return vx > vy end
             return x.price < y.price
         end)
-        for _, c in ipairs(all) do rows[#rows + 1] = ItemRow(c, SLOT_NAMES[c.at]) end
+        for _, c in ipairs(all) do rows[#rows + 1] = ItemRow(c, p, SLOT_NAMES[c.at]) end
         if #all == 0 then rows[1] = { kind = "note", text = sc.done and "Nothing better within your budget." or "" } end
         return rows
     end
+    local per = s.perSlot or 3
     for _, slot in ipairs(SLOT_ORDER) do
         local g = groups[slot]
-        local any = g and (#g.within > 0 or g.stronger)
+        local within = g and g.within or {}
+        local any = #within > 0 or (g and g.stronger)
         if any or not s.hideEmpty then
-            rows[#rows + 1] = { kind = "header", text = SLOT_NAMES[slot], right = "", sub = Worn(pr.profile, slot) }
+            local f = fold[slot]
+            if f == "all" and #within <= per then f = nil; fold[slot] = nil end
+            local count
+            if #within == 0 then count = ""
+            elseif f == "folded" then count = ("  |cffaaaaaa(%d, folded)|r"):format(#within)
+            elseif f == "all" or #within <= per then count = ("  |cffaaaaaa(%d)|r"):format(#within)
+            else count = ("  |cffaaaaaa(%d of %d)|r"):format(per, #within) end
+            rows[#rows + 1] = { kind = "header", text = SLOT_NAMES[slot] .. count, right = Worn(p, slot),
+                toggle = #within > 0, slot = slot }
             if done[slot] then
                 rows[#rows + 1] = { kind = "note", text = "Bought " .. done[slot] .. ": it's in your mailbox.", dim = true }
             end
-            local shown = 0
-            local dealShown = false
-            for _, c in ipairs(g and g.within or {}) do
-                if shown < (s.perSlot or 3) then
-                    rows[#rows + 1] = ItemRow(c)
-                    shown = shown + 1
-                    if c.deal then dealShown = true end
+            if f ~= "folded" then
+                local shown, dealShown = 0, false
+                for _, c in ipairs(within) do
+                    if f == "all" or shown < per then
+                        rows[#rows + 1] = ItemRow(c, p)
+                        shown = shown + 1
+                        if c.deal then dealShown = true end
+                    end
                 end
-            end
-            if g and g.dealC and not dealShown then rows[#rows + 1] = ItemRow(g.dealC) end
-            if not (g and #g.within > 0) then
-                rows[#rows + 1] = { kind = "note", text = sc.done and "Nothing better within your budget." or "...", dim = true }
-            end
-            if s.beyond and g and g.stronger then
-                local c = g.stronger
-                rows[#rows + 1] = { kind = "item", text = "Beyond your budget: " .. c.name, color = GREY, icon = c.icon,
-                    link = c.link, right = c.empty and "New" or ("+" .. Pct(c.gain)), subRight = SG.Money(c.price),
-                    dim = true, cand = c }
+                if g and g.dealC and not dealShown then rows[#rows + 1] = ItemRow(g.dealC, p) end
+                if #within == 0 then
+                    rows[#rows + 1] = { kind = "note", text = sc.done and "Nothing better within your budget." or "...", dim = true }
+                end
+                if s.beyond and g and g.stronger then
+                    local row = ItemRow(g.stronger, p, "Beyond budget")
+                    row.top, row.deal, row.dim, row.hold = nil, nil, true, nil
+                    rows[#rows + 1] = row
+                end
             end
         end
     end
@@ -326,19 +489,33 @@ end)
 ---------------------------------------------------------------------------
 -- The tab
 ---------------------------------------------------------------------------
-local VIEWS = { { "slots", "gain" }, { "all", "gain" }, { "all", "pergold" }, { "all", "price" } }
-local VIEW_NAMES = { slots = "By slot", gain = "All: biggest gain", pergold = "All: gain a gold", price = "All: price" }
+local VIEWS = { { "slots", "gain" }, { "mix", "gain" }, { "all", "gain" }, { "all", "pergold" }, { "all", "price" } }
+local VIEW_NAMES = { slots = "By slot", mix = "Best mix within budget", gain = "All: biggest gain",
+    pergold = "All: gain a gold", price = "All: price" }
 
 function T.Act(row, action)
     local s = IMF.DB("signet")
     if action == "X" then
         local i = 1
-        for n, v in ipairs(VIEWS) do if v[1] == s.view and (v[1] == "slots" or v[2] == s.sort) then i = n end end
+        for n, v in ipairs(VIEWS) do if v[1] == s.view and (v[1] ~= "all" or v[2] == s.sort) then i = n end end
         local v = VIEWS[i % #VIEWS + 1]
         s.view, s.sort = v[1], v[2]
-        P.Message(v[1] == "slots" and VIEW_NAMES.slots or VIEW_NAMES[v[2]])
+        P.state.focus, P.state.top = 1, 1
+        P.Message(v[1] == "all" and VIEW_NAMES[v[2]] or VIEW_NAMES[v[1]])
     elseif action == "R3" then
         T.Scan()
+    elseif action == "right" or action == "left" then
+        -- (the game's tooltip for the focused item, beside the window)
+        P.tip = not P.tip
+    elseif row and row.kind == "header" and row.slot and action == "A" then
+        -- (a slot: the first few, then all, then folded away)
+        local f = fold[row.slot]
+        local g = Groups((scans[SG.Profile().profile.key] or {}).results or {}, SG.Budget())[row.slot]
+        local more = g and #g.within > (s.perSlot or 3)
+        if f == nil then fold[row.slot] = more and "all" or "folded"
+        elseif f == "all" then fold[row.slot] = "folded"
+        else fold[row.slot] = nil end
+        PlaySound(SOUNDKIT and SOUNDKIT.U_CHAT_SCROLL_BUTTON or 1115)
     elseif row and row.cand and action == "A" then
         Look(row.cand)
     elseif row and row.cand and action == "hold" then
@@ -366,10 +543,11 @@ end
 
 function T.Legend()
     local G = function(k) return IMF.Glyphs.Markup(k, 18) end
-    local s = IMF.DB("signet")
-    return ("%s Cheapest listing   %s held: Buy   %s %s   %s%s Slot   %s Search again   %s Close"):format(
-        G("PAD1"), G("PAD1"), G("PAD3"), s.view == "slots" and "All together" or "View", G("PADLTRIGGER"),
-        G("PADRTRIGGER"), G("PADRSTICK"), G("PAD2"))
+    local row = P.Focused()
+    local onHeader = row and row.kind == "header"
+    return ("%s %s   %s held: Buy   %s View   %s Details   %s%s Slot   %s Search   %s Close"):format(
+        G("PAD1"), onHeader and "Show more / fold" or "Cheapest listing", G("PAD1"), G("PAD3"), G("PADDRIGHT"),
+        G("PADLTRIGGER"), G("PADRTRIGGER"), G("PADRSTICK"), G("PAD2"))
 end
 
 P.Tab(T)

@@ -3,6 +3,17 @@
 From 1.0.0 the whole suite (the core and every component) has one version and one release.
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
+## 1.5.0
+- Signet no longer causes "blocked from an action only available to the Blizzard UI" (SetPreferredGamepadInteractTarget). Its tab used the auction window's own display modes, and an addon touching those taints the game's tab switching, which reaches the gamepad bar. Now it never writes to the game's window: its tab is its own button after the game's last one, and its panel lies over the window's content; picking any of the game's tabs (or Auctionator's) hides it.
+- Signet's Upgrades are a table now: one line an item, with columns for the pick, the gain, the buyout, and what it costs you (the buyout less what a vendor pays for the piece it replaces). Column headings at the top; a narrower window (the beside setting) keeps the item, pick, gain and buyout.
+- Each slot's header is one line, with what's worn on its right and how many items it has. A on a header shows all of them, again folds the slot away. While scrolling, the header of the slot you're in stays at the top of the list.
+- Under the list: what the focused item changes, stat by stat, against what you wear (the stats that count for the character first). The game's tooltip no longer pops up over the panel: D-pad right shows it, beside the window on its roomier side (and the mouse still does).
+- A new view (X): the best mix within your budget, the most gain your money buys with one item a slot.
+- A summary line of what the search keeps: the levels, the armour, the view.
+- The Best deal works out prices under a gold properly (a 50 silver upgrade had counted as a whole gold), and goes to items giving at least a third of the Top pick's gain, so a tiny gain never wins it.
+- The same item listed more than once (the same stats, under different listings) shows once, at its cheapest.
+- Lens: the gamepad bar's page dots really fade now. The fade was being undone on the same frame by the dots' colour, which on a texture carries its own transparency.
+
 ## 1.4.1
 - Signet found nothing: its search left out the item qualities, which the game's own window always sends; without them the server matches nothing. It sends them now, says so when a search really comes back empty, and `/imf signet debug` shows what it asked and heard.
 - Signet is a **tab of the game's auction window** now, after Buy, Sell, Auctions (and Auctionator's), instead of a window beside it: picking it swaps the game's content for Signet's, picking one of the game's swaps it back, the game's own way (its display modes). The pad goes to Signet only while its tab shows. "Open on Signet" opens the auction house on it; the window beside it is still a setting.

@@ -2,7 +2,7 @@
 ## Title: Immersed Forever: Signet
 ## Notes: The auction house with the controller, beside the game's own window: gear upgrades within your budget (Top pick and Best deal in each slot), for you, an alt or a friend's character, and selling what's worth more there, priced from Auctionator's scans. Works alone; Satchel makes its selling smarter.
 ## Author: adrianrov
-## Version: 1.4.1
+## Version: 1.5.0
 ## Dependencies: ImmersedForever
 ## OptionalDeps: ImmersedForever_Satchel, ImmersedForever_Lens, Auctionator, Pawn
 ## X-License: MIT

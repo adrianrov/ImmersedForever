@@ -10,7 +10,8 @@
 --   R3          search again          B           close the auction house
 -- The pad's presses are lent to it (override bindings) while it's up.
 -- Tabs register with P.Tab(tab): tab.name, tab.Rows() -> rows, and
--- tab.Act(row, action) for "A", "hold", "left", "right", "X", "R3".
+-- tab.Act(row, action) for "A", "hold", "left", "right", "X", "R3"; tab.Columns()
+-- (a table: one line a row, row.cols = { key = text }) and tab.Summary().
 -- A row: { kind = "header" | "item" | "note", text, sub, right, subRight,
 -- icon, color, top, deal, link, hold (can be held), dim }
 local IMF = ImmersedForever
@@ -78,31 +79,57 @@ tabsLine:SetHeight(28)
 local tabText = Text(tabsLine, 17, "GameFontNormal")
 tabText:SetPoint("CENTER")
 
--- (the chips: the budget, whom it shops for)
+-- (the chips: the budget, whom it shops for, and what the search keeps)
 local chips = CreateFrame("Frame", nil, frame)
 chips:SetPoint("TOPLEFT", tabsLine, "BOTTOMLEFT", 0, -2)
 chips:SetPoint("TOPRIGHT", tabsLine, "BOTTOMRIGHT", 0, -2)
-chips:SetHeight(44)
+chips:SetHeight(58)
 local budgetText = Text(chips, 14)
 budgetText:SetPoint("TOPLEFT", 2, -2)
 budgetText:SetPoint("RIGHT", -2, 0)
 budgetText:SetJustifyH("LEFT")
 budgetText:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
 local profileText = Text(chips, 14)
-profileText:SetPoint("TOPLEFT", budgetText, "BOTTOMLEFT", 0, -6)
+profileText:SetPoint("TOPLEFT", budgetText, "BOTTOMLEFT", 0, -5)
 profileText:SetPoint("RIGHT", -2, 0)
 profileText:SetJustifyH("LEFT")
+local summaryText = Text(chips, 12)
+summaryText:SetPoint("TOPLEFT", profileText, "BOTTOMLEFT", 0, -5)
+summaryText:SetPoint("RIGHT", -2, 0)
+summaryText:SetJustifyH("LEFT")
+summaryText:SetWordWrap(false)
+summaryText:SetTextColor(GREY[1], GREY[2], GREY[3])
 
 local list = NewFrame("Frame", nil, frame, "InsetFrameTemplate")
 list:SetPoint("TOPLEFT", chips, "BOTTOMLEFT", -4, -4)
 list:SetPoint("TOPRIGHT", chips, "BOTTOMRIGHT", 4, -4)
-list:SetPoint("BOTTOM", frame, "BOTTOM", 0, 74)
+list:SetPoint("BOTTOM", frame, "BOTTOM", 0, 96)
+
+-- (the column headings, for tabs laid out as a table)
+local COLHEAD_H = 20
+local colHead = CreateFrame("Frame", nil, list)
+colHead:SetPoint("TOPLEFT", 4, -4)
+colHead:SetPoint("TOPRIGHT", -4, -4)
+colHead:SetHeight(COLHEAD_H)
+colHead.line = colHead:CreateTexture(nil, "ARTWORK")
+colHead.line:SetColorTexture(1, 1, 1, 0.12)
+colHead.line:SetHeight(1)
+colHead.line:SetPoint("BOTTOMLEFT")
+colHead.line:SetPoint("BOTTOMRIGHT")
+colHead.cells = {}
+colHead:Hide()
 
 local foot = CreateFrame("Frame", nil, frame)
 foot:SetAllPoints()
 foot:SetFrameLevel(frame:GetFrameLevel() + 5)
-local status = Text(foot, 13)
-status:SetPoint("TOPLEFT", list, "BOTTOMLEFT", 4, -6)
+-- (what the focused row changes: its stats against what's worn)
+local detail = Text(foot, 13)
+detail:SetPoint("TOPLEFT", list, "BOTTOMLEFT", 4, -5)
+detail:SetPoint("RIGHT", frame, "RIGHT", -PAD, 0)
+detail:SetJustifyH("LEFT")
+detail:SetWordWrap(false)
+local status = Text(foot, 12)
+status:SetPoint("TOPLEFT", detail, "BOTTOMLEFT", 0, -4)
 status:SetPoint("RIGHT", frame, "RIGHT", -PAD, 0)
 status:SetJustifyH("LEFT")
 status:SetTextColor(GREY[1], GREY[2], GREY[3])
@@ -116,6 +143,9 @@ legend:SetWordWrap(true)
 ---------------------------------------------------------------------------
 -- Rows
 ---------------------------------------------------------------------------
+-- Two layouts: a table (the tab gives Columns(); a row gives cols = {key =
+-- text}, one line each) or two lines (name over sub, right over subRight)
+local LINE_H, NOTE_H = 28, 26
 local pool = {}
 local function Row(i)
     local r = pool[i]
@@ -134,13 +164,8 @@ local function Row(i)
     r.name:SetWordWrap(false)
     r.right = Text(r, 15)
     r.right:SetJustifyH("RIGHT")
-    r.right:SetPoint("TOPRIGHT", -8, -6)
-    r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 8, 2)
-    r.name:SetPoint("RIGHT", r.right, "LEFT", -6, 0)
-    -- (the badges: a fixed area, room for both, so a row never grows)
     r.badges = CreateFrame("Frame", nil, r)
     r.badges:SetSize(170, 16)
-    r.badges:SetPoint("BOTTOMLEFT", r.icon, "BOTTOMRIGHT", 8, -2)
     r.topIcon = r.badges:CreateTexture(nil, "ARTWORK")
     r.topIcon:SetTexture(IMF.DIAMOND)
     r.topIcon:SetVertexColor(GOLD[1], GOLD[2], GOLD[3])
@@ -155,20 +180,23 @@ local function Row(i)
     r.sub:SetTextColor(GREY[1], GREY[2], GREY[3])
     r.subRight = Text(r, 13)
     r.subRight:SetJustifyH("RIGHT")
-    r.subRight:SetPoint("BOTTOMRIGHT", -8, 6)
     r.subRight:SetTextColor(0.85, 0.85, 0.85)
+    r.cells = {}
     r.hold = r:CreateTexture(nil, "BORDER")
     r.hold:SetPoint("BOTTOMLEFT")
     r.hold:SetHeight(3)
     r.hold:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.9)
     r.hold:Hide()
     r:SetScript("OnClick", function(self) P.Focus(self.index); P.Act("A") end)
-    r:SetScript("OnEnter", function(self) P.Focus(self.index, true) end)
+    r:SetScript("OnEnter", function(self) P.Focus(self.index, true, true) end)
+    r:SetScript("OnLeave", function() P.mouseTip = false; P.Tooltip() end)
     pool[i] = r
     return r
 end
 
-local function Badges(r, row)
+-- (the picks: a diamond for the Top pick, a coin for the Best deal; with
+-- words where there's room, both fitting in the same space)
+local function Badges(r, row, words)
     r.topIcon:Hide()
     r.dealIcon:Hide()
     r.badgeText:SetText("")
@@ -185,15 +213,70 @@ local function Badges(r, row)
         r.dealIcon:Show()
         x = x + 16
     end
-    if row.top or row.deal then
+    if words and (row.top or row.deal) then
         r.badgeText:ClearAllPoints()
         r.badgeText:SetPoint("LEFT", r.badges, "LEFT", x + 2, 0)
-        local words = row.top and row.deal and "Top pick · Best deal" or row.top and "Top pick" or "Best deal"
-        r.badgeText:SetText(words)
+        r.badgeText:SetText(row.top and row.deal and "Top pick · Best deal" or row.top and "Top pick" or "Best deal")
         local c = row.top and GOLD or GREEN
         r.badgeText:SetTextColor(c[1], c[2], c[3])
     end
     return (row.top or row.deal) and true or false
+end
+
+local function Cell(owner, key, size)
+    local c = owner.cells[key]
+    if not c then
+        c = Text(owner, size or 14)
+        c:SetWordWrap(false)
+        owner.cells[key] = c
+    end
+    return c
+end
+
+-- The table's columns at this width: { key, title, width, justify, x }
+-- from the right edge (x: its right end); "name" takes what's left
+local function Layout(tab)
+    local cols = tab.Columns and tab.Columns()
+    if not cols then return nil end
+    local width = (list:GetWidth() or 0) - 8
+    if width <= 0 then width = W - 16 end
+    local narrow = width < 600
+    local out, x = {}, 8
+    for i = #cols, 1, -1 do
+        local c = cols[i]
+        if c.key ~= "name" and not (narrow and c.wide) then
+            local w = narrow and (c.narrow or c.width) or c.width
+            out[#out + 1] = { key = c.key, title = narrow and (c.shortTitle or c.title) or c.title, width = w,
+                justify = c.justify or "RIGHT", x = x }
+            x = x + w + 8
+        end
+    end
+    local name
+    for _, c in ipairs(cols) do if c.key == "name" then name = c end end
+    return { cols = out, nameRight = x, narrow = narrow, nameTitle = name and name.title or "Item" }
+end
+
+local function DrawHeadings(layout)
+    for _, c in pairs(colHead.cells) do c:Hide() end
+    if not layout then colHead:Hide() return 0 end
+    colHead:Show()
+    local t = Cell(colHead, "name", 12)
+    t:ClearAllPoints()
+    t:SetPoint("LEFT", 36, 0)
+    t:SetText(layout.nameTitle)
+    t:SetTextColor(GREY[1], GREY[2], GREY[3])
+    t:Show()
+    for _, c in ipairs(layout.cols) do
+        local h = Cell(colHead, c.key, 12)
+        h:ClearAllPoints()
+        h:SetPoint("RIGHT", colHead, "RIGHT", -c.x, 0)
+        h:SetWidth(c.width)
+        h:SetJustifyH(c.justify)
+        h:SetText(c.title)
+        h:SetTextColor(GREY[1], GREY[2], GREY[3])
+        h:Show()
+    end
+    return COLHEAD_H + 2
 end
 
 ---------------------------------------------------------------------------
@@ -207,12 +290,46 @@ function P.Tab(tab) tabs[#tabs + 1] = tab end
 local function Current() return tabs[state.tab] end
 P.Current = Current
 
-local function Selectable(row) return row and row.kind == "item" end
+-- (items, and the headers that fold: A opens or closes them)
+local function Selectable(row) return row and (row.kind == "item" or (row.kind == "header" and row.toggle)) and true or false end
 
-local function Visible()
-    local h = list:GetHeight()
-    if not h or h <= 0 then h = H - 200 end
-    return math.max(3, math.floor((h - 8) / ROW_H))
+local function Height(row, tabled)
+    if row.kind == "header" then return HEAD_H end
+    if row.kind == "note" then return NOTE_H end
+    return (tabled and row.cols) and LINE_H or ROW_H
+end
+
+-- (the header of the group a row is in)
+local function HeaderOf(rows, i)
+    while i >= 1 do
+        if rows[i].kind == "header" then return i end
+        i = i - 1
+    end
+end
+
+-- The rows that fit from `top` (the group's header pinned first when the
+-- first row isn't one): a list of row indexes
+local function Fit(rows, top, room, tabled)
+    local out, used = {}, 0
+    local first = rows[top]
+    if first and first.kind ~= "header" then
+        local h = HeaderOf(rows, top - 1)
+        if h then out[1] = h; used = Height(rows[h], tabled) end
+    end
+    local i = top
+    while rows[i] do
+        local hgt = Height(rows[i], tabled)
+        if used + hgt > room and #out > 0 then break end
+        out[#out + 1] = i
+        used = used + hgt
+        i = i + 1
+    end
+    return out
+end
+
+local function Fits(list_, i)
+    for _, v in ipairs(list_) do if v == i then return true end end
+    return false
 end
 
 function P.Message(text) state.message = text; P.Render() end
@@ -241,72 +358,161 @@ function P.Render()
     else
         profileText:Hide()
     end
+    summaryText:SetText(tab.Summary and tab.Summary() or "")
     -- rows
+    local layout = Layout(tab)
+    local tabled = layout ~= nil
+    local headH = DrawHeadings(layout)
     local rows = tab.Rows() or {}
     state.rows = rows
     if not Selectable(rows[state.focus]) then
-        state.focus = 1
-        while rows[state.focus] and not Selectable(rows[state.focus]) do state.focus = state.focus + 1 end
+        local i = math.min(state.focus, #rows)
+        while rows[i] and not Selectable(rows[i]) do i = i + 1 end
+        if not rows[i] then
+            i = 1
+            while rows[i] and not Selectable(rows[i]) do i = i + 1 end
+        end
+        state.focus = rows[i] and i or 1
     end
-    local n = Visible()
+    local room = (list:GetHeight() or 0) - 8 - headH
+    if room <= 0 then room = H - 220 end
+    state.top = math.max(1, math.min(state.top, #rows))
     if state.focus < state.top then state.top = state.focus end
-    if state.focus >= state.top + n then state.top = state.focus - n + 1 end
-    -- (a header just above the picked row stays in sight)
-    if state.top > 1 and rows[state.top - 1] and rows[state.top - 1].kind == "header" and state.focus == state.top then
+    -- (a header just above the focused row comes into sight with it)
+    if rows[state.top - 1] and rows[state.top - 1].kind == "header" and state.focus == state.top then
         state.top = state.top - 1
     end
-    local y = -4
-    for i = 1, math.max(#pool, n) do
-        local r = (i <= n) and Row(i) or pool[i]
-        local row = rows[state.top + i - 1]
-        if r then
-            if i <= n and row then
-                r.index = state.top + i - 1
-                r:ClearAllPoints()
-                r:SetPoint("TOPLEFT", list, "TOPLEFT", 4, y)
-                r:SetPoint("RIGHT", list, "RIGHT", -4, 0)
-                local header = row.kind == "header"
-                r:SetHeight(header and HEAD_H or ROW_H)
-                y = y - (header and HEAD_H or ROW_H)
-                r.icon:SetShown(row.icon ~= nil)
-                if row.icon then r.icon:SetTexture(row.icon) end
-                r.name:ClearAllPoints()
-                if row.icon then
-                    r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 8, 2)
-                else
-                    r.name:SetPoint("TOPLEFT", r, "TOPLEFT", 8, header and -8 or -6)
+    local shown = Fit(rows, state.top, room, tabled)
+    while rows[state.focus] and not Fits(shown, state.focus) and state.top < state.focus do
+        state.top = state.top + 1
+        shown = Fit(rows, state.top, room, tabled)
+    end
+    local y = -4 - headH
+    for i = 1, math.max(#pool, #shown) do
+        local idx = shown[i]
+        local row = idx and rows[idx]
+        local r = row and Row(i) or pool[i]
+        if r and row then
+            r.index = idx
+            local header = row.kind == "header"
+            local line = tabled and row.cols ~= nil
+            local hgt = Height(row, tabled)
+            r:ClearAllPoints()
+            r:SetPoint("TOPLEFT", list, "TOPLEFT", 4, y)
+            r:SetPoint("RIGHT", list, "RIGHT", -4, 0)
+            r:SetHeight(hgt)
+            y = y - hgt
+            for _, c in pairs(r.cells) do c:Hide() end
+            r.icon:SetShown(row.icon ~= nil)
+            r.icon:ClearAllPoints()
+            r.icon:SetPoint("LEFT", 6, 0)
+            r.icon:SetSize(line and 22 or 32, line and 22 or 32)
+            if row.icon then r.icon:SetTexture(row.icon) end
+            r.name:ClearAllPoints()
+            r.right:ClearAllPoints()
+            r.sub:ClearAllPoints()
+            r.subRight:ClearAllPoints()
+            r.badges:ClearAllPoints()
+            local c = row.color or (header and GOLD) or { 1, 1, 1 }
+            r.name:SetTextColor(c[1], c[2], c[3])
+            r.name:SetText(row.text or "")
+            if line then
+                -- one line: the name, then the columns
+                local font, _, flags = r.name:GetFont()
+                if font then r.name:SetFont(font, 14, flags) end
+                r.name:SetPoint("LEFT", r.icon, "RIGHT", 8, 0)
+                r.name:SetPoint("RIGHT", r, "RIGHT", -layout.nameRight, 0)
+                r.right:SetText("")
+                r.sub:SetText("")
+                r.subRight:SetText("")
+                local badged = false
+                for _, col in ipairs(layout.cols) do
+                    if col.key == "pick" then
+                        r.badges:SetPoint("RIGHT", r, "RIGHT", -col.x, 0)
+                        r.badges:SetSize(col.width, 16)
+                        badged = Badges(r, row, not layout.narrow)
+                    else
+                        local cell = Cell(r, col.key, 14)
+                        cell:ClearAllPoints()
+                        cell:SetPoint("RIGHT", r, "RIGHT", -col.x, 0)
+                        cell:SetWidth(col.width)
+                        cell:SetJustifyH(col.justify)
+                        local v = row.cols[col.key]
+                        cell:SetText(v or "")
+                        local cc = row.colColors and row.colColors[col.key] or { 0.9, 0.9, 0.9 }
+                        cell:SetTextColor(cc[1], cc[2], cc[3])
+                        cell:Show()
+                    end
                 end
-                r.name:SetPoint("RIGHT", r.right, "LEFT", -6, 0)
-                r.name:SetText(row.text or "")
-                local c = row.color or (header and GOLD) or { 1, 1, 1 }
-                r.name:SetTextColor(c[1], c[2], c[3])
-                r.right:SetText(row.right or "")
-                local badged = Badges(r, row)
-                r.sub:ClearAllPoints()
-                if badged then
-                    r.sub:SetPoint("LEFT", r.badgeText, "RIGHT", 8, 0)
-                elseif row.icon then
-                    r.sub:SetPoint("BOTTOMLEFT", r.icon, "BOTTOMRIGHT", 8, -2)
-                else
-                    r.sub:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -3)
-                end
-                r.sub:SetText(row.sub or "")
-                r.subRight:SetText(row.subRight or "")
-                r:SetAlpha(row.dim and 0.55 or 1)
-                local focused = (state.top + i - 1) == state.focus and Selectable(row)
-                if focused then
-                    r.bg:SetColorTexture(accent[1], accent[2], accent[3], 0.22)
-                elseif header then
-                    r.bg:SetColorTexture(1, 1, 1, 0.04)
-                else
-                    r.bg:SetColorTexture(1, 1, 1, 0)
-                end
-                r:Show()
+                r.badges:SetShown(badged)
             else
-                r:Hide()
+                local font, _, flags = r.name:GetFont()
+                if font then r.name:SetFont(font, header and 15 or 15, flags) end
+                if header then
+                    -- a header: one line, the group on the left, a note (what's
+                    -- worn) on the right
+                    r.name:SetPoint("LEFT", r, "LEFT", 8, 0)
+                    r.right:SetPoint("RIGHT", r, "RIGHT", -8, 0)
+                    r.right:SetText(row.right or "")
+                    r.right:SetTextColor(GREY[1], GREY[2], GREY[3])
+                    local f2, _, fl2 = r.right:GetFont()
+                    if f2 then r.right:SetFont(f2, 12, fl2) end
+                    r.right:SetPoint("LEFT", r.name, "RIGHT", 12, 0)
+                    r.badges:Hide()
+                    r.sub:SetText("")
+                    r.subRight:SetText("")
+                elseif row.kind == "note" then
+                    r.name:SetPoint("LEFT", r, "LEFT", row.icon and 36 or 12, 0)
+                    r.name:SetPoint("RIGHT", r, "RIGHT", -8, 0)
+                    r.right:SetText("")
+                    r.badges:Hide()
+                    r.sub:SetText("")
+                    r.subRight:SetText("")
+                else
+                    -- two lines
+                    local f2, _, fl2 = r.right:GetFont()
+                    if f2 then r.right:SetFont(f2, 15, fl2) end
+                    r.right:SetTextColor(1, 1, 1)
+                    r.right:SetPoint("TOPRIGHT", -8, -6)
+                    r.subRight:SetPoint("BOTTOMRIGHT", -8, 6)
+                    if row.icon then r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 8, 2)
+                    else r.name:SetPoint("TOPLEFT", r, "TOPLEFT", 8, -6) end
+                    r.name:SetPoint("RIGHT", r.right, "LEFT", -6, 0)
+                    r.right:SetText(row.right or "")
+                    r.badges:SetPoint("BOTTOMLEFT", r.icon, "BOTTOMRIGHT", 8, -2)
+                    r.badges:SetSize(170, 16)
+                    local badged = Badges(r, row, true)
+                    r.badges:SetShown(badged)
+                    if badged then r.sub:SetPoint("LEFT", r.badgeText, "RIGHT", 8, 0)
+                    elseif row.icon then r.sub:SetPoint("BOTTOMLEFT", r.icon, "BOTTOMRIGHT", 8, -2)
+                    else r.sub:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -3) end
+                    r.sub:SetText(row.sub or "")
+                    r.subRight:SetText(row.subRight or "")
+                end
             end
+            r:SetAlpha(row.dim and 0.55 or 1)
+            local focused = idx == state.focus and Selectable(row)
+            if focused then
+                r.bg:SetColorTexture(accent[1], accent[2], accent[3], 0.22)
+            elseif header then
+                r.bg:SetColorTexture(1, 1, 1, 0.06)
+            elseif i % 2 == 0 then
+                r.bg:SetColorTexture(1, 1, 1, 0.02)
+            else
+                r.bg:SetColorTexture(1, 1, 1, 0)
+            end
+            r:Show()
+        elseif r then
+            r:Hide()
         end
     end
+    local focusedRow = rows[state.focus]
+    local d = focusedRow and Selectable(focusedRow) and focusedRow.detail
+    if type(d) == "function" then
+        local ok, text = pcall(d)
+        d = ok and text or ""
+    end
+    detail:SetText(d or "")
     status:SetText(state.message or (tab.Status and tab.Status()) or "")
     legend:SetText(tab.Legend and tab.Legend() or "")
     P.Tooltip()
@@ -314,16 +520,22 @@ end
 
 function P.Focused() return state.rows[state.focus] end
 
+-- The game's tooltip: only while the mouse is on a row, or asked for (a
+-- tab's toggle: P.tip), and beside the window on its roomier side, never
+-- over the list
+P.tip = false
 function P.Tooltip()
     local row = P.Focused()
-    if not (row and row.link and frame:IsShown()) then
+    if not (row and row.link and frame:IsShown() and (P.tip or P.mouseTip)) then
         if GameTooltip:GetOwner() == frame then GameTooltip:Hide() end
         return
     end
     GameTooltip:SetOwner(frame, "ANCHOR_NONE")
     GameTooltip:ClearAllPoints()
     local at = P.anchor or frame
-    if P.side == "left" then
+    local left = at:GetLeft() or 0
+    local right = (UIParent:GetRight() or 0) - (at:GetRight() or 0)
+    if left > right then
         GameTooltip:SetPoint("TOPRIGHT", at, "TOPLEFT", -6, -40)
     else
         GameTooltip:SetPoint("TOPLEFT", at, "TOPRIGHT", 6, -40)
@@ -332,9 +544,10 @@ function P.Tooltip()
     GameTooltip:Show()
 end
 
-function P.Focus(i, quiet)
+function P.Focus(i, quiet, mouse)
     if not Selectable(state.rows[i]) then return end
     state.focus = i
+    if mouse then P.mouseTip = true end
     if not quiet then PlaySound(SOUNDKIT and SOUNDKIT.U_CHAT_SCROLL_BUTTON or 1115) end
     P.Render()
 end
@@ -346,19 +559,21 @@ local function Move(dir)
     if rows[i] then P.Focus(i) end
 end
 
--- (the first item of the previous / next group)
+-- (the previous / next group: its header if it folds, else its first item)
 local function Jump(dir)
     local rows = state.rows
-    local i = state.focus
+    local cur = HeaderOf(rows, state.focus) or 0
+    local i = cur
     if dir > 0 then
         repeat i = i + 1 until i > #rows or rows[i].kind == "header"
-        repeat i = i + 1 until i > #rows or Selectable(rows[i])
     else
         repeat i = i - 1 until i < 1 or rows[i].kind == "header"
-        repeat i = i - 1 until i < 1 or rows[i].kind == "header"
-        repeat i = i + 1 until i > #rows or Selectable(rows[i])
     end
-    if rows[i] then P.Focus(i) end
+    while rows[i] and not Selectable(rows[i]) do
+        i = i + 1
+        if rows[i] and rows[i].kind == "header" and not Selectable(rows[i]) then break end
+    end
+    if rows[i] and Selectable(rows[i]) then P.Focus(i) end
 end
 
 function P.Act(action)
@@ -543,53 +758,85 @@ local function Dock()
 end
 
 ---------------------------------------------------------------------------
--- A tab of the game's auction window (the default): a display mode of its
--- own (the game's way: picking it hides the game's content and shows ours,
--- picking one of the game's hides ours), its tab after the last one there
--- (Auctionator's included)
+-- A tab of the game's auction window (the default). Taint-free: the game's
+-- tables (its display modes, its tab list) are never written to and its
+-- SetDisplayMode never called by us -- an addon doing so taints the game's
+-- tab switching, and through it the gamepad bar's interact target (a
+-- forbidden action). Instead: our own tab-looking button after the game's
+-- last tab, and our own opaque panel laid over the window's content. When
+-- the game switches tabs (any tab: the game's, Auctionator's), a secure
+-- hook hides our panel.
 ---------------------------------------------------------------------------
-local tabButton, MODE
+local tabButton, hooked
+local InTabNow   -- (set below, once InTab exists)
 local function Tabbed() return IMF.DB("signet").place ~= "beside" end
+
+local function TabSelected(on)
+    if not tabButton then return end
+    if on then
+        if PanelTemplates_SelectTab then pcall(PanelTemplates_SelectTab, tabButton) end
+    else
+        if PanelTemplates_DeselectTab then pcall(PanelTemplates_DeselectTab, tabButton) end
+    end
+    if tabButton.mark then tabButton.mark:SetShown(on and true or false) end
+end
 
 local function MakeTab()
     local ah = _G.AuctionHouseFrame
-    local modes = _G.AuctionHouseFrameDisplayMode
-    if not ah or type(modes) ~= "table" or type(ah.Tabs) ~= "table" then return false end
+    if not ah then return false end
     local ok, err = pcall(function()
         if not tabButton then
-            MODE = modes.ImmersedForeverSignet or { "ImmersedForeverSignetFrame" }
-            modes.ImmersedForeverSignet = MODE
-            ah.ImmersedForeverSignetFrame = frame
-            tabButton = CreateFrame("Button", "AuctionHouseFrameSignetTab", ah, "AuctionHouseFrameDisplayModeTabTemplate")
-            tabButton.displayMode = MODE
+            tabButton = NewFrame("Button", "ImmersedForeverSignetTab", ah, "PanelTabButtonTemplate")
+            -- (our own scripts only: the template's would ask the game window)
+            tabButton:SetScript("OnClick", function()
+                PlaySound(SOUNDKIT and SOUNDKIT.IG_CHARACTER_INFO_TAB or 841)
+                if frame:IsShown() then return end
+                P.Open()
+            end)
+            tabButton:SetScript("OnShow", nil)
             tabButton:SetText("Signet")
-            local listed = false
-            for _, t in ipairs(ah.Tabs) do if t == tabButton then listed = true end end
-            if not listed then table.insert(ah.Tabs, tabButton) end
+            if PanelTemplates_TabResize then pcall(PanelTemplates_TabResize, tabButton, 0) end
+            -- (a gold line under the label while ours is the one showing)
+            local mark = tabButton:CreateTexture(nil, "OVERLAY")
+            mark:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.9)
+            mark:SetHeight(2)
+            mark:SetPoint("BOTTOMLEFT", 12, 6)
+            mark:SetPoint("BOTTOMRIGHT", -12, 6)
+            mark:Hide()
+            tabButton.mark = mark
+            TabSelected(false)
         end
-        -- (after the last tab that isn't ours: added late by other addons too)
+        if not hooked then
+            hooked = true
+            -- (any tab the game shows hides ours; secure hooks don't taint)
+            hooksecurefunc(ah, "SetDisplayMode", function()
+                if InTabNow and InTabNow() then frame:Hide() end
+            end)
+            ah:HookScript("OnHide", function() if InTabNow and InTabNow() then frame:Hide() end end)
+        end
+        -- (after the last tab that isn't ours, read only: added late by
+        -- other addons too)
         local last
-        for _, t in ipairs(ah.Tabs) do
-            if t ~= tabButton and t:IsShown() then last = t end
+        if type(ah.Tabs) == "table" then
+            for _, t in ipairs(ah.Tabs) do
+                if t ~= tabButton and t.IsShown and t:IsShown() then last = t end
+            end
         end
         tabButton:ClearAllPoints()
-        if last then tabButton:SetPoint("LEFT", last, "RIGHT", -15, 0) end
-        for i, t in ipairs(ah.Tabs) do
-            if t == tabButton and ah.tabsForDisplayMode then ah.tabsForDisplayMode[MODE] = i end
-        end
-        PanelTemplates_SetNumTabs(ah, #ah.Tabs)
-        if PanelTemplates_TabResize then pcall(PanelTemplates_TabResize, tabButton, 0) end
+        if last then tabButton:SetPoint("LEFT", last, "RIGHT", -15, 0)
+        else tabButton:SetPoint("TOPLEFT", ah, "BOTTOMLEFT", 20, 2) end
         tabButton:Show()
-        -- (inside the window, where its content goes)
+        -- (over the window's content: opaque, above whatever tab is showing)
         frame:SetParent(ah)
         frame:SetFrameStrata(ah:GetFrameStrata())
-        frame:SetFrameLevel(ah:GetFrameLevel() + 20)
+        frame:SetFrameLevel(ah:GetFrameLevel() + 60)
         frame:SetScale(1)
         frame:ClearAllPoints()
         frame:SetPoint("TOPLEFT", ah, "TOPLEFT", 6, -26)
         frame:SetPoint("BOTTOMRIGHT", ah, "BOTTOMRIGHT", -6, 30)
         chrome:Hide()
         ground:Show()
+        ground:SetColorTexture(0.05, 0.04, 0.03, 1)
         tabsLine:SetPoint("TOPLEFT", PAD, -8)
         tabsLine:SetPoint("TOPRIGHT", -PAD, -8)
         P.anchor, P.side = ah, "right"
@@ -602,9 +849,10 @@ local function MakeTab()
     return true
 end
 
--- (shown and hidden by the game in a tab; the pad lent to it while it shows)
+-- (the pad lent to it while it shows)
 frame:SetScript("OnShow", function()
     Bind(true)
+    TabSelected(true)
     local tab = Current()
     if tab and tab.Shown then tab.Shown() end
     P.Render()
@@ -613,32 +861,30 @@ frame:SetScript("OnHide", function()
     EndHold()
     held = nil
     Bind(false)
+    TabSelected(false)
     if GameTooltip:GetOwner() == frame then GameTooltip:Hide() end
 end)
 
 local function InTab()
     local ah = _G.AuctionHouseFrame
-    return tabButton ~= nil and Tabbed() and ah and frame:GetParent() == ah
+    return tabButton ~= nil and Tabbed() and ah ~= nil and frame:GetParent() == ah
 end
+InTabNow = InTab
 
 function P.Open()
     if InCombatLockdown() then return end
-    local ah = _G.AuctionHouseFrame
     if Tabbed() and MakeTab() then
-        pcall(ah.SetDisplayMode, ah, MODE)
-        if not frame:IsShown() then frame:Show() end
+        frame:Show()
         return
     end
+    if tabButton then tabButton:Hide() end
+    ground:SetColorTexture(0.05, 0.04, 0.03, 0.92)
     Dock()
     frame:Show()
 end
 
+-- (in a tab, closing ours leaves the game's tab that was under it)
 function P.Close()
-    local ah = _G.AuctionHouseFrame
-    if InTab() and ah:IsShown() then
-        if frame:IsShown() and AuctionHouseFrameDisplayMode then pcall(ah.SetDisplayMode, ah, AuctionHouseFrameDisplayMode.Buy) end
-        return
-    end
     frame:Hide()
 end
 
@@ -648,15 +894,11 @@ SG.Market.Listen(function(event)
         C_Timer.After(0.1, function()
             local s = IMF.DB("signet")
             if not s.enabled then return end
-            if Tabbed() and MakeTab() then
-                if s.openWithAH then pcall(_G.AuctionHouseFrame.SetDisplayMode, _G.AuctionHouseFrame, MODE) end
-            elseif s.openWithAH then
-                P.Open()
-            end
+            if Tabbed() then MakeTab() elseif tabButton then tabButton:Hide() end
+            if s.openWithAH then P.Open() end
         end)
     elseif event == "AUCTION_HOUSE_CLOSED" then
-        -- (in a tab it goes with the window; beside it, closed with it)
-        if not InTab() then frame:Hide() end
+        frame:Hide()
     end
 end)
 

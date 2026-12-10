@@ -429,6 +429,56 @@ function I.IsBetter(bag, slot, link)
 end
 
 
+-- What changes, stat by stat, swapping an item in for what a profile wears
+-- in a slot (16 with a two-hander: the off hand goes too): a list of
+-- { name, delta, weight }, the stats that count for the profile first;
+-- also the links of what it replaces. nil while the item is loading.
+function I.Diff(link, p, at)
+    p = p or I.Me()
+    local get = C_Item.GetItemStats or _G.GetItemStats
+    if not (get and link) then return nil end
+    local function stats(l)
+        if not l then return {} end
+        local ok, t = pcall(get, l)
+        return ok and type(t) == "table" and t or {}
+    end
+    local new = stats(link)
+    if not next(new) and IMF.ItemInfo(link) == nil then return nil end
+    local olds = {}
+    if at then olds[1] = Gear(p, at) end
+    local it = IMF.ItemInfo(link)
+    if at == 16 and it and it.equipLoc == "INVTYPE_2HWEAPON" then olds[#olds + 1] = Gear(p, 17) end
+    local old = {}
+    for _, l in ipairs(olds) do
+        for k, v in pairs(stats(l)) do if IMF.Number(v) then old[k] = (old[k] or 0) + v end end
+    end
+    local scale = Scale(p)
+    local weightOf = {}
+    for key, w in pairs(scale) do
+        for _, name in ipairs(STAT[key] or {}) do weightOf[name] = w end
+    end
+    weightOf[DPS] = (it and RANGED[it.equipLoc or ""]) and scale.rdps or scale.dps
+    local out, seen = {}, {}
+    local function add(k)
+        if seen[k] then return end
+        seen[k] = true
+        local d = (IMF.Number(new[k]) and new[k] or 0) - (IMF.Number(old[k]) and old[k] or 0)
+        if math.abs(d) >= 0.05 then
+            local label = _G[k]
+            if type(label) ~= "string" then label = k:gsub("^ITEM_MOD_", ""):gsub("_SHORT$", ""):lower() end
+            out[#out + 1] = { name = label, delta = d, weight = weightOf[k] or 0, key = k }
+        end
+    end
+    for k in pairs(new) do add(k) end
+    for k in pairs(old) do add(k) end
+    table.sort(out, function(x, y)
+        if (x.weight > 0) ~= (y.weight > 0) then return x.weight > 0 end
+        if x.weight ~= y.weight then return x.weight > y.weight end
+        return x.name < y.name
+    end)
+    return out, olds
+end
+
 -- Scores worked out again (gear, talents, level, the settings changed)
 local listeners = {}
 function I.OnChange(fn) listeners[#listeners + 1] = fn end

@@ -97,15 +97,22 @@ Satchel adds to the game's bags and never replaces them; it only draws over the 
 
 Signet is a tab of the game's auction window (or, a setting, a window beside it) and works with
 the pad: L1 / R1 the tabs, the D-pad to move, L2 / R2 to jump a slot, A to act, A held to
-buy or post (a bar fills; let go when it's full), X the view, Y the budget, Back whom it shops
+buy or post (a bar fills; let go when it's full), D-pad right the tooltip, X the view, Y the budget, Back whom it shops
 for, R3 to search again, B to close the auction house.
 
 - **Upgrades**: one search of what the character can wear (its armour type, cloaks, jewellery,
-  its shields, relic and the weapons its class learns), scored by Satchel. In each slot:
+  its shields, relic and the weapons its class learns), scored by the core. A table: the item,
+  its pick, its gain, its buyout, and what it **costs you** (the buyout less what a vendor pays
+  for the piece it replaces). In each slot:
   - **Top pick**: the biggest gain within your budget, with a gold diamond.
-  - **Best deal**: the most gain for each gold, with a gold coin. One item can be both.
+  - **Best deal**: the most gain for each gold, with a gold coin (among items giving at least a
+    third of the Top pick's gain). One item can be both.
   - Dimmed, the strongest **beyond your budget**: what to save for.
-  - By slot (the default), or all together, sorted by gain, gain a gold or price.
+  - A slot shows its first few; A on its header shows them all, then folds it away.
+  - Under the list, what the focused item changes, stat by stat, against what's worn. D-pad
+    right shows the game's tooltip beside the window.
+  - By slot (the default), the **best mix within your budget** (the most gain it buys, one item a
+    slot), or all together, sorted by gain, gain a gold or price.
 - **Budget**: what you carry (less a reserve for repairs, if you set one), a limit you set, or no
   limit.
 - **Whom for**: you by default (your class and the talent tree with the most points). Your other
