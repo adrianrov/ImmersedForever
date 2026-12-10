@@ -133,12 +133,13 @@ local function Tile(size, glyph, fit)
     b.count:SetPoint("BOTTOM", b, "BOTTOM", 0, b.width * 0.14)
     b.timer = IMF.Text(b, IMF.FONT_PLAIN, math.max(10, math.floor(size * 0.42)), "OUTLINE")
     b.timer:SetPoint("CENTER")
-    -- (the cooldown: a sweep round the icon, its seconds on it, from the
-    -- game's duration object, which works in a fight too)
+    -- (the cooldown: the diamond darkened, refilling clockwise as it runs
+    -- down, its seconds on it; from the game's duration object, which works
+    -- in a fight too)
     b.cd = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate")
     b.cd:SetPoint("CENTER")
-    b.cd:SetSize(b.width * 0.6, b.width * 0.6)
-    pcall(b.cd.SetSwipeTexture, b.cd, "Interface\\CharacterFrame\\TempPortraitAlphaMask")
+    b.cd:SetSize(b.width * 0.94, b.width * 0.94)
+    pcall(b.cd.SetSwipeTexture, b.cd, IMF.DIAMOND)
     pcall(b.cd.SetDrawEdge, b.cd, false)
     pcall(b.cd.SetDrawBling, b.cd, false)
     pcall(b.cd.SetSwipeColor, b.cd, 0, 0, 0, 0.7)

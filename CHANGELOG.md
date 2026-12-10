@@ -3,6 +3,9 @@
 From 1.0.0 the whole suite (the core and every component) has one version and one release.
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
+## 1.2.2
+- Lens: cooldowns on the gamepad bar and the spell tracker now darken the whole diamond and refill it clockwise as the action comes back, instead of a small circle. (A diamond swipe texture now ships with the core, for any component.)
+
 ## 1.2.1
 - Fix: "settings: ... Blizzard_Settings.lua:370: attempt to call a nil value" in the chat at login. Three pages (spell tracker, buff notices, party frames) added their size slider twice, and the game refuses a setting registered twice. Each is there once now, and a control added twice can no longer break the settings window: it shares the first. If a settings error ever shows again, it names the setting.
 

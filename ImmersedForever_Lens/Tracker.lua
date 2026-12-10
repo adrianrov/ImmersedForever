@@ -120,7 +120,7 @@ local function Tile(which, i)
     t = IMF.BannerDiamond(holder, 30)
     t.cd = CreateFrame("Cooldown", nil, t, "CooldownFrameTemplate")
     t.cd:SetPoint("CENTER")
-    pcall(t.cd.SetSwipeTexture, t.cd, "Interface\\CharacterFrame\\TempPortraitAlphaMask")
+    pcall(t.cd.SetSwipeTexture, t.cd, IMF.DIAMOND)
     pcall(t.cd.SetDrawEdge, t.cd, false)
     pcall(t.cd.SetDrawBling, t.cd, false)
     pcall(t.cd.SetSwipeColor, t.cd, 0, 0, 0, 0.7)
@@ -137,7 +137,7 @@ local function SizeTile(t, size)
     if t.shownSize == size then return end
     t.shownSize = size
     t:Resize(size)
-    t.cd:SetSize(size * 0.62, size * 0.62)
+    t.cd:SetSize(size * 0.94, size * 0.94)
     IMF.SetFont(t.count, IMF.FONT_PLAIN, math.max(9, math.floor(size * 0.36)), "OUTLINE")
 end
 

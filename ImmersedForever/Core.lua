@@ -14,7 +14,7 @@ local ADDON = ...
 local IMF = {}
 _G.ImmersedForever = IMF
 IMF.name = ADDON or "ImmersedForever"
-IMF.version = "1.2.1"
+IMF.version = "1.2.2"
 
 ---------------------------------------------------------------------------
 -- Settings
@@ -88,6 +88,9 @@ local LATIN = not (locale == "ruRU" or locale == "koKR" or locale == "zhCN" or l
 IMF.FONT = LATIN and "Fonts\\MORPHEUS.TTF" or STANDARD_TEXT_FONT
 IMF.FONT_PLAIN = STANDARD_TEXT_FONT
 IMF.WHITE = "Interface\\Buttons\\WHITE8x8"
+-- A white diamond, point to point across its square: the shape of a
+-- cooldown sweep over a diamond tile (Cooldown:SetSwipeTexture)
+IMF.DIAMOND = "Interface\\AddOns\\ImmersedForever\\Media\\Diamond"
 
 -- Fonts to choose from (the game's own files)
 IMF.FONTS = {
