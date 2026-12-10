@@ -101,13 +101,16 @@ end
 
 -- Ask the auction house: job = { kind = "browse", query, cap } or
 -- { kind = "search", key, commodity, cap }; onDone(results, job)
+-- (job.urgent: something you asked for with a press, a price check or a
+-- buy: ahead of everything waiting, the background lookups above all)
 function M.Ask(job, onDone)
     job.onDone = onDone
     job.cap = job.cap or 500
-    queue[#queue + 1] = job
+    if job.urgent then table.insert(queue, 1, job) else queue[#queue + 1] = job end
     Next()
     return job
 end
+function M.Waiting() return #queue end
 
 -- Forget what's waiting (a new scan, the auction house closed)
 -- (kind given: only those, and only those of the tag given: Consumables'

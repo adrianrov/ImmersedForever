@@ -35,6 +35,7 @@ T.SLOT_NAMES = SLOT_NAMES
 local scans = {}      -- profile key -> { results = {...}, at = time, done, count }
 local bought = {}     -- profile key -> { [group] = name }
 local listing = {}    -- key string -> { auctionID, buyout, link, at }
+local MAX_DETAIL = 120   -- random-stats items looked up after a search, at most
 
 local function Pct(x) return ("%d%%"):format(math.floor(x * 100 + 0.5)) end
 
@@ -210,17 +211,35 @@ function T.Scan()
         sc.done, sc.count, sc.at = true, #results, GetTime()
         -- (random-stats items that could fit, within reach: their listings
         -- looked up, the cheapest first, each variant scored on its own)
+        -- (only those that could beat what's worn: an item level near it or
+        -- better, or a slot with nothing in it; the most promising first,
+        -- and no more than MAX_DETAIL; the rest, never shown as the plain item)
         local budget = SG.Budget()
         local reach = (not budget or s.beyond) and math.huge or budget
         local todo = {}
         for _, r in ipairs(sc.raw) do
             if r.price <= reach and RandomStats(r.link, r.key) then
-                local gain = U.Gain(r.link, p)
+                r.random = true
+                local gain, at = U.Gain(r.link, p)
                 local fits = gain ~= nil or IMF.ItemInfo(r.link) == nil
-                if fits then r.random = true; todo[#todo + 1] = r end
+                local lvl = r.key.itemLevel or 0
+                local worn = at and U.Gear(p, at)
+                local wornLvl = 0
+                if worn then
+                    local okL, l = pcall(C_Item.GetDetailedItemLevelInfo, worn)
+                    wornLvl = okL and IMF.Number(l) and l or 0
+                end
+                if fits and (not worn or lvl == 0 or lvl >= wornLvl - 5) then
+                    r.promise = lvl - wornLvl
+                    todo[#todo + 1] = r
+                end
             end
         end
-        table.sort(todo, function(x, y) return x.price < y.price end)
+        table.sort(todo, function(x, y)
+            if x.promise ~= y.promise then return x.promise > y.promise end
+            return x.price < y.price
+        end)
+        for i = #todo, MAX_DETAIL + 1, -1 do todo[i] = nil end
         sc.detailTotal = #todo
         for _, r in ipairs(todo) do
             local ks = M.KeyString(r.key)
@@ -608,8 +627,8 @@ end
 -- A listing, and buying it
 ---------------------------------------------------------------------------
 local function Look(c, after)
-    P.Message("Looking up the cheapest listing...")
-    M.Ask({ kind = "search", key = c.key, cap = 20 }, function(results)
+    if not after then P.Banner("info", "Checking " .. c.name .. "'s price...") end
+    M.Ask({ kind = "search", key = c.key, cap = 60, urgent = true }, function(results)
         local best
         for _, r in ipairs(results) do
             -- (a random-stats item: only listings of this very variant)
@@ -618,15 +637,16 @@ local function Look(c, after)
         end
         if not best then
             listing[c.lk] = nil
-            if after then P.Banner("fail", c.name .. ": no one sells it for a buyout now.")
-            else P.Message("No one sells it for a buyout now.") end
+            P.Banner("fail", c.name .. ": no one sells it for a buyout now.")
             return
         end
         listing[c.lk] = { auctionID = best.auctionID, buyout = best.buyout, link = best.link, at = GetTime() }
         if best.link then c.link = best.link end
         c.price = best.buyout
-        P.Message(("Cheapest: %s. Hold %s to buy."):format(SG.Money(best.buyout), IMF.Glyphs.Markup("PAD1", 20)))
-        if after then after(best) end
+        if after then after(best)
+        else P.Banner("ok", ("%s: %s, the cheapest. Hold %s to buy it."):format(c.name, SG.Money(best.buyout),
+            IMF.Glyphs.Markup("PAD1", 20)), 15) end
+        P.Render()
     end)
 end
 
@@ -703,7 +723,7 @@ function T.Act(row, action)
         local v = VIEWS[i % #VIEWS + 1]
         s.view, s.sort = v[1], v[2]
         P.state.focus, P.state.top = 1, 1
-        P.Message(v[1] == "all" and VIEW_NAMES[v[2]] or VIEW_NAMES[v[1]])
+        P.Message("Sorted: " .. (v[1] == "all" and VIEW_NAMES[v[2]] or VIEW_NAMES[v[1]]))
     elseif action == "R3" then
         T.Scan()
     elseif action == "right" or action == "left" then
@@ -751,8 +771,8 @@ function T.Legend()
     local G = function(k) return IMF.Glyphs.Markup(k, 24) end
     local row = P.Focused()
     local onHeader = row and row.kind == "header"
-    return ("%s %s   %s Hold: Buy   %s View   %s Filters   %s Tooltip   %s%s Slot   %s Search   %s Back"):format(
-        G("PAD1"), onHeader and "More / fold" or "Look", G("PAD1"), G("PAD3"), G("PADLSTICK"),
+    return ("%s %s   %s Hold: Buy   %s Sort   %s Filters   %s Tooltip   %s%s Slot   %s Search   %s Back"):format(
+        G("PAD1"), onHeader and "More / fold" or "Check price", G("PAD1"), G("PAD3"), G("PADLSTICK"),
         G("PADDRIGHT"), G("PADLTRIGGER"), G("PADRTRIGGER"), G("PADRSTICK"), G("PAD2"))
 end
 

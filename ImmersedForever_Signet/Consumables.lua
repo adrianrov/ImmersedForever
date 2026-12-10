@@ -274,7 +274,7 @@ local function Buy(c)
     end
     -- (not a commodity: the cheapest listing, looked up and bought)
     P.Banner("info", "Checking " .. c.name .. "'s price before buying...")
-    M.Ask({ kind = "search", key = c.key, cap = 20 }, function(results)
+    M.Ask({ kind = "search", key = c.key, cap = 20, urgent = true }, function(results)
         local best
         for _, r in ipairs(results or {}) do
             if IMF.Number(r.buyout) and r.buyout > 0 and not r.mine and (not best or r.buyout < best.buyout) then best = r end

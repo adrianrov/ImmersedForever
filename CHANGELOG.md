@@ -3,6 +3,12 @@
 From 1.0.0 the whole suite (the core and every component) has one version and one release.
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
+## 1.8.3
+- Signet: **A and held A answer again.** Since 1.8.1, the lookups of items with random stats (hundreds after a search) sat in the same queue as the price check a press asks for, so a press waited behind all of them and seemed to do nothing. What you ask for with a press (a price check, a buy, Sell's lookup, a consumable) now goes ahead of everything waiting.
+- Fewer of those background lookups: only random-stats items that could beat what's worn (an item level near it or better, or a slot you wear nothing in), the most promising first, 120 at most.
+- A price check shows in the banner over the list ("Checking ... 's price", then the cheapest and "Hold A to buy it"), not only in the small status line.
+- Clearer names: A is **Check price** (was Look), X is **Sort** (was View: how the list is arranged), and on Sell A is **Set price**.
+
 ## 1.8.2
 - Signet: **the talent tree can be chosen** (L3, the filters: "Talent tree"), and Pawn's scale follows it. The tree couldn't be read in this client, so Pawn's pick fell back to its first scale for the class (a Combat rogue scored as Assassination). The tree is now read more ways (the game's spec, then the talent tab with the most points in the active group), and what's used shows on the "For" line: "For: You (Combat) · Pawn: Combat Forever", with the buttons that change them.
 - Signet's panel no longer has the game's Sell screen (the item slot, Create Auction, Buyout Mode) drawn over it after visiting that tab: it sits a layer above the whole auction window now.
