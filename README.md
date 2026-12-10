@@ -9,6 +9,7 @@ Like [Improved Forever](https://github.com/markgravity/ImprovedForever), it's a 
 | **Immersed Forever** (core) | `ImmersedForever` | Settings page, button glyphs (PlayStation / Xbox / Switch / automatic), movers, `/imf`. Required; shows nothing by itself. |
 | **Immersed Forever: Lens** | `ImmersedForever_Lens` | The HUD: quest arrow, compass, cast bar, nameplates, target frame, player and pet frame, gamepad action bar, sidebar. Inspired by (and partly adapted from) Improved Forever: Immersion. |
 | **Immersed Forever: Satchel** | `ImmersedForever_Satchel` | Additions to the game's own bags: upgrade arrows (from Pawn or its own scoring), clean-up on a stick press, junk sold and gear repaired at merchants, and a helper that picks what to throw away when the bags fill up. |
+| **Immersed Forever: Signet** | `ImmersedForever_Signet` | The auction house with the controller, beside the game's own window: gear upgrades within your budget (Top pick and Best deal in each slot) for you, an alt or a friend's character, and selling what Satchel says is worth more there, priced from Auctionator's scans. Needs Satchel. |
 
 Lens also has banners and notices (zone, level up, quest progress, skill ups), timer bars (breath, fatigue) and bubbles on the player frame under water. Parts of Lens are adapted from Improved Forever (MIT, markgravity).
 
@@ -90,6 +91,35 @@ Satchel adds to the game's bags and never replaces them; it only draws over the 
   cheapest, by Auctionator's price when it has one) get a red cross in the bags and a card says
   which. Nothing is thrown away for you: use the game's item menu (Y, then Destroy) or sell them.
 
+## Signet: what's in it
+
+Signet opens beside the game's auction window (right, or left when there's no room) and works
+with the pad: L1 / R1 the tabs, the D-pad to move, L2 / R2 to jump a slot, A to act, A held to
+buy or post (a bar fills; let go when it's full), X the view, Y the budget, Back whom it shops
+for, R3 to search again, B to close the auction house.
+
+- **Upgrades**: one search of what the character can wear (its armour type, cloaks, jewellery,
+  its shields, relic and the weapons its class learns), scored by Satchel. In each slot:
+  - **Top pick**: the biggest gain within your budget, with a gold diamond.
+  - **Best deal**: the most gain for each gold, with a gold coin. One item can be both.
+  - Dimmed, the strongest **beyond your budget**: what to save for.
+  - By slot (the default), or all together, sorted by gain, gain a gold or price.
+- **Budget**: what you carry (less a reserve for repairs, if you set one), a limit you set, or no
+  limit.
+- **Whom for**: you by default (your class and the talent tree with the most points). Your other
+  characters are kept as they log in (class, level, talents, gear), and one more you describe in
+  the settings (class, talent tree, level) for someone else's character.
+- **Sell**: what Satchel says is worth more at the auction house, priced from Auctionator less
+  your undercut (left / right change it), what you'd get after the house's cut and the deposit;
+  items with no price yet are looked up on the spot.
+- Signet never runs a full scan of its own: Auctionator's scans price things, and Signet's own
+  searches are small ones. Another addon's query in the middle of Signet's is waited out.
+
+## Roadmap
+
+- Signet: a **Consumables** tab (potions, elixirs, food, bandages), your own auctions (undercut
+  warnings, hold to cancel), Pawn's scales for the Upgrades tab.
+
 ## Avoid doubles
 
 Turn off the same pieces in **Improved Forever: Immersion**: its quest arrow (Body > Sidebar >
@@ -111,6 +141,7 @@ both use that press.
 - `/imf components`: what's installed, with versions.
 - Lens: `/imf sidebar` (collapse / expand), `/imf test` (a test cast), `/imf arrow` (what the arrow
   points at and why), `/imf tooltip` (what showed the last buff tooltip).
+- Signet: `/imf signet` (show or hide its panel at the auction house).
 - Satchel: `/imf satchel full` (what it would throw away), `/imf satchel sort`, `/imf satchel source`
   (where the arrows come from and why).
 

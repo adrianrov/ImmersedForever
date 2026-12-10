@@ -144,6 +144,33 @@ local TREE_SCALE = {
 -- (a class not in the list: by the main stat of its spec)
 local STAT_PRIMARY = { [1] = "str", [2] = "agi", [4] = "int" }
 
+-- Weapons each class can learn (weapon subclasses: 0 one-hand axe, 1 two-hand
+-- axe, 2 bow, 3 gun, 4 one-hand mace, 5 two-hand mace, 6 polearm, 7 one-hand
+-- sword, 8 two-hand sword, 10 staff, 13 fist, 15 dagger, 16 thrown, 18
+-- crossbow, 19 wand); a class not listed: any
+local function Set(...) local t = {} for _, v in ipairs({ ... }) do t[v] = true end return t end
+local WEAPONS = {
+    WARRIOR = Set(0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 13, 15, 16, 18),
+    PALADIN = Set(0, 1, 4, 5, 6, 7, 8),
+    HUNTER = Set(0, 1, 2, 3, 6, 7, 8, 10, 13, 15, 16, 18),
+    ROGUE = Set(2, 3, 4, 7, 13, 15, 16, 18),
+    PRIEST = Set(4, 10, 15, 19),
+    SHAMAN = Set(0, 1, 4, 5, 10, 13, 15),
+    MAGE = Set(7, 10, 15, 19),
+    WARLOCK = Set(7, 10, 15, 19),
+    DRUID = Set(4, 5, 6, 10, 13, 15),
+}
+local SHIELDS = Set("WARRIOR", "PALADIN", "SHAMAN")
+-- (relics: a libram, an idol, a totem, a sigil)
+local RELICS = { [7] = "PALADIN", [8] = "DRUID", [9] = "SHAMAN", [10] = "DEATHKNIGHT" }
+local DUAL_WIELD = Set("WARRIOR", "ROGUE", "HUNTER")
+-- (for Signet's searches: what a class can use)
+function U.Weapons(class) return WEAPONS[class] end
+function U.Shields(class) return SHIELDS[class] or false end
+function U.Relic(class)
+    for sub, c in pairs(RELICS) do if c == class then return sub end end
+end
+
 local function Class()
     local ok, _, class = pcall(UnitClass, "player")
     return ok and type(class) == "string" and class or nil
@@ -178,28 +205,54 @@ local function MainTree()
     return best
 end
 
-local function Scale()
-    local class = Class() or ""
+---------------------------------------------------------------------------
+-- Profiles: whom an item is scored for. U.Me() is the character you play;
+-- another (an alt, a friend's character: Signet's profiles) is
+-- { key, name, class = "HUNTER", tree = 1..3 or nil, level, gear = { [slot] = link } }
+---------------------------------------------------------------------------
+local me = { key = "me", me = true }
+function U.Me()
+    me.class, me.level, me.tree = Class(), Level(), MainTree()
+    return me
+end
+local function Gear(p, slot)
+    if p.me then return GetInventoryItemLink("player", slot) end
+    return p.gear and p.gear[slot] or nil
+end
+U.Gear = Gear
+
+-- The talent trees a class's scale changes with (Signet's picker): { [tree] = name of its scale }
+function U.Trees(class) return TREE_SCALE[class] end
+function U.HasScale(class) return SCALES[class] ~= nil end
+
+local function Scale(p)
+    p = p or U.Me()
+    local class = p.class or ""
     if SCALES[class] then
-        local tree = MainTree()
+        local tree = p.tree
         local variant = tree and TREE_SCALE[class] and TREE_SCALE[class][tree]
         return SCALES[variant or class]
     end
-    local _, stat = SpecID()
-    local p = STAT_PRIMARY[stat] or "str"
-    return { [p] = 1, sta = 0.5, sec = 0.4, dps = p ~= "int" and 2.5 or 0, rdps = p == "agi" and 1 or 0 }
+    local stat
+    if p.me then _, stat = SpecID() end
+    local primary = STAT_PRIMARY[stat] or "str"
+    return { [primary] = 1, sta = 0.5, sec = 0.4, dps = primary ~= "int" and 2.5 or 0, rdps = primary == "agi" and 1 or 0 }
 end
 
--- The armour the class wears at a level (now by default)
-function U.MainArmor(level)
-    local list = CLASS_ARMOR[Class() or ""]
+-- The armour a profile wears at its level (now by default)
+function U.MainArmor(level, p)
+    p = p or U.Me()
+    local list = CLASS_ARMOR[p.class or ""]
     if not list then return nil end
-    return (#list > 1 and (level or Level()) >= 40) and list[2] or list[1]
+    return (#list > 1 and (level or p.level or 1) >= 40) and list[2] or list[1]
 end
 
 -- stats: the weighted sum (nil if the client gives no stats we count); ilvl
-local function Info(link)
-    local i = infos[link]
+local function Info(link, p)
+    p = p or U.Me()
+    local byProfile = infos[p.key]
+    if not byProfile then byProfile = {}; infos[p.key] = byProfile end
+    local i = byProfile[link]
     if i then return i end
     i = { ilvl = 0 }
     local ok, l = pcall(C_Item.GetDetailedItemLevelInfo, link)
@@ -208,7 +261,7 @@ local function Info(link)
     local ok2, stats = false, nil
     if get then ok2, stats = pcall(get, link) end
     if ok2 and type(stats) == "table" then
-        local scale = Scale()
+        local scale = Scale(p)
         local total, any = 0, false
         for key, weight in pairs(scale) do
             for _, name in ipairs(STAT[key] or {}) do
@@ -224,14 +277,14 @@ local function Info(link)
         end
         if any then i.stats = total end
     end
-    infos[link] = i
+    byProfile[link] = i
     return i
 end
 U.Info = Info
 
--- One value for a set of items (the new one, or what it would replace),
--- in a unit both sides share: weighted stats if both have them, else level
-local function Compare(new, olds, margin)
+-- The new item's value and the value of what it replaces, in one unit both
+-- sides share: weighted stats if both have them, else level
+local function Values(new, olds)
     local mode = IMF.DB("satchel").scoring
     local useStats = mode == "stats"
     if mode == "auto" then
@@ -248,8 +301,7 @@ local function Compare(new, olds, margin)
         for _, o in ipairs(olds) do b = b + o.ilvl end
         b = b / math.max(1, #olds)
     end
-    if b <= 0 then return a > 0 end
-    return a > b * margin
+    return a, b
 end
 
 -- "Requires Level %d": the one red line that only means "later"
@@ -260,100 +312,156 @@ local function IsRed(c)
     if c.GetRGB then r, g, b = c:GetRGB() end
     return IMF.Number(r) and IMF.Number(g) and IMF.Number(b) and r > 0.9 and g < 0.2 and b < 0.2 or false
 end
+local function RedIn(data)
+    if type(data) ~= "table" or type(data.lines) ~= "table" then return false end
+    for i = 2, #data.lines do
+        local line = data.lines[i]
+        local text = line.leftText
+        local levelLine = MIN_LEVEL and type(text) == "string" and text:match(MIN_LEVEL)
+        if not levelLine and (IsRed(line.leftColor) or IsRed(line.rightColor)) then return true end
+    end
+    return false
+end
 
 -- A red line in the item's tooltip (a class, an armour or weapon type the
--- character can't use; its level apart), cached by link
+-- character can't use; its level apart), cached by link: a bag item, or
+-- any link (the auction house's)
 reds = {}
 function U.RedLine(bag, slot, link)
     if link and reds[link] ~= nil then return reds[link] end
     local get = C_TooltipInfo and C_TooltipInfo.GetBagItem
     if not get then return false end
     local ok, data = pcall(get, bag, slot)
-    if not ok or type(data) ~= "table" or type(data.lines) ~= "table" then return false end
-    local red = false
-    for i = 2, #data.lines do
-        local line = data.lines[i]
-        local text = line.leftText
-        local levelLine = MIN_LEVEL and type(text) == "string" and text:match(MIN_LEVEL)
-        if not levelLine and (IsRed(line.leftColor) or IsRed(line.rightColor)) then red = true end
-    end
+    if not ok then return false end
+    local red = RedIn(data)
     if link then reds[link] = red end
     return red
 end
 local RedLine = U.RedLine
+function U.RedLink(link)
+    if reds[link] ~= nil then return reds[link] end
+    local get = C_TooltipInfo and C_TooltipInfo.GetHyperlink
+    if not get then return false end
+    local ok, data = pcall(get, link)
+    if not ok then return false end
+    reds[link] = RedIn(data)
+    return reds[link]
+end
 
 local function SubclassOf(link)
     local it = link and S.ItemInfo(link)
     return it and it.subclassID
 end
 
--- true / false, or nil while the item is still loading
-local function Usable(bag, slot, link)
+-- Whether a profile can wear the item: true, its equip slot; false, why;
+-- nil while the item is still loading. (The class's rules: level, armour,
+-- weapons, shields, relics; for you, also the game's red lines.)
+function U.Fits(link, p, bag, slot)
+    p = p or U.Me()
     local it = S.ItemInfo(link)
     if not it then return nil end
     local slots = SLOTS[it.equipLoc]
-    if not slots then return false end
-    if IMF.Number(it.minLevel) and it.minLevel > Level() then return false end
-    if it.classID == 4 and ARMOR_SLOTS[it.equipLoc] and type(it.subclassID) == "number"
-        and it.subclassID >= 1 and it.subclassID <= 4 and IMF.DB("satchel").armorOnly then
-        -- (your main armour type, or the type already worn in that slot)
-        local main = U.MainArmor()
-        local worn = SubclassOf(GetInventoryItemLink("player", slots[1]))
-        if main and it.subclassID ~= main and it.subclassID ~= worn then return false end
-    end
-    -- (made for other specs only)
-    if C_Item.GetItemSpecInfo then
-        local ok, specs = pcall(C_Item.GetItemSpecInfo, link)
-        local mine = SpecID()
-        if ok and type(specs) == "table" and #specs > 0 and mine then
-            local fits = false
-            for _, id in ipairs(specs) do if id == mine then fits = true end end
-            if not fits then return false end
+    if not slots then return false, "not gear" end
+    if IMF.Number(it.minLevel) and it.minLevel > (p.level or 1) then return false, "too high a level" end
+    local class = p.class or ""
+    if it.classID == 4 and type(it.subclassID) == "number" then
+        if ARMOR_SLOTS[it.equipLoc] and it.subclassID >= 1 and it.subclassID <= 4 then
+            local main = U.MainArmor(p.level, p)
+            local best = CLASS_ARMOR[class] and CLASS_ARMOR[class][#CLASS_ARMOR[class]]
+            if best and it.subclassID > best then return false, "armour too heavy" end
+            if main and (p.level or 1) < 40 and it.subclassID > main then return false, "armour too heavy yet" end
+            if main and IMF.DB("satchel").armorOnly and it.subclassID ~= main
+                and it.subclassID ~= SubclassOf(Gear(p, slots[1])) then
+                return false, "not your armour type"
+            end
+        elseif it.subclassID == 6 and not SHIELDS[class] then
+            return false, "can't use shields"
+        elseif RELICS[it.subclassID] and RELICS[it.subclassID] ~= class then
+            return false, "another class's relic"
         end
+    elseif it.classID == 2 and WEAPONS[class] and type(it.subclassID) == "number"
+        and not WEAPONS[class][it.subclassID] and it.subclassID ~= 20 then
+        return false, "a weapon the class can't use"
     end
-    if RedLine(bag, slot, link) then return false end
+    if p.me then
+        -- (made for other specs only)
+        if C_Item.GetItemSpecInfo then
+            local ok, specs = pcall(C_Item.GetItemSpecInfo, link)
+            local mine = SpecID()
+            if ok and type(specs) == "table" and #specs > 0 and mine then
+                local fits = false
+                for _, id in ipairs(specs) do if id == mine then fits = true end end
+                if not fits then return false, "for another spec" end
+            end
+        end
+        local red
+        if bag then red = RedLine(bag, slot, link) else red = U.RedLink(link) end
+        if red then return false, "you can't use it" end
+    end
     return true, it.equipLoc
 end
 
-local function Worn(slot) return GetInventoryItemLink("player", slot) end
-local function WornLoc(slot)
-    local link = Worn(slot)
+local function WornLoc(p, slot)
+    local link = Gear(p, slot)
     local it = link and S.ItemInfo(link)
     return it and it.equipLoc
 end
 
-function U.BuiltIn(bag, slot, link)
-    local usable, loc = Usable(bag, slot, link)
-    if not usable then return usable end
-    local margin = 1 + (IMF.DB("satchel").margin or 0) / 100
-    local new = Info(link)
-    local mainLoc = WornLoc(16)
-
-    if loc == "INVTYPE_2HWEAPON" then
-        local mh, oh = Worn(16), Worn(17)
-        if not mh then return true end
-        local olds = { Info(mh) }
-        if oh then olds[2] = Info(oh) end
-        return Compare(new, olds, margin)
+-- How much better an item is for a profile than what it would replace:
+-- gain (0.31 = 31% better; can be below 0), the slot it goes in, whether
+-- that slot is empty (gain then 1), and the two values compared (the new
+-- item's, what it replaces'; one unit). nil: it doesn't fit (why) or is
+-- still loading.
+function U.Gain(link, p, bag, slot)
+    p = p or U.Me()
+    local fits, loc = U.Fits(link, p, bag, slot)
+    if not fits then return nil, loc end
+    local new = Info(link, p)
+    local mainLoc = WornLoc(p, 16)
+    local function result(olds, at)
+        local a, b = Values(new, olds)
+        if b <= 0 then return (a > 0) and 1 or 0, at, true, a, 0 end
+        return (a - b) / b, at, false, a, b
     end
 
-    local worst, worstScore
+    if loc == "INVTYPE_2HWEAPON" then
+        local mh, oh = Gear(p, 16), Gear(p, 17)
+        if not mh then local a = Values(new, {}) return 1, 16, true, a, 0 end
+        local olds = { Info(mh, p) }
+        if oh then olds[2] = Info(oh, p) end
+        return result(olds, 16)
+    end
+
+    local worst, worstScore, worstSlot
     for _, id in ipairs(SLOTS[loc]) do
         local skip = false
         -- (an off hand while wielding a two-hander: not a swap for one item)
         if id == 17 and mainLoc == "INVTYPE_2HWEAPON" then skip = true end
-        -- (a one-hander against the off hand only when you already dual wield)
-        if id == 17 and loc == "INVTYPE_WEAPON" and not OFFHAND_WEAPON[WornLoc(17) or ""] then skip = true end
+        -- (a one-hander against the off hand only when the profile dual wields)
+        if id == 17 and loc == "INVTYPE_WEAPON" and not (OFFHAND_WEAPON[WornLoc(p, 17) or ""]
+            or (not p.me and DUAL_WIELD[p.class or ""] and not Gear(p, 17))) then
+            skip = true
+        end
         if not skip then
-            local eq = Worn(id)
-            if not eq then return true end
-            local i = Info(eq)
+            local eq = Gear(p, id)
+            if not eq then local a = Values(new, {}) return 1, id, true, a, 0 end
+            local i = Info(eq, p)
             local score = i.stats or i.ilvl
-            if not worst or score < worstScore then worst, worstScore = i, score end
+            if not worst or score < worstScore then worst, worstScore, worstSlot = i, score, id end
         end
     end
-    if not worst then return false end
-    return Compare(new, { worst }, margin)
+    if not worst then return nil, "no slot for it" end
+    return result({ worst }, worstSlot)
+end
+
+function U.BuiltIn(bag, slot, link)
+    local g = U.Gain(link, U.Me(), bag, slot)
+    if g == nil then
+        -- (nil while loading; false when it doesn't fit)
+        if S.ItemInfo(link) == nil then return nil end
+        return false
+    end
+    return g > (IMF.DB("satchel").margin or 0) / 100
 end
 
 ---------------------------------------------------------------------------

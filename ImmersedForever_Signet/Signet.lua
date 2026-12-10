@@ -1,0 +1,173 @@
+-- Immersed Forever: Signet. The auction house with the controller, beside
+-- the game's own window (never over it, never replacing it):
+--   Upgrades  gear that beats what a character wears, slot by slot, within
+--             a budget: the Top pick (the biggest gain) and the Best deal (the
+--             most gain for each gold) in each slot; hold A to buy
+--   Sell      what Satchel says is worth more here than at a vendor, priced
+--             from Auctionator's scans; hold A to post
+-- Prices come from Auctionator when it's installed (its scans, never a scan
+-- of ours competing with them for the server's limit) and from the live
+-- searches the tabs make. Scoring is Satchel's (Pawn's when it's chosen).
+-- Needs the core and Satchel.
+local IMF = ImmersedForever
+local S = IMF.Satchel
+
+local SG = IMF.Component({ key = "signet", title = "Signet", addon = "ImmersedForever_Signet",
+    notes = "The auction house with the controller: upgrades within your budget, selling priced from Auctionator." })
+IMF.Signet = SG
+
+IMF.RegisterDefaults({
+    signet = {
+        enabled = true, openWithAH = true, side = "auto",
+        -- budget: "carry" (what you carry, less a reserve), "limit", "none"
+        budget = "carry", limit = 10, reserve = 0,
+        -- upgrades
+        profile = "me", view = "slots", sort = "gain", perSlot = 3, beyond = true, hideEmpty = false,
+        levelsBelow = 15, autoScan = true,
+        customName = "Another character", customClass = "WARRIOR", customTree = 0, customLevel = 20,
+        -- selling
+        undercut = 1, duration = 2, noPrice = true,
+        chars = {},
+    },
+})
+
+---------------------------------------------------------------------------
+-- Money
+---------------------------------------------------------------------------
+SG.Money = S.Money
+local GOLD = 10000
+
+-- The budget in copper, nil for none; its words
+function SG.Budget()
+    local s = IMF.DB("signet")
+    if s.budget == "none" then return nil, "No limit" end
+    if s.budget == "limit" then
+        local c = math.floor((s.limit or 0) * GOLD)
+        return c, "A limit you set"
+    end
+    local c = math.max(0, (GetMoney() or 0) - math.floor((s.reserve or 0) * GOLD))
+    return c, (s.reserve or 0) > 0 and "What you carry, less your reserve" or "What you carry"
+end
+
+local MODES = { "carry", "limit", "none" }
+function SG.NextBudget()
+    local s = IMF.DB("signet")
+    local i = 1
+    for n, m in ipairs(MODES) do if m == s.budget then i = n end end
+    s.budget = MODES[i % #MODES + 1]
+end
+
+-- Auctionator's price for an item, or nil
+function SG.AuctionatorPrice(link)
+    local api = Auctionator and Auctionator.API and Auctionator.API.v1
+    if not (api and link) then return nil end
+    local fn = api.GetAuctionPriceByItemLink
+    if not fn then return nil end
+    local ok, p = pcall(fn, "Immersed Forever Signet", link)
+    if ok and IMF.Number(p) and p > 0 then return p end
+end
+
+---------------------------------------------------------------------------
+-- Profiles: whom Upgrades shops for
+--   me            the character you play (its talents and gear, live)
+--   char:<name>   another of yours: its class, level, talents and gear as
+--                 of its last login (kept for every character that logs in)
+--   custom        a character you describe in the settings (a friend's):
+--                 class, talent tree, level; no gear known, so every slot
+--                 counts as empty and the best item wins
+---------------------------------------------------------------------------
+local CLASS_NAMES = {
+    WARRIOR = "Warrior", PALADIN = "Paladin", HUNTER = "Hunter", ROGUE = "Rogue", PRIEST = "Priest",
+    SHAMAN = "Shaman", MAGE = "Mage", WARLOCK = "Warlock", DRUID = "Druid",
+}
+SG.CLASS_NAMES = CLASS_NAMES
+SG.CLASSES = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
+-- (the talent trees, in the game's order)
+SG.TREES = {
+    WARRIOR = { "Arms", "Fury", "Protection" }, PALADIN = { "Holy", "Protection", "Retribution" },
+    HUNTER = { "Beast Mastery", "Marksmanship", "Survival" }, ROGUE = { "Assassination", "Combat", "Subtlety" },
+    PRIEST = { "Discipline", "Holy", "Shadow" }, SHAMAN = { "Elemental", "Enhancement", "Restoration" },
+    MAGE = { "Arcane", "Fire", "Frost" }, WARLOCK = { "Affliction", "Demonology", "Destruction" },
+    DRUID = { "Balance", "Feral Combat", "Restoration" },
+}
+
+local function Me()
+    local name, realm = UnitName("player"), GetRealmName and GetRealmName() or ""
+    return (name or "?") .. "-" .. (realm or "")
+end
+SG.MyKey = Me
+
+-- (this character, kept for when another of yours shops for it)
+local function Snapshot()
+    local s = IMF.DB("signet")
+    local p = S.Upgrades.Me()
+    if not p.class then return end
+    local gear = {}
+    for slot = 1, 18 do gear[slot] = GetInventoryItemLink("player", slot) end
+    s.chars = s.chars or {}
+    s.chars[Me()] = { name = UnitName("player"), class = p.class, level = p.level, tree = p.tree, gear = gear,
+        time = time and time() or 0 }
+end
+SG.Snapshot = Snapshot
+
+local function TreeName(class, tree)
+    local t = SG.TREES[class]
+    return t and tree and t[tree] or nil
+end
+
+-- Every profile: { key, label, profile (Satchel's) }
+function SG.Profiles()
+    local s = IMF.DB("signet")
+    local list = {}
+    local me = S.Upgrades.Me()
+    local tree = TreeName(me.class, me.tree)
+    list[1] = { key = "me", label = "You" .. (tree and (" (" .. tree .. ")") or ""), profile = me }
+    local others = {}
+    for key, c in pairs(s.chars or {}) do
+        if key ~= Me() and c.class then others[#others + 1] = { key = key, c = c } end
+    end
+    table.sort(others, function(a, b) return a.key < b.key end)
+    for _, o in ipairs(others) do
+        local c = o.c
+        local t = TreeName(c.class, c.tree)
+        list[#list + 1] = { key = "char:" .. o.key,
+            label = ("%s (%s %d%s)"):format(c.name or o.key, CLASS_NAMES[c.class] or c.class, c.level or 1,
+                t and (", " .. t) or ""),
+            profile = { key = "char:" .. o.key, class = c.class, level = c.level, tree = c.tree, gear = c.gear } }
+    end
+    local cu = { name = s.customName, class = s.customClass, tree = s.customTree, level = s.customLevel }
+    if cu.class then
+        local t = TreeName(cu.class, (cu.tree or 0) > 0 and cu.tree or nil)
+        list[#list + 1] = { key = "custom",
+            label = ("%s (%s %d%s)"):format(cu.name or "Custom", CLASS_NAMES[cu.class] or cu.class, cu.level or 1,
+                t and (", " .. t) or ""),
+            profile = { key = "custom:" .. cu.class .. (cu.tree or 0) .. (cu.level or 1), class = cu.class,
+                level = cu.level or 1, tree = (cu.tree or 0) > 0 and cu.tree or nil, gear = {} } }
+    end
+    return list
+end
+
+function SG.Profile()
+    local list = SG.Profiles()
+    local want = IMF.DB("signet").profile
+    for _, p in ipairs(list) do if p.key == want then return p end end
+    return list[1]
+end
+
+function SG.NextProfile()
+    local list = SG.Profiles()
+    local s = IMF.DB("signet")
+    local i = 1
+    for n, p in ipairs(list) do if p.key == s.profile then i = n end end
+    s.profile = list[i % #list + 1].key
+end
+
+local snap = CreateFrame("Frame")
+for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP", "CHARACTER_POINTS_CHANGED",
+    "PLAYER_LOGOUT" }) do
+    snap:RegisterEvent(e)
+end
+snap:SetScript("OnEvent", function() pcall(Snapshot) end)
+
+local m = IMF.Module("SignetBase")
+function m.Apply() end

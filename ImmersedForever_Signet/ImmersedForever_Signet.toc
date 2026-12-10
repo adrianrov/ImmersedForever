@@ -1,0 +1,17 @@
+## Interface: 16001, 16002, 16003, 16100, 16101, 16200
+## Title: Immersed Forever: Signet
+## Notes: The auction house with the controller, beside the game's own window: gear upgrades within your budget (Top pick and Best deal in each slot), for you, an alt or a friend's character, and selling what Satchel says is worth more there, priced from Auctionator's scans.
+## Author: adrianrov
+## Version: 1.3.0
+## Dependencies: ImmersedForever, ImmersedForever_Satchel
+## OptionalDeps: ImmersedForever_Lens, Auctionator, Pawn
+## X-License: MIT
+## X-Website: https://github.com/adrianrov/ImmersedForever
+## X-AddonProvider: github
+
+Signet.lua
+Market.lua
+Panel.lua
+Upgrades.lua
+Sell.lua
+SignetOptions.lua

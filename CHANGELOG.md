@@ -3,6 +3,16 @@
 From 1.0.0 the whole suite (the core and every component) has one version and one release.
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
+## 1.3.0
+- New component: **Signet**, the auction house with the controller. It opens beside the game's auction window (never over it), with its own tab in the settings window. Needs Satchel.
+  - Upgrades: one search for what the character can wear, scored by Satchel. In each slot the **Top pick** (the biggest gain within your budget, a gold diamond) and the **Best deal** (the most gain for each gold, a gold coin); one item can be both, in a badge area sized for both. Dimmed, the strongest beyond your budget. By slot, or all together sorted by gain, gain a gold or price (X).
+  - Budget (Y): what you carry (less a reserve for repairs), a limit you set, or no limit.
+  - Whom for (Back): you (your class and main talent tree), your other characters as of their last login, or one you describe in the settings (class, talent tree, level).
+  - A looks up an item's cheapest listing; A held buys it, the price checked again first and never above your money or your limit. Bought gear is noted in its slot.
+  - Sell: what Satchel says is worth more at the auction house, priced from Auctionator less your undercut (left / right to change it), with what you'd get after the cut and the deposit; no price yet: looked up on the spot. A held posts; X sets how long auctions last.
+  - Prices come from Auctionator's scans; Signet never runs a full scan of its own, and waits out another addon's query in the middle of its own.
+- Satchel: the upgrade scoring now works for any character (class, talent tree, level, gear), which Signet uses. It also knows each class's weapons, shields and relics, and that hunters and shamans can't wear mail before 40 (nor warriors and paladins plate).
+
 ## 1.2.3
 - Satchel: profession tools are no longer sold or suggested for discarding while you need them. A skinning knife, mining pick, fishing pole, blacksmith hammer, spanner, enchanting rod or alchemist's stone for a profession you have (and your class's own: Thieves' Tools, a shaman's totems) is kept. It only counts as junk when:
   - you don't have that profession (or it's another class's tool), or
