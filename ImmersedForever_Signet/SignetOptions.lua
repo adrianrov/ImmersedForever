@@ -27,8 +27,11 @@ function SG.Options(root, rootLayout)
     Dropdown(cat, "signet", "sort", "All together, sorted by", {
         { "gain", "Biggest gain" }, { "pergold", "Gain a gold" }, { "price", "Price" } })
     Slider(cat, "signet", "perSlot", "Items a slot", 1, 8, 1, "Its Best deal always shows too.")
-    Checkbox(cat, "signet", "beyond", "Show the strongest beyond your budget", "Dimmed: what to save for.")
+    Checkbox(cat, "signet", "beyond", "Show the strongest beyond your budget", "Dimmed: what to save for. Off by default: only what you can afford.")
     Checkbox(cat, "signet", "hideEmpty", "Hide slots with nothing better")
+    Slider(cat, "signet", "minGain", "Upgrade at least (%)", 0, 100, 5, "Smaller gains are left out. L3 in the panel has this and the other filters.")
+    Dropdown(cat, "signet", "valueBy", "Best deal counts", { { "price", "The buyout" }, { "cost", "What it costs you" } },
+        "What it costs you: the buyout less what a vendor pays for the piece it replaces.")
     Slider(cat, "signet", "levelsBelow", "Search from this many levels below", 0, 60, 1,
         "Gear made for levels far below is rarely an upgrade; a smaller search is quicker.")
     Checkbox(cat, "signet", "autoScan", "Search as the auction house opens", "Off: R3 in the panel searches.")

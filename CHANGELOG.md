@@ -3,6 +3,14 @@
 From 1.0.0 the whole suite (the core and every component) has one version and one release.
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
+## 1.6.0
+- Signet's tab no longer hides under Auctionator's tabs: it goes after the right-most tab under the auction window, whoever added it, and looks again a moment after the window opens (other addons add theirs late).
+- **Only what you can afford**, by default: items beyond your budget are no longer listed unless you ask for them, and slots with nothing better are hidden (both switched on once for settings saved before).
+- **Filters** (L3 in the panel, a list for the pad: A or right changes, left goes back one, B closes): only what I can afford, hide empty slots, items a slot, upgrade at least (+0 to +50%), Best deal counted by the buyout or by what it costs you, levels below the character's, and, with **Pawn** installed, which of its scales scores each character. While Signet's panel is up, Satchel lets go of L3 (its clean-up) and takes it back after.
+- Grey items, and items with nothing on them (no stats, armour or damage, like a plain necklace), are never suggested.
+- "Costs you" always shows a price: the buyout when there's nothing to sell back (dimmed then).
+- The summary line under the budget says what's being shown.
+
 ## 1.5.0
 - Signet no longer causes "blocked from an action only available to the Blizzard UI" (SetPreferredGamepadInteractTarget). Its tab used the auction window's own display modes, and an addon touching those taints the game's tab switching, which reaches the gamepad bar. Now it never writes to the game's window: its tab is its own button after the game's last one, and its panel lies over the window's content; picking any of the game's tabs (or Auctionator's) hides it.
 - Signet's Upgrades are a table now: one line an item, with columns for the pick, the gain, the buyout, and what it costs you (the buyout less what a vendor pays for the piece it replaces). Column headings at the top; a narrower window (the beside setting) keeps the item, pick, gain and buyout.

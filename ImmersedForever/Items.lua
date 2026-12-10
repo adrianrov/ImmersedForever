@@ -212,13 +212,23 @@ end
 -- stats: the weighted sum (nil if the client gives no stats we count); ilvl
 local function Info(link, p)
     p = p or I.Me()
-    local byProfile = infos[p.key]
-    if not byProfile then byProfile = {}; infos[p.key] = byProfile end
+    local cacheKey = p.key .. (p.pawn and ("|" .. p.pawn) or "")
+    local byProfile = infos[cacheKey]
+    if not byProfile then byProfile = {}; infos[cacheKey] = byProfile end
     local i = byProfile[link]
     if i then return i end
     i = { ilvl = 0 }
     local ok, l = pcall(C_Item.GetDetailedItemLevelInfo, link)
     if ok and IMF.Number(l) then i.ilvl = l end
+    -- (a Pawn scale chosen for the profile: Pawn's value of the item)
+    if p.pawn then
+        local v = I.PawnValue(link, p.pawn)
+        if v then
+            i.stats = v
+            byProfile[link] = i
+            return i
+        end
+    end
     local get = C_Item.GetItemStats or _G.GetItemStats
     local ok2, stats = false, nil
     if get then ok2, stats = pcall(get, link) end
@@ -428,6 +438,41 @@ function I.IsBetter(bag, slot, link)
     return g > (IMF.DB("items").margin or 0) / 100
 end
 
+
+-- Pawn (when installed), through its public API: the scales it shows,
+-- { name, label }, and an item's value on one of them
+function I.PawnScales()
+    local out = {}
+    if type(PawnGetAllScalesEx) ~= "function" then return out end
+    local ok, scales = pcall(PawnGetAllScalesEx)
+    if not ok or type(scales) ~= "table" then return out end
+    for _, sc in ipairs(scales) do
+        if type(sc) == "table" and sc.Name and sc.IsVisible ~= false then
+            out[#out + 1] = { name = sc.Name, label = sc.LocalizedName or sc.Name }
+        end
+    end
+    return out
+end
+function I.PawnValue(link, scale)
+    if not (link and scale) or type(PawnGetItemData) ~= "function" or type(PawnGetSingleValueFromItem) ~= "function" then
+        return nil
+    end
+    local ok, item = pcall(PawnGetItemData, link)
+    if not ok or not item then return nil end
+    local ok2, v = pcall(PawnGetSingleValueFromItem, item, scale)
+    if ok2 and IMF.Number(v) then return v end
+end
+
+-- Whether an item has anything worth wearing it for: any stat, armour or
+-- damage (a plain necklace with nothing on it: no)
+function I.HasStats(link)
+    local get = C_Item.GetItemStats or _G.GetItemStats
+    if not (get and link) then return true end
+    local ok, t = pcall(get, link)
+    if not ok or type(t) ~= "table" then return true end
+    for _, v in pairs(t) do if IMF.Number(v) and v > 0 then return true end end
+    return false
+end
 
 -- What changes, stat by stat, swapping an item in for what a profile wears
 -- in a slot (16 with a two-hander: the off hand goes too): a list of

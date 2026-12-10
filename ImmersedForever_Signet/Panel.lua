@@ -291,11 +291,14 @@ local function Current() return tabs[state.tab] end
 P.Current = Current
 
 -- (items, and the headers that fold: A opens or closes them)
-local function Selectable(row) return row and (row.kind == "item" or (row.kind == "header" and row.toggle)) and true or false end
+local function Selectable(row)
+    return row and (row.kind == "item" or row.kind == "option" or (row.kind == "header" and row.toggle)) and true or false
+end
 
 local function Height(row, tabled)
     if row.kind == "header" then return HEAD_H end
     if row.kind == "note" then return NOTE_H end
+    if row.kind == "option" then return LINE_H end
     return (tabled and row.cols) and LINE_H or ROW_H
 end
 
@@ -360,10 +363,19 @@ function P.Render()
     end
     summaryText:SetText(tab.Summary and tab.Summary() or "")
     -- rows
-    local layout = Layout(tab)
+    local filtering = state.filters and tab.Filters ~= nil
+    local layout = not filtering and Layout(tab) or nil
     local tabled = layout ~= nil
     local headH = DrawHeadings(layout)
-    local rows = tab.Rows() or {}
+    local rows
+    if filtering then
+        rows = { { kind = "header", text = "Filters", right = "A / right: change · left: back one · B: done" } }
+        for _, f in ipairs(tab.Filters()) do
+            rows[#rows + 1] = { kind = "option", text = f.text, right = f.value, opt = f }
+        end
+    else
+        rows = tab.Rows() or {}
+    end
     state.rows = rows
     if not Selectable(rows[state.focus]) then
         local i = math.min(state.focus, #rows)
@@ -448,16 +460,21 @@ function P.Render()
             else
                 local font, _, flags = r.name:GetFont()
                 if font then r.name:SetFont(font, header and 15 or 15, flags) end
-                if header then
+                if header or row.kind == "option" then
                     -- a header: one line, the group on the left, a note (what's
-                    -- worn) on the right
-                    r.name:SetPoint("LEFT", r, "LEFT", 8, 0)
+                    -- worn) on the right; an option: its name, its value
+                    local option = row.kind == "option"
+                    r.name:SetPoint("LEFT", r, "LEFT", option and 16 or 8, 0)
                     r.right:SetPoint("RIGHT", r, "RIGHT", -8, 0)
                     r.right:SetText(row.right or "")
-                    r.right:SetTextColor(GREY[1], GREY[2], GREY[3])
+                    if option then r.right:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+                    else r.right:SetTextColor(GREY[1], GREY[2], GREY[3]) end
                     local f2, _, fl2 = r.right:GetFont()
-                    if f2 then r.right:SetFont(f2, 12, fl2) end
-                    r.right:SetPoint("LEFT", r.name, "RIGHT", 12, 0)
+                    if f2 then r.right:SetFont(f2, option and 14 or 12, fl2) end
+                    if option then
+                        local f3, _, fl3 = r.name:GetFont()
+                        if f3 then r.name:SetFont(f3, 14, fl3) end
+                    end
                     r.badges:Hide()
                     r.sub:SetText("")
                     r.subRight:SetText("")
@@ -576,10 +593,35 @@ local function Jump(dir)
     if rows[i] and Selectable(rows[i]) then P.Focus(i) end
 end
 
+function P.ToggleFilters()
+    local tab = Current()
+    if not (tab and tab.Filters) then return end
+    state.filters = not state.filters
+    if state.filters then
+        state.keep = { focus = state.focus, top = state.top }
+        state.focus, state.top = 2, 1
+    else
+        local k = state.keep or {}
+        state.focus, state.top = k.focus or 1, k.top or 1
+    end
+    PlaySound(SOUNDKIT and SOUNDKIT.U_CHAT_SCROLL_BUTTON or 1115)
+    P.Render()
+end
+
 function P.Act(action)
     local tab = Current()
     if not tab then return end
     state.message = nil
+    if state.filters then
+        local row = P.Focused()
+        local dir = (action == "A" or action == "right") and 1 or action == "left" and -1 or nil
+        if row and row.opt and dir then
+            pcall(row.opt.Change, dir)
+            PlaySound(SOUNDKIT and SOUNDKIT.U_CHAT_SCROLL_BUTTON or 1115)
+            return P.Render()
+        end
+        if action ~= "Y" and action ~= "BACK" then return P.Render() end
+    end
     if action == "Y" then
         SG.NextBudget()
         PlaySound(SOUNDKIT and SOUNDKIT.U_CHAT_SCROLL_BUTTON or 1115)
@@ -596,7 +638,7 @@ end
 
 function P.SetTab(i)
     if not tabs[i] then return end
-    state.tab, state.focus, state.top = i, 1, 1
+    state.tab, state.focus, state.top, state.filters = i, 1, 1, false
     local tab = Current()
     if tab.Shown then tab.Shown() end
     P.Render()
@@ -655,7 +697,7 @@ local NAV = {
     PADDUP = "up", PADDDOWN = "down", PADDLEFT = "left", PADDRIGHT = "right",
     PAD1 = "A", PAD2 = "B", PAD3 = "X", PAD4 = "Y",
     PADLSHOULDER = "tabPrev", PADRSHOULDER = "tabNext", PADLTRIGGER = "groupPrev", PADRTRIGGER = "groupNext",
-    PADBACK = "BACK", PADRSTICK = "R3",
+    PADBACK = "BACK", PADRSTICK = "R3", PADLSTICK = "L3",
     UP = "up", DOWN = "down", LEFT = "left", RIGHT = "right", ENTER = "A",
 }
 local REPEAT = { up = true, down = true, left = true, right = true }
@@ -675,6 +717,8 @@ local function Do(action)
     elseif action == "groupNext" then Jump(1)
     elseif action == "tabPrev" then P.SetTab((state.tab - 2) % #tabs + 1)
     elseif action == "tabNext" then P.SetTab(state.tab % #tabs + 1)
+    elseif action == "L3" then P.ToggleFilters()
+    elseif action == "B" and state.filters then P.ToggleFilters()
     elseif action == "B" then
         CloseAH()
     else
@@ -716,6 +760,8 @@ end
 local function Bind(on)
     if InCombatLockdown() then return end
     ClearOverrideBindings(frame)
+    -- (Satchel lets go of L3 while the panel's up, and takes it back after)
+    if IMF.RebindCleanup then C_Timer.After(0, function() pcall(IMF.RebindCleanup) end) end
     if not on then return end
     for key, action in pairs(NAV) do
         SetOverrideBindingClick(frame, true, key, buttons[action]:GetName())
@@ -773,20 +819,50 @@ local function Tabbed() return IMF.DB("signet").place ~= "beside" end
 
 local function TabSelected(on)
     if not tabButton then return end
-    if on then
-        if PanelTemplates_SelectTab then pcall(PanelTemplates_SelectTab, tabButton) end
-    else
-        if PanelTemplates_DeselectTab then pcall(PanelTemplates_DeselectTab, tabButton) end
-    end
     if tabButton.mark then tabButton.mark:SetShown(on and true or false) end
+    local fs = tabButton:GetFontString()
+    if fs then
+        if on then fs:SetTextColor(1, 1, 1) else fs:SetTextColor(GOLD[1], GOLD[2], GOLD[3]) end
+    end
 end
+
+-- (after the right-most tab hanging under the window, whoever made it: the
+-- game's, Auctionator's, any other addon's; looked at, never changed)
+local function PlaceTab()
+    local ah = _G.AuctionHouseFrame
+    if not (ah and tabButton) then return end
+    local bottom = ah:GetBottom()
+    local last, lastRight
+    if bottom then
+        for _, child in ipairs({ ah:GetChildren() }) do
+            if child ~= tabButton and child.IsObjectType and child:IsObjectType("Button") and child:IsShown() then
+                local top, right, left = child:GetTop(), child:GetRight(), child:GetLeft()
+                local w, h = child:GetWidth() or 0, child:GetHeight() or 0
+                -- (a tab: hangs below the window's bottom edge, tab-sized)
+                if top and right and left and top <= bottom + 12 and top >= bottom - 20 and w >= 40 and w <= 220
+                    and h >= 16 and h <= 50 and (not lastRight or right > lastRight) then
+                    last, lastRight = child, right
+                end
+            end
+        end
+    end
+    tabButton:ClearAllPoints()
+    if last then tabButton:SetPoint("TOPLEFT", last, "TOPRIGHT", 2, 0)
+    else tabButton:SetPoint("TOPLEFT", ah, "BOTTOMLEFT", 20, 2) end
+end
+P.PlaceTab = PlaceTab
 
 local function MakeTab()
     local ah = _G.AuctionHouseFrame
     if not ah then return false end
     local ok, err = pcall(function()
         if not tabButton then
-            tabButton = NewFrame("Button", "ImmersedForeverSignetTab", ah, "PanelTabButtonTemplate")
+            local template = "PanelTabButtonTemplate"
+            if C_XMLUtil and C_XMLUtil.GetTemplateInfo and pcall(C_XMLUtil.GetTemplateInfo, "AuctionHouseFrameTabTemplate")
+                and C_XMLUtil.GetTemplateInfo("AuctionHouseFrameTabTemplate") then
+                template = "AuctionHouseFrameTabTemplate"
+            end
+            tabButton = NewFrame("Button", "ImmersedForeverSignetTab", ah, template)
             -- (our own scripts only: the template's would ask the game window)
             tabButton:SetScript("OnClick", function()
                 PlaySound(SOUNDKIT and SOUNDKIT.IG_CHARACTER_INFO_TAB or 841)
@@ -795,13 +871,23 @@ local function MakeTab()
             end)
             tabButton:SetScript("OnShow", nil)
             tabButton:SetText("Signet")
-            if PanelTemplates_TabResize then pcall(PanelTemplates_TabResize, tabButton, 0) end
+            if not tabButton:GetFontString() then
+                -- (no template here: a label of our own)
+                local label = tabButton:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+                label:SetPoint("CENTER", 0, 2)
+                tabButton:SetFontString(label)
+                tabButton:SetText("Signet")
+            end
+            local fs = tabButton:GetFontString()
+            local tw = fs and fs:GetStringWidth() or 50
+            tabButton:SetWidth(math.max(90, (IMF.Number(tw) and tw or 50) + 40))
+            if (tabButton:GetHeight() or 0) < 16 then tabButton:SetHeight(32) end
             -- (a gold line under the label while ours is the one showing)
             local mark = tabButton:CreateTexture(nil, "OVERLAY")
             mark:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.9)
             mark:SetHeight(2)
-            mark:SetPoint("BOTTOMLEFT", 12, 6)
-            mark:SetPoint("BOTTOMRIGHT", -12, 6)
+            mark:SetPoint("BOTTOMLEFT", 14, 8)
+            mark:SetPoint("BOTTOMRIGHT", -14, 8)
             mark:Hide()
             tabButton.mark = mark
             TabSelected(false)
@@ -813,19 +899,14 @@ local function MakeTab()
                 if InTabNow and InTabNow() then frame:Hide() end
             end)
             ah:HookScript("OnHide", function() if InTabNow and InTabNow() then frame:Hide() end end)
+            ah:HookScript("OnShow", function()
+                if C_Timer then C_Timer.After(1, PlaceTab) end
+            end)
         end
-        -- (after the last tab that isn't ours, read only: added late by
-        -- other addons too)
-        local last
-        if type(ah.Tabs) == "table" then
-            for _, t in ipairs(ah.Tabs) do
-                if t ~= tabButton and t.IsShown and t:IsShown() then last = t end
-            end
-        end
-        tabButton:ClearAllPoints()
-        if last then tabButton:SetPoint("LEFT", last, "RIGHT", -15, 0)
-        else tabButton:SetPoint("TOPLEFT", ah, "BOTTOMLEFT", 20, 2) end
         tabButton:Show()
+        PlaceTab()
+        -- (once more a moment later: other addons add their tabs late)
+        if C_Timer then C_Timer.After(1, PlaceTab) end
         -- (over the window's content: opaque, above whatever tab is showing)
         frame:SetParent(ah)
         frame:SetFrameStrata(ah:GetFrameStrata())

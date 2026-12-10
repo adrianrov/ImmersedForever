@@ -23,14 +23,25 @@ IMF.RegisterDefaults({
         -- budget: "carry" (what you carry, less a reserve), "limit", "none"
         budget = "carry", limit = 10, reserve = 0,
         -- upgrades
-        profile = "me", view = "slots", sort = "gain", perSlot = 3, beyond = true, hideEmpty = false,
+        profile = "me", view = "slots", sort = "gain", perSlot = 3, beyond = false, hideEmpty = true,
         levelsBelow = 15, autoScan = true,
+        -- filters: the least gain shown (%), Best deal by "price" or "cost"
+        -- (what it costs you), a Pawn scale for each character ("" built in)
+        minGain = 0, valueBy = "price", pawnScales = {},
         customName = "Another character", customClass = "WARRIOR", customTree = 0, customLevel = 20,
         -- selling
         undercut = 1, duration = 2, noPrice = true,
         chars = {},
     },
 })
+
+-- (1.6.0: only what you can afford and no empty slots by default, once
+-- for settings saved before)
+IMF.OnLogin(function()
+    local s = _G.ImmersedForeverDB and _G.ImmersedForeverDB.signet
+    if not s or s.filters16 then return end
+    s.beyond, s.hideEmpty, s.filters16 = false, true, true
+end)
 
 ---------------------------------------------------------------------------
 -- Money
@@ -145,11 +156,24 @@ function SG.Profiles()
     return list
 end
 
+-- (with the Pawn scale chosen for it, on a copy: the shared profile, which
+-- Satchel's arrows use too, is never changed)
+local function WithScale(pr)
+    local scale = pr and (IMF.DB("signet").pawnScales or {})[pr.key]
+    if not scale or scale == "" then return pr end
+    local copy, prof = {}, {}
+    for k, v in pairs(pr) do copy[k] = v end
+    for k, v in pairs(pr.profile) do prof[k] = v end
+    prof.pawn = scale
+    copy.profile = prof
+    return copy
+end
+
 function SG.Profile()
     local list = SG.Profiles()
     local want = IMF.DB("signet").profile
-    for _, p in ipairs(list) do if p.key == want then return p end end
-    return list[1]
+    for _, p in ipairs(list) do if p.key == want then return WithScale(p) end end
+    return WithScale(list[1])
 end
 
 function SG.NextProfile()

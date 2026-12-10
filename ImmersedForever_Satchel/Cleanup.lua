@@ -113,7 +113,9 @@ C.DrawHint = DrawHint
 local wantBound, bound = false, false
 local function Bind()
     local s = IMF.DB("satchel")
-    wantBound = s.enabled and s.cleanup and s.cleanupKey ~= "none" and not C.OtherSorts() and S.BagsOpen() or false
+    wantBound = s.enabled and s.cleanup and s.cleanupKey ~= "none" and not C.OtherSorts() and S.BagsOpen()
+        -- (Signet's panel up at the auction house: L3 is its filters)
+        and not (_G.ImmersedForeverSignet and _G.ImmersedForeverSignet:IsShown()) or false
     if InCombatLockdown() then return end
     ClearOverrideBindings(owner)
     bound = false
@@ -128,6 +130,7 @@ local function Update()
     DrawHint()
 end
 S.OnBags(Update)
+IMF.RebindCleanup = Update
 
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_REGEN_ENABLED")

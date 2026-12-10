@@ -107,7 +107,11 @@ for, R3 to search again, B to close the auction house.
   - **Top pick**: the biggest gain within your budget, with a gold diamond.
   - **Best deal**: the most gain for each gold, with a gold coin (among items giving at least a
     third of the Top pick's gain). One item can be both.
-  - Dimmed, the strongest **beyond your budget**: what to save for.
+  - Only what you can afford, by default; a filter shows the strongest **beyond your budget**,
+    dimmed (what to save for).
+  - **Filters** (L3): what you can afford, empty slots, items a slot, the least gain, Best deal by
+    buyout or by what it costs you, how many levels below to search, and with Pawn installed,
+    which Pawn scale scores each character.
   - A slot shows its first few; A on its header shows them all, then folds it away.
   - Under the list, what the focused item changes, stat by stat, against what's worn. D-pad
     right shows the game's tooltip beside the window.
