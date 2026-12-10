@@ -3,6 +3,12 @@
 From 1.0.0 the whole suite (the core and every component) has one version and one release.
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
+## 1.4.1
+- Signet found nothing: its search left out the item qualities, which the game's own window always sends; without them the server matches nothing. It sends them now, says so when a search really comes back empty, and `/imf signet debug` shows what it asked and heard.
+- Signet is a **tab of the game's auction window** now, after Buy, Sell, Auctions (and Auctionator's), instead of a window beside it: picking it swaps the game's content for Signet's, picking one of the game's swaps it back, the game's own way (its display modes). The pad goes to Signet only while its tab shows. "Open on Signet" opens the auction house on it; the window beside it is still a setting.
+- Lens: the gamepad bar's page dots show when the page changes and fade out after 3 seconds (settable, or always on), so the character shows.
+- Lens: the cooldown sweep covers the whole dark diamond, to the border's inner edge, with a sharper diamond (no more rounded, small shape). `/imf test cooldown` puts every bar button on an 8-second cooldown to see it. (After updating, restart the game once rather than /reload: the game only finds a new image file at start.)
+
 ## 1.4.0
 - Core, game data: the game's recipe tables are built in (what each profession makes things from, the recipes that teach them, the tools), and the character's professions are known. **QuestieDB** (it comes with Questie), when installed, is read live through its own API for the quests you can still pick up and where items come from; nothing of it is copied into this addon.
 - Core, gear scoring: moved out of Satchel so every component shares it (Satchel's arrows, Signet's upgrades), with its own **Gear scoring** settings page (your old Satchel settings carried over).

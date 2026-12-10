@@ -6,10 +6,11 @@ local Checkbox, Slider, Dropdown, Header = O.Checkbox, O.Slider, O.Dropdown, O.H
 local Page = O.Page or function(root, name) return Settings.RegisterVerticalLayoutSubcategory(root, name) end
 
 function SG.Options(root, rootLayout)
-    Header(rootLayout, "Signet sits beside the game's auction window and works with the controller.")
-    Checkbox(root, "signet", "enabled", "Signet", "The panel at the auction house.")
-    Checkbox(root, "signet", "openWithAH", "Open with the auction house", "Off: /imf signet opens it there.")
-    Dropdown(root, "signet", "side", "Beside the game's window", {
+    Header(rootLayout, "Signet is a tab of the game's auction window, made for the controller.")
+    Checkbox(root, "signet", "enabled", "Signet", "Its tab at the auction house.")
+    Checkbox(root, "signet", "openWithAH", "Open on Signet", "The auction house opens on Signet's tab. Off: the game's Buy tab, and Signet's a click (or /imf signet) away.")
+    Dropdown(root, "signet", "place", "Where", { { "tab", "A tab of the auction window" }, { "beside", "A window beside it" } })
+    Dropdown(root, "signet", "side", "Beside: which side", {
         { "auto", "Right, or left when there's no room" }, { "right", "Right" }, { "left", "Left" } })
 
     -- Budget

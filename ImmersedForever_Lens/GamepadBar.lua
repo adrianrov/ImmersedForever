@@ -18,6 +18,17 @@ local IMF = ImmersedForever
 local Secret, Number, Try = IMF.Secret, IMF.Number, IMF.Try
 
 local B = IMF.Module("GamepadBar")
+IMF.GamepadBar = B
+
+-- /imf test cooldown: every tile on an 8-second cooldown, to see the sweep
+function B.TestCooldown()
+    B.previewUntil = GetTime() + 8
+    for _, c in ipairs(B.clusters or {}) do
+        for _, t in ipairs(c.tiles or {}) do
+            if t.cd then pcall(t.cd.SetCooldown, t.cd, GetTime(), 8) end
+        end
+    end
+end
 
 local ROOT2 = math.sqrt(2)
 local VISIBLE = 1.2
@@ -138,7 +149,8 @@ local function Tile(size, glyph, fit)
     -- in a fight too)
     b.cd = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate")
     b.cd:SetPoint("CENTER")
-    b.cd:SetSize(b.width * 0.94, b.width * 0.94)
+    -- (the whole dark diamond, to the border's inner edge)
+    b.cd:SetSize(b.width, b.width)
     pcall(b.cd.SetSwipeTexture, b.cd, IMF.DIAMOND)
     pcall(b.cd.SetDrawEdge, b.cd, false)
     pcall(b.cd.SetDrawBling, b.cd, false)
@@ -257,6 +269,7 @@ local function Build(s)
     end
     if classL then classL:Hide() classR:Hide() end
     dpad, face = Cluster(s.dpadSize, DPAD_KEYS, s), Cluster(s.faceSize, FACE_KEYS, s)
+    B.clusters = { dpad, face }
     classL, classR = Tile(dpad.classSize, s.glyphSize, s.iconFit), Tile(face.classSize, s.glyphSize, s.iconFit)
     -- (both diamonds share one centre line; room over it for the tallest part)
     local top = math.max(dpad.reach, face.reach, dpad.classTop, face.classTop, dpad.plateTop, face.plateTop)
@@ -503,8 +516,11 @@ local function Mirror(t, native, interact)
         local ok, v = pcall(inRange, action)
         if ok and not Secret(v) and v == false then t.icon:SetVertexColor(1, 0.35, 0.35) end
     end
-    -- the sweep (and its seconds), from the game's duration object
+    -- the sweep (and its seconds), from the game's duration object; left
+    -- alone while /imf test cooldown shows one
     local shown = false
+    local previewing = B.previewUntil and GetTime() < B.previewUntil
+    if not previewing then
     if action and C_ActionBar and C_ActionBar.GetActionCooldownDuration and t.cd.SetCooldownFromDurationObject then
         local okD, d = pcall(C_ActionBar.GetActionCooldownDuration, action, true)
         if okD and d then
@@ -523,6 +539,7 @@ local function Mirror(t, native, interact)
         else
             t.timer:SetText("")
         end
+    end
     end
     -- the count (charges, stacks of an item)
     local c = native.Count
@@ -674,8 +691,22 @@ local function Pips(pu)
         pager.right:ClearAllPoints()
         pager.right:SetPoint("LEFT", pager, "CENTER", (w / 2) + 4, 0)
     end
-    -- (the pips, while not picking: one per page)
+    -- (the pips, while not picking: one per page; shown when the page
+    -- changes, then faded out after a few seconds, so the character shows)
+    local bs = IMF.DB("bar")
+    local pipKey = ""
+    for _, e in ipairs(list) do pipKey = pipKey .. e.i .. e.state end
+    if pager.pipKey ~= pipKey or picking then
+        pager.pipKey = pipKey
+        pager.pipsAt = GetTime()
+    end
+    local fade = 1
+    if bs.pipsFade then
+        local since = GetTime() - (pager.pipsAt or 0) - (bs.pipsHold or 3)
+        fade = since <= 0 and 1 or math.max(0, 1 - since / 0.6)
+    end
     for n, p in ipairs(pips) do
+        p:SetAlpha(fade)
         local e = list[n]
         if e and not picking then
             local on, off = e.state == PAGE_ACTIVE, e.state == PAGE_DISABLED

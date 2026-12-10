@@ -9,7 +9,7 @@ Like [Improved Forever](https://github.com/markgravity/ImprovedForever), it's a 
 | **Immersed Forever** (core) | `ImmersedForever` | Settings window, button glyphs (PlayStation / Xbox / Switch / automatic), movers, gear scoring, game data (the game's recipes; quests from QuestieDB when installed), sources (which installed addon answers what), `/imf report`. Required; shows nothing by itself. |
 | **Immersed Forever: Lens** | `ImmersedForever_Lens` | The HUD: quest arrow, compass, cast bar, nameplates, target frame, player and pet frame, gamepad action bar, sidebar. Inspired by (and partly adapted from) Improved Forever: Immersion. |
 | **Immersed Forever: Satchel** | `ImmersedForever_Satchel` | Additions to the game's own bags: upgrade arrows (from Pawn or its own scoring), clean-up on a stick press, junk sold and gear repaired at merchants, and a helper that picks what to throw away when the bags fill up. |
-| **Immersed Forever: Signet** | `ImmersedForever_Signet` | The auction house with the controller, beside the game's own window: gear upgrades within your budget (Top pick and Best deal in each slot) for you, an alt or a friend's character, and selling what's worth more there, priced from Auctionator's scans. Works alone; Satchel makes its selling smarter. |
+| **Immersed Forever: Signet** | `ImmersedForever_Signet` | The auction house with the controller, a tab of the game's own window: gear upgrades within your budget (Top pick and Best deal in each slot) for you, an alt or a friend's character, and selling what's worth more there, priced from Auctionator's scans. Works alone; Satchel makes its selling smarter. |
 
 Lens also has banners and notices (zone, level up, quest progress, skill ups), timer bars (breath, fatigue) and bubbles on the player frame under water. Parts of Lens are adapted from Improved Forever (MIT, markgravity).
 
@@ -95,8 +95,8 @@ Satchel adds to the game's bags and never replaces them; it only draws over the 
 
 ## Signet: what's in it
 
-Signet opens beside the game's auction window (right, or left when there's no room) and works
-with the pad: L1 / R1 the tabs, the D-pad to move, L2 / R2 to jump a slot, A to act, A held to
+Signet is a tab of the game's auction window (or, a setting, a window beside it) and works with
+the pad: L1 / R1 the tabs, the D-pad to move, L2 / R2 to jump a slot, A to act, A held to
 buy or post (a bar fills; let go when it's full), X the view, Y the budget, Back whom it shops
 for, R3 to search again, B to close the auction house.
 

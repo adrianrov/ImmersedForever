@@ -137,7 +137,7 @@ local function SizeTile(t, size)
     if t.shownSize == size then return end
     t.shownSize = size
     t:Resize(size)
-    t.cd:SetSize(size * 0.94, size * 0.94)
+    t.cd:SetSize(size, size)
     IMF.SetFont(t.count, IMF.FONT_PLAIN, math.max(9, math.floor(size * 0.36)), "OUTLINE")
 end
 

@@ -16,11 +16,21 @@ SG.Market = M
 
 local AH = C_AuctionHouse
 local queue, current = {}, nil
+-- (what was asked and heard lately: /imf signet debug)
+local recent = {}
+local function Note(text)
+    recent[#recent + 1] = ("%.1f %s"):format(GetTime() % 1000, text)
+    while #recent > 12 do table.remove(recent, 1) end
+end
+M.Note = Note
+function M.Recent() return recent end
+
 local sending = false   -- (our own query going out: the hook below ignores it)
 local open = false
 
 function M.IsOpen() return open end
 function M.Busy() return current ~= nil or #queue > 0 end
+function M.Debug() return current, #queue end
 
 local function KeyString(k)
     if type(k) ~= "table" then return tostring(k) end
@@ -64,6 +74,7 @@ local function Send(job)
     local token = job.token
     sending = true
     local ok, err
+    Note("sent " .. job.kind)
     if job.kind == "browse" then
         ok, err = pcall(AH.SendBrowseQuery, job.query)
     else
@@ -119,6 +130,7 @@ local function ReadBrowse(job)
         end
     end
     job.results = out
+    Note(("browse: %d results"):format(#out))
     local full = true
     if AH.HasFullBrowseResults then
         local okF, v = pcall(AH.HasFullBrowseResults)
@@ -199,6 +211,9 @@ local listeners = {}
 function M.Listen(fn) listeners[#listeners + 1] = fn end
 
 ev:SetScript("OnEvent", function(_, event, arg)
+    if event ~= "AUCTION_HOUSE_THROTTLED_SYSTEM_READY" then
+        Note(event .. (current and (" (ours: " .. current.kind .. (current.interrupted and ", interrupted" or "") .. ")") or ""))
+    end
     if event == "AUCTION_HOUSE_SHOW" then
         open = true
     elseif event == "AUCTION_HOUSE_CLOSED" then

@@ -96,6 +96,7 @@ IMF.RegisterDefaults({
     bar = {
         enabled = true, dock = true, dockGap = 4, x = 0, y = -250, scale = 1.0,
         faceSize = 32, dpadSize = 32, spacing = 4, glyphSize = 36, iconFit = 0.62, gap = 60,
+        pipsFade = true, pipsHold = 3,
         glyphs = true, emptyGlyphs = true, triggers = true, bumpers = true,
         pressAnim = "shrink", pressGlow = true, pressColor = "gold", previews = false, previewSize = 12, cooldownText = true, classActions = true,
         hideGame = true,  -- (layout: set by the login step below, never a default)
@@ -356,12 +357,16 @@ end
 IMF.Command({ "sidebar", "toggle" }, function()
     if IMF.Sidebar and IMF.Sidebar.Toggle then IMF.Sidebar.Toggle() end
 end, "/imf sidebar - collapse / expand the sidebar")
-IMF.Command("test", function()
+IMF.Command("test", function(rest)
+    if (rest or ""):lower():find("^cool") then
+        if IMF.GamepadBar and IMF.GamepadBar.TestCooldown then IMF.GamepadBar.TestCooldown() end
+        return IMF.Print("Every bar button on an 8-second cooldown.")
+    end
     if IMF.CastBar and IMF.CastBar.Demo then IMF.CastBar.Demo() end
     if IMF.PlayerFrame and IMF.PlayerFrame.Demo then IMF.PlayerFrame.Demo() end
     if IMF.Nameplates and IMF.Nameplates.Demo then IMF.Nameplates.Demo() end
     IMF.Print("Showing a test cast.")
-end, "/imf test - a test cast on the cast bar")
+end, "/imf test [cooldown] - a test cast on the cast bar, or a cooldown on every bar button")
 IMF.Command({ "banner", "banners" }, function()
     if IMF.Banners and IMF.Banners.Demo then IMF.Banners.Demo() end
     if IMF.Timers and IMF.Timers.Demo then IMF.Timers.Demo() end

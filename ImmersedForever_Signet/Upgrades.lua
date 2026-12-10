@@ -100,9 +100,14 @@ function T.Scan()
         minLevel = math.max(0, (p.level or 1) - (s.levelsBelow or 15)), maxLevel = p.level or 0,
         itemClassFilters = Filters(p), filters = {},
     }
-    if p.me and Enum.AuctionHouseFilter and Enum.AuctionHouseFilter.UsableOnly then
-        query.filters[1] = Enum.AuctionHouseFilter.UsableOnly
+    -- (the qualities to include: the game's window always sends these, and
+    -- without them the server matches nothing)
+    local F = Enum.AuctionHouseFilter or {}
+    for _, q in ipairs({ "PoorQuality", "CommonQuality", "UncommonQuality", "RareQuality", "EpicQuality", "LegendaryQuality" }) do
+        if F[q] then query.filters[#query.filters + 1] = F[q] end
     end
+    if p.me and F.UsableOnly then query.filters[#query.filters + 1] = F.UsableOnly end
+    T.lastQuery = query
     P.Message("Searching the auction house...")
     M.Ask({ kind = "browse", query = query, cap = 2000 }, function(results)
         local sc = scans[key]
@@ -113,7 +118,7 @@ function T.Scan()
         end
         sc.done, sc.count, sc.at = true, #results, GetTime()
         Rescore(key)
-        P.Message(nil)
+        P.Message(#results == 0 and "The auction house found nothing for this character's search." or nil)
         P.Render()
     end)
 end

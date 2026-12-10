@@ -1,5 +1,5 @@
--- Immersed Forever: Signet. The auction house with the controller, beside
--- the game's own window (never over it, never replacing it):
+-- Immersed Forever: Signet. The auction house with the controller, a tab of
+-- the game's own window (or beside it; never replacing it):
 --   Upgrades  gear that beats what a character wears, slot by slot, within
 --             a budget: the Top pick (the biggest gain) and the Best deal (the
 --             most gain for each gold) in each slot; hold A to buy
@@ -19,7 +19,7 @@ IMF.Signet = SG
 
 IMF.RegisterDefaults({
     signet = {
-        enabled = true, openWithAH = true, side = "auto",
+        enabled = true, openWithAH = true, place = "tab", side = "auto",
         -- budget: "carry" (what you carry, less a reserve), "limit", "none"
         budget = "carry", limit = 10, reserve = 0,
         -- upgrades

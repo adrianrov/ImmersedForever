@@ -1,7 +1,7 @@
--- Signet: the panel. A window in the game's look (its flat panel, an inset
--- list) docked beside the game's auction window (right, or left where the
--- screen has no room), opened with it, closed with it. Made for the pad,
--- working with the mouse too:
+-- Signet: the panel. A tab of the game's auction window (the default), or
+-- a window in the game's look beside it (right, or left where the screen
+-- has no room), opened with it, closed with it. Made for the pad, working
+-- with the mouse too:
 --   L1 / R1     the tabs              D-pad       move; left / right change
 --   L2 / R2     the previous / next   A           act; held: buy or post (a
 --               group (a slot)                    bar fills; let go when full)
@@ -45,37 +45,35 @@ local function Glyph(key, size) return IMF.Glyphs.Markup(key, size or 22) end
 ---------------------------------------------------------------------------
 -- The window
 ---------------------------------------------------------------------------
-local frame = NewFrame("Frame", "ImmersedForeverSignet", UIParent, "DefaultPanelFlatTemplate")
-if not frame.NineSlice and not frame.Bg then
-    frame = NewFrame("Frame", "ImmersedForeverSignetPlain", UIParent, "BackdropTemplate")
-    if frame.SetBackdrop then
-        frame:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-            edgeSize = 14, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
-        frame:SetBackdropColor(0.06, 0.05, 0.04, 0.95)
-        frame:SetBackdropBorderColor(0.5, 0.42, 0.28)
-    end
-end
+-- One frame for both places: a tab of the game's auction window (the
+-- default: inside it, its content swapped for ours by the game's own
+-- display modes), or beside it (a window of its own, with a frame drawn)
+local frame = CreateFrame("Frame", "ImmersedForeverSignet", UIParent)
 frame:SetSize(W, H)
-frame:SetFrameStrata("HIGH")
-frame:SetClampedToScreen(true)
 frame:EnableMouse(true)
 frame:Hide()
 P.frame = frame
-local tc = rawget(frame, "TitleContainer")
-if type(tc) == "table" and type(tc.TitleText) == "table" then
-    tc.TitleText:SetText("Signet")
-elseif type(rawget(frame, "TitleText")) == "table" then
-    frame.TitleText:SetText("Signet")
-else
-    local t = Text(frame, 16, "GameFontNormal")
-    t:SetPoint("TOP", 0, -8)
-    t:SetText("Signet")
+local chrome = NewFrame("Frame", nil, frame, "DefaultPanelFlatTemplate")
+chrome:SetAllPoints()
+chrome:SetFrameLevel(frame:GetFrameLevel())
+chrome:Hide()
+do
+    local tc = rawget(chrome, "TitleContainer")
+    if type(tc) == "table" and type(tc.TitleText) == "table" then
+        tc.TitleText:SetText("Signet")
+    elseif type(rawget(chrome, "TitleText")) == "table" then
+        chrome.TitleText:SetText("Signet")
+    end
 end
+-- (a dark ground in the auction window, under our list)
+local ground = frame:CreateTexture(nil, "BACKGROUND")
+ground:SetAllPoints()
+ground:SetColorTexture(0.05, 0.04, 0.03, 0.92)
 
 -- (the tabs, L1 and R1 at their sides)
 local tabsLine = CreateFrame("Frame", nil, frame)
-tabsLine:SetPoint("TOPLEFT", PAD, -30)
-tabsLine:SetPoint("TOPRIGHT", -PAD, -30)
+tabsLine:SetPoint("TOPLEFT", PAD, -8)
+tabsLine:SetPoint("TOPRIGHT", -PAD, -8)
 tabsLine:SetHeight(28)
 local tabText = Text(tabsLine, 17, "GameFontNormal")
 tabText:SetPoint("CENTER")
@@ -100,13 +98,16 @@ list:SetPoint("TOPLEFT", chips, "BOTTOMLEFT", -4, -4)
 list:SetPoint("TOPRIGHT", chips, "BOTTOMRIGHT", 4, -4)
 list:SetPoint("BOTTOM", frame, "BOTTOM", 0, 74)
 
-local status = Text(frame, 13)
+local foot = CreateFrame("Frame", nil, frame)
+foot:SetAllPoints()
+foot:SetFrameLevel(frame:GetFrameLevel() + 5)
+local status = Text(foot, 13)
 status:SetPoint("TOPLEFT", list, "BOTTOMLEFT", 4, -6)
 status:SetPoint("RIGHT", frame, "RIGHT", -PAD, 0)
 status:SetJustifyH("LEFT")
 status:SetTextColor(GREY[1], GREY[2], GREY[3])
 
-local legend = Text(frame, 13)
+local legend = Text(foot, 13)
 legend:SetPoint("BOTTOMLEFT", PAD, 10)
 legend:SetPoint("BOTTOMRIGHT", -PAD, 10)
 legend:SetJustifyH("LEFT")
@@ -321,10 +322,11 @@ function P.Tooltip()
     end
     GameTooltip:SetOwner(frame, "ANCHOR_NONE")
     GameTooltip:ClearAllPoints()
+    local at = P.anchor or frame
     if P.side == "left" then
-        GameTooltip:SetPoint("TOPRIGHT", frame, "TOPLEFT", -6, -40)
+        GameTooltip:SetPoint("TOPRIGHT", at, "TOPLEFT", -6, -40)
     else
-        GameTooltip:SetPoint("TOPLEFT", frame, "TOPRIGHT", 6, -40)
+        GameTooltip:SetPoint("TOPLEFT", at, "TOPRIGHT", 6, -40)
     end
     pcall(GameTooltip.SetHyperlink, GameTooltip, row.link)
     GameTooltip:Show()
@@ -508,10 +510,19 @@ end
 ---------------------------------------------------------------------------
 -- Docking beside the game's window, opening and closing with it
 ---------------------------------------------------------------------------
+-- Beside the game's window: a window of its own
 local function Dock()
     local ah = _G.AuctionHouseFrame
+    frame:SetParent(UIParent)
+    frame:SetFrameStrata("HIGH")
     frame:SetScale(IMF.DB("menu").scale or 1)
+    frame:SetSize(W, H)
     frame:ClearAllPoints()
+    chrome:Show()
+    ground:Hide()
+    tabsLine:SetPoint("TOPLEFT", PAD, -30)
+    tabsLine:SetPoint("TOPRIGHT", -PAD, -30)
+    P.anchor = frame
     if not ah then
         frame:SetPoint("CENTER")
         P.side = "right"
@@ -531,30 +542,121 @@ local function Dock()
     end
 end
 
-function P.Open()
-    if InCombatLockdown() then return end
-    Dock()
-    frame:Show()
+---------------------------------------------------------------------------
+-- A tab of the game's auction window (the default): a display mode of its
+-- own (the game's way: picking it hides the game's content and shows ours,
+-- picking one of the game's hides ours), its tab after the last one there
+-- (Auctionator's included)
+---------------------------------------------------------------------------
+local tabButton, MODE
+local function Tabbed() return IMF.DB("signet").place ~= "beside" end
+
+local function MakeTab()
+    local ah = _G.AuctionHouseFrame
+    local modes = _G.AuctionHouseFrameDisplayMode
+    if not ah or type(modes) ~= "table" or type(ah.Tabs) ~= "table" then return false end
+    local ok, err = pcall(function()
+        if not tabButton then
+            MODE = modes.ImmersedForeverSignet or { "ImmersedForeverSignetFrame" }
+            modes.ImmersedForeverSignet = MODE
+            ah.ImmersedForeverSignetFrame = frame
+            tabButton = CreateFrame("Button", "AuctionHouseFrameSignetTab", ah, "AuctionHouseFrameDisplayModeTabTemplate")
+            tabButton.displayMode = MODE
+            tabButton:SetText("Signet")
+            local listed = false
+            for _, t in ipairs(ah.Tabs) do if t == tabButton then listed = true end end
+            if not listed then table.insert(ah.Tabs, tabButton) end
+        end
+        -- (after the last tab that isn't ours: added late by other addons too)
+        local last
+        for _, t in ipairs(ah.Tabs) do
+            if t ~= tabButton and t:IsShown() then last = t end
+        end
+        tabButton:ClearAllPoints()
+        if last then tabButton:SetPoint("LEFT", last, "RIGHT", -15, 0) end
+        for i, t in ipairs(ah.Tabs) do
+            if t == tabButton and ah.tabsForDisplayMode then ah.tabsForDisplayMode[MODE] = i end
+        end
+        PanelTemplates_SetNumTabs(ah, #ah.Tabs)
+        if PanelTemplates_TabResize then pcall(PanelTemplates_TabResize, tabButton, 0) end
+        tabButton:Show()
+        -- (inside the window, where its content goes)
+        frame:SetParent(ah)
+        frame:SetFrameStrata(ah:GetFrameStrata())
+        frame:SetFrameLevel(ah:GetFrameLevel() + 20)
+        frame:SetScale(1)
+        frame:ClearAllPoints()
+        frame:SetPoint("TOPLEFT", ah, "TOPLEFT", 6, -26)
+        frame:SetPoint("BOTTOMRIGHT", ah, "BOTTOMRIGHT", -6, 30)
+        chrome:Hide()
+        ground:Show()
+        tabsLine:SetPoint("TOPLEFT", PAD, -8)
+        tabsLine:SetPoint("TOPRIGHT", -PAD, -8)
+        P.anchor, P.side = ah, "right"
+    end)
+    if not ok then
+        IMF.Print("Signet: couldn't add its tab to the auction window (" .. tostring(err) .. "); it opens beside it.")
+        if IMF.LogError then IMF.LogError("Signet tab", err) end
+        return false
+    end
+    return true
+end
+
+-- (shown and hidden by the game in a tab; the pad lent to it while it shows)
+frame:SetScript("OnShow", function()
     Bind(true)
     local tab = Current()
     if tab and tab.Shown then tab.Shown() end
     P.Render()
-end
-
-function P.Close()
+end)
+frame:SetScript("OnHide", function()
     EndHold()
     held = nil
     Bind(false)
-    frame:Hide()
     if GameTooltip:GetOwner() == frame then GameTooltip:Hide() end
+end)
+
+local function InTab()
+    local ah = _G.AuctionHouseFrame
+    return tabButton ~= nil and Tabbed() and ah and frame:GetParent() == ah
+end
+
+function P.Open()
+    if InCombatLockdown() then return end
+    local ah = _G.AuctionHouseFrame
+    if Tabbed() and MakeTab() then
+        pcall(ah.SetDisplayMode, ah, MODE)
+        if not frame:IsShown() then frame:Show() end
+        return
+    end
+    Dock()
+    frame:Show()
+end
+
+function P.Close()
+    local ah = _G.AuctionHouseFrame
+    if InTab() and ah:IsShown() then
+        if frame:IsShown() and AuctionHouseFrameDisplayMode then pcall(ah.SetDisplayMode, ah, AuctionHouseFrameDisplayMode.Buy) end
+        return
+    end
+    frame:Hide()
 end
 
 SG.Market.Listen(function(event)
     if event == "AUCTION_HOUSE_SHOW" then
-        local s = IMF.DB("signet")
-        if s.enabled and s.openWithAH then C_Timer.After(0, P.Open) end
+        -- (a moment later: after the game's own setup, and other addons' tabs)
+        C_Timer.After(0.1, function()
+            local s = IMF.DB("signet")
+            if not s.enabled then return end
+            if Tabbed() and MakeTab() then
+                if s.openWithAH then pcall(_G.AuctionHouseFrame.SetDisplayMode, _G.AuctionHouseFrame, MODE) end
+            elseif s.openWithAH then
+                P.Open()
+            end
+        end)
     elseif event == "AUCTION_HOUSE_CLOSED" then
-        P.Close()
+        -- (in a tab it goes with the window; beside it, closed with it)
+        if not InTab() then frame:Hide() end
     end
 end)
 
@@ -568,13 +670,28 @@ ev:SetScript("OnEvent", function(_, event)
     P.Render()
 end)
 
-IMF.Command("signet", function()
+IMF.Command("signet", function(rest)
+    if (rest or ""):lower() == "debug" then
+        local q = SG.Upgrades and SG.Upgrades.lastQuery
+        IMF.Print(("Signet: auction house %s, busy %s, place %s, tab %s, shown %s"):format(
+            tostring(SG.Market.IsOpen()), tostring(SG.Market.Busy()), IMF.DB("signet").place, tostring(tabButton ~= nil),
+            tostring(frame:IsShown())))
+        if q then
+            IMF.Print(("  last search: levels %d-%d, %d class filters, %d filters"):format(q.minLevel or -1, q.maxLevel or -1,
+                #(q.itemClassFilters or {}), #(q.filters or {})))
+        end
+        for _, line in ipairs(SG.Market.Recent()) do IMF.Print("  " .. line) end
+        return
+    end
     if frame:IsShown() then P.Close()
     elseif SG.Market.IsOpen() then P.Open()
     else IMF.Print("Signet opens with the auction house.") end
-end, "/imf signet - show or hide Signet's panel at the auction house")
+end, "/imf signet [debug] - show or hide Signet at the auction house; debug: what it asked and heard")
 
 local m = IMF.Module("SignetPanel")
 function m.Apply()
-    if frame:IsShown() then Dock(); P.Render() end
+    if frame:IsShown() then
+        if not InTab() and not Tabbed() then Dock() end
+        P.Render()
+    end
 end
