@@ -196,6 +196,8 @@ function O.Build()
         { "stats", "Stats for your class and talents" }, { "ilvl", "Item level" } })
     Slider(gcat, "items", "margin", "Better by at least (%)", 0, 25, 1, "Smaller gains don't count as upgrades.")
     Checkbox(gcat, "items", "armorOnly", "Only your armour type", "Plate for a warrior from 40, cloth for a mage...")
+    Checkbox(gcat, "items", "tooltipSpecs", "Each spec's gain in item tooltips",
+        "How much better than what you wear, for each of your specs (your Pawn scales when Pawn is installed).")
     -- (sources: which installed addon answers what the components ask)
     local scat, slayout = O.Page(root, "Sources")
     Header(slayout, "What the components ask for, and which installed addon answers. Automatic picks the best one there.")

@@ -278,6 +278,7 @@ local function Search(it, again)
         -- (the price moves with the news: back to the setting's preset, now
         -- that the live prices are in; unless you picked one, or set it)
         if not sale.touched then ApplyPreset(it, sale, sale.chosen) end
+        if sale.waiting then local fn = sale.waiting; sale.waiting = nil; pcall(fn) end
         P.Render()
     end)
 end
@@ -358,7 +359,7 @@ function T.Rows()
                     unit = a
                 end
                 rows[#rows + 1] = {
-                    kind = "item", item = it, icon = it.icon, link = it.link, color = QualityColor(it.quality),
+                    kind = "item", item = it, id = "sell" .. it.key, icon = it.icon, link = it.link, color = QualityColor(it.quality),
                     text = it.name .. (it.total > 1 and (" |cffaaaaaax" .. it.total .. "|r") or ""),
                     right = unit and ((unit < MinEach(it, sale and Qty(it, sale) or it.total) and "|cffff6650" or "")
                         .. SG.Money(unit) .. "|r") or "?",
@@ -568,7 +569,8 @@ end
 -- Posting (held A: the release is the press the game wants)
 ---------------------------------------------------------------------------
 local posting
-local function Post(it)
+local Post
+Post = function(it)
     local sale = Sale(it)
     if not sale.searchedAt and not sale.touched then
         Search(it)
@@ -596,11 +598,46 @@ local function Post(it)
     if not ok then return P.Banner("fail", "Not posted: the auction house didn't take it. Try again.") end
     if needs then
         sale.confirm = true
-        return P.Banner("warn", ("The auction house finds %s an unusual price. Hold %s again to post anyway."):format(
-            SG.Money(sale.unit), Glyph("PAD1", 20)), 15)
+        return P.Confirm({ icon = it.icon, name = it.name, color = QualityColor(it.quality), okText = "Post anyway", ready = true,
+            lines = { { "Price each", SG.Money(sale.unit) } },
+            warn = "The auction house finds this an unusual price for it.", warnColor = { 1, 0.4, 0.35 },
+            onOK = function() Post(it) end, onCancel = function() sale.confirm = nil end })
     end
     posting = { it = it, qty = qty, unit = sale.unit, d = d }
     P.Banner("info", ("Posting %s..."):format(it.name))
+end
+
+-- The confirm window for a post: what goes up, at what, for how long, and
+-- what you get; waits for the live listings when they aren't in yet
+local function PostLines(it, sale)
+    local qty = Qty(it, sale)
+    local dep = Deposit(it, qty)
+    local lines = {
+        { "Quantity", tostring(qty) },
+        { "Price each", sale.unit and SG.Money(sale.unit) or "?" },
+        { "Duration", Durations()[Duration()] },
+        { "Deposit", dep and SG.Money(dep) or "?" },
+        { "You get", sale.unit and SG.Money(math.floor(sale.unit * qty * CUT)) or "?", { 0.4, 1, 0.5 } },
+    }
+    local others = Lowest(sale)
+    if others then table.insert(lines, 3, { "Lowest listed", SG.Money(others), { 0.75, 0.75, 0.75 } }) end
+    return lines
+end
+local function OpenPost(it)
+    local sale = Sale(it)
+    local function show(o)
+        local warn, color = Warning(it, sale)
+        o.lines, o.warn, o.warnColor = PostLines(it, sale), warn, color
+        o.ready = sale.unit ~= nil and (sale.searchedAt ~= nil or sale.touched)
+        return o
+    end
+    local o = show({ icon = it.icon, name = it.name, color = QualityColor(it.quality), okText = "Post",
+        wait = "Checking what's listed now...", onOK = function() Post(it) end })
+    P.Confirm(o)
+    if not sale.searchedAt and not sale.touched then
+        sale.waiting = function() if P.Confirming() == o then P.ConfirmUpdate(show(o)) end end
+        Search(it)
+    end
 end
 
 M.Listen(function(event)
@@ -657,7 +694,7 @@ function T.Act(row, action, repeats)
             done = function(v) sale.unit, sale.touched, sale.confirm = math.max(1, v), true, nil end,
         })
     elseif action == "hold" then
-        Post(it)
+        OpenPost(it)
     elseif action == "left" or action == "right" then
         if not sale.unit then return end
         local mult = (repeats or 0) > 20 and 10 or (repeats or 0) > 8 and 5 or 1
@@ -707,7 +744,7 @@ end
 
 function T.Legend()
     local H = P.Hint
-    return { H({ "PAD1" }, "Set price", "A"), H({ "PAD1" }, "Hold: Post", "hold"), H({ "PAD3" }, "Quantity", "X"),
+    return { H({ "PAD1" }, "Set price", "A"), H({ "PAD1" }, "Hold: Post...", "hold"), H({ "PAD3" }, "Quantity", "X"),
         H({ "PAD4" }, "Preset", "Y"), H({ "PADDLEFT" }, "-", "left"), H({ "PADDRIGHT" }, "+", "right"),
         H({ "PADLTRIGGER" }, "Shorter", "groupPrev"), H({ "PADRTRIGGER" }, "Longer", "groupNext"),
         H({ "PADBACK" }, "Tooltip", "BACK"), H({ "PADRSTICK" }, "Scan", "R3"), H({ "PAD2" }, "Back", "B") }

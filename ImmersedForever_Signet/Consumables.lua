@@ -147,7 +147,7 @@ local function ItemRow(c)
     local over = (budget and total > budget) or total > (GetMoney() or 0)
     return {
         kind = "item", text = c.name, color = QualityColor(c.quality), icon = c.icon, link = c.link,
-        top = c.top, deal = c.deal, hold = true, cand = c, dim = over,
+        top = c.top, deal = c.deal, cand = c, dim = over, id = "c" .. c.itemID,
         cols = { level = c.level > 0 and tostring(c.level) or "-", price = SG.Money(c.unit),
             qty = ("%s %d %s"):format("|cffaaaaaa<|r", qty, "|cffaaaaaa>|r"), total = SG.Money(total) },
         colColors = { total = over and { 1, 0.45, 0.4 } or { 0.9, 0.9, 0.9 } },
@@ -303,15 +303,88 @@ local function BuyListing(c)
     M.Watch({ name = c.name, onDone = Done(c, 1) })
 end
 
+-- The confirm window: how many, each, the total the auction house quotes
+-- (asked as it opens; Buy waits for it); Buy confirms at that total
+local function OpenBuy(c)
+    if M.Watching() then return P.Banner("info", "Still waiting on the last purchase...") end
+    local qty = math.min(Qty(c), c.available or 1)
+    local budget = SG.Budget()
+    local function lines(total)
+        return {
+            { "How many", tostring(qty) .. "   |cffaaaaaa(left / right on the list)|r" },
+            { "Each", SG.Money(total and math.floor(total / qty) or c.unit) },
+            { "Total", total and SG.Money(total) or "asking the auction house...", { 1, 1, 1 } },
+            { "You have", SG.Money(GetMoney() or 0), { 0.7, 0.7, 0.7 } },
+        }
+    end
+    local o = { icon = c.icon, name = c.name, color = QualityColor(c.quality), okText = "Buy", ready = false,
+        lines = lines(nil), wait = "Asking the auction house for the total..." }
+    if c.unit * qty > (GetMoney() or 0) then
+        o.okText, o.wait = false, "You don't have enough money for that many."
+        return P.Confirm(o)
+    end
+    if budget and c.unit * qty > budget then
+        o.okText, o.wait = false, "That's above your budget (Y changes it)."
+        return P.Confirm(o)
+    end
+    if c.commodity then
+        quote = { itemID = c.itemID, qty = qty, asked = GetTime(), modal = o }
+        o.onOK = function()
+            local q = quote
+            if not (q and q.total) then return end
+            q.buying = true
+            quote = nil
+            local ok = pcall(C_AuctionHouse.ConfirmCommoditiesPurchase, c.itemID, qty)
+            if not ok then return P.Banner("fail", "Not bought: the auction house didn't take the order. Try again.") end
+            P.Banner("info", ("Buying %d x %s for %s..."):format(qty, c.name, SG.Money(q.total)))
+            M.Watch({ name = c.name, onDone = Done(c, qty) })
+        end
+        o.onCancel = function() T.HoldCancel() end
+        o.update = function(total)
+            local up = total > c.unit * qty * 1.1
+            P.ConfirmUpdate({ ready = true, lines = lines(total),
+                warn = up and ("More than listed when searched (%s): some sold since."):format(SG.Money(c.unit * qty)) or nil })
+        end
+        P.Confirm(o)
+        pcall(C_AuctionHouse.StartCommoditiesPurchase, c.itemID, qty, c.unit)
+        return
+    end
+    -- (not a commodity: its cheapest listing looked up, then bought)
+    o.wait = "Checking the price now..."
+    P.Confirm(o)
+    M.Ask({ kind = "search", key = c.key, cap = 20, urgent = true }, function(results)
+        if P.Confirming() ~= o then return end
+        local best
+        for _, r in ipairs(results or {}) do
+            if IMF.Number(r.buyout) and r.buyout > 0 and not r.mine and (not best or r.buyout < best.buyout) then best = r end
+        end
+        if not best then return P.ConfirmUpdate({ okText = false, wait = "No one sells it for a buyout now." }) end
+        qty = 1
+        o.onOK = function()
+            local ok = pcall(C_AuctionHouse.PlaceBid, best.auctionID, best.buyout)
+            if not ok then return P.Banner("fail", "Not bought: the auction house didn't take the order. Try again.") end
+            P.Banner("info", ("Buying %s for %s..."):format(c.name, SG.Money(best.buyout)))
+            M.Watch({ name = c.name, onDone = Done(c, 1) })
+        end
+        P.ConfirmUpdate({ ready = true, lines = lines(best.buyout) })
+    end)
+end
+
 local qev = CreateFrame("Frame")
 pcall(qev.RegisterEvent, qev, "COMMODITY_PRICE_UPDATED")
 pcall(qev.RegisterEvent, qev, "COMMODITY_PRICE_UNAVAILABLE")
 qev:SetScript("OnEvent", function(_, event, a1, a2)
     if event == "COMMODITY_PRICE_UPDATED" and quote and not quote.buying then
         quote.unit, quote.total = a1, a2
+        if quote.modal and quote.modal.update and P.Confirming() == quote.modal and IMF.Number(a2) then quote.modal.update(a2) end
     elseif event == "COMMODITY_PRICE_UNAVAILABLE" and quote then
+        local o = quote.modal
         quote = nil
-        P.Banner("fail", "Not bought: that many aren't for sale at that price any more. Searching again.")
+        if o and P.Confirming() == o then
+            P.ConfirmUpdate({ ready = false, okText = false, wait = "That many aren't for sale any more. Searching again." })
+        else
+            P.Banner("fail", "Not bought: that many aren't for sale at that price any more. Searching again.")
+        end
         T.Scan()
     end
 end)
@@ -343,13 +416,8 @@ function T.Act(row, action)
         at = math.max(1, math.min(#list, at + (action == "right" and 1 or -1)))
         qtyOf[c.itemID] = list[at]
         PlaySound(SOUNDKIT and SOUNDKIT.U_CHAT_SCROLL_BUTTON or 1115)
-    elseif action == "hold" then
-        if c.listing then return BuyListing(c) end
-        Buy(c)
-    elseif action == "A" then
-        local qty = math.min(Qty(c), c.available or 1)
-        P.Message(("%d x %s: %s. Hold %s to buy; %s%s for how many."):format(qty, c.name, SG.Money(c.unit * qty), hold,
-            IMF.Glyphs.Markup("PADDLEFT", 20), IMF.Glyphs.Markup("PADDRIGHT", 20)))
+    elseif action == "hold" or action == "A" then
+        OpenBuy(c)
     end
 end
 
@@ -367,6 +435,13 @@ function T.Status()
     return "Searched " .. (GetTime() - scan.at < 60 and "just now" or (math.floor((GetTime() - scan.at) / 60) .. " min ago"))
 end
 
+function T.Busy()
+    if not scan then return nil end
+    local done = 0
+    for _, k in ipairs(scan.kinds) do if k.done then done = done + 1 end end
+    if done < #scan.kinds then return ("Searching: %d of %d kinds in. The list may still change."):format(done, #scan.kinds) end
+end
+
 function T.Legend()
     local H = P.Hint
     local row = P.Focused()
@@ -374,7 +449,7 @@ function T.Legend()
         return { H({ "PAD1" }, "More / fold", "A"), H({ "PAD4" }, "Budget", "Y"), H({ "PADRSTICK" }, "Search", "R3"),
             H({ "PAD2" }, "Back", "B") }
     end
-    return { H({ "PADDLEFT" }, "Fewer", "left"), H({ "PADDRIGHT" }, "More", "right"), H({ "PAD1" }, "Hold: Buy", "hold"),
+    return { H({ "PADDLEFT" }, "Fewer", "left"), H({ "PADDRIGHT" }, "More", "right"), H({ "PAD1" }, "Buy...", "A"),
         H({ "PAD4" }, "Budget", "Y"), H({ "PADLTRIGGER" }, "Kind", "groupPrev"), H({ "PADRTRIGGER" }, "Kind", "groupNext"),
         H({ "PADRSTICK" }, "Search", "R3"), H({ "PAD2" }, "Back", "B") }
 end

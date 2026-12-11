@@ -16,7 +16,7 @@ local IMF = ImmersedForever
 local I = {}
 IMF.Items = I
 
-IMF.RegisterDefaults({ items = { scoring = "auto", margin = 0, armorOnly = true } })
+IMF.RegisterDefaults({ items = { scoring = "auto", margin = 0, armorOnly = true, tooltipSpecs = true } })
 
 -- Item info that may still be loading: nil until the game has it
 function IMF.ItemInfo(link)
@@ -222,7 +222,8 @@ end
 -- stats: the weighted sum (nil if the client gives no stats we count); ilvl
 local function Info(link, p)
     p = p or I.Me()
-    local cacheKey = p.key .. (p.pawn and ("|" .. p.pawn) or "")
+    -- (by character, Pawn scale and talent tree: a tree changes the weights)
+    local cacheKey = p.key .. "|" .. (p.pawn or "") .. "|" .. tostring(p.tree or 0)
     local byProfile = infos[cacheKey]
     if not byProfile then byProfile = {}; infos[cacheKey] = byProfile end
     local i = byProfile[link]
@@ -487,6 +488,84 @@ function I.HasStats(link)
     for _, v in pairs(t) do if IMF.Number(v) and v > 0 then return true end end
     return false
 end
+
+---------------------------------------------------------------------------
+-- Item tooltips: how much better than what you wear, for each of your
+-- specs (Pawn's scales for your class when it's installed, else the
+-- built-in weights for each talent tree): "Combat  +48%"
+---------------------------------------------------------------------------
+I.TREE_NAMES = {
+    WARRIOR = { "Arms", "Fury", "Protection" }, PALADIN = { "Holy", "Protection", "Retribution" },
+    HUNTER = { "Beast Mastery", "Marksmanship", "Survival" }, ROGUE = { "Assassination", "Combat", "Subtlety" },
+    PRIEST = { "Discipline", "Holy", "Shadow" }, SHAMAN = { "Elemental", "Enhancement", "Restoration" },
+    MAGE = { "Arcane", "Fire", "Frost" }, WARLOCK = { "Affliction", "Demonology", "Destruction" },
+    DRUID = { "Balance", "Feral Combat", "Restoration" },
+}
+
+-- Each spec of a profile and its gain from an item: { { label, gain, empty } }
+-- (nil: the profile can't use it)
+function I.SpecGains(link, p)
+    p = p or I.Me()
+    local function with(k, v)
+        local c = {}
+        for key, val in pairs(p) do c[key] = val end
+        c[k] = v
+        return c
+    end
+    local specs = {}
+    local class = (p.class or ""):upper()
+    for _, sc in ipairs(I.PawnScales()) do
+        if class ~= "" and tostring(sc.name):upper():find(class, 1, true) then
+            specs[#specs + 1] = { label = sc.label, p = with("pawn", sc.name) }
+        end
+    end
+    if #specs == 0 then
+        for t, name in ipairs(I.TREE_NAMES[class] or {}) do
+            local c = with("tree", t)
+            c.pawn = nil
+            specs[#specs + 1] = { label = name, p = c }
+        end
+    end
+    local out = {}
+    for _, sp in ipairs(specs) do
+        local gain, _, empty = I.Gain(link, sp.p)
+        if gain == nil then return nil end
+        out[#out + 1] = { label = sp.label, gain = gain, empty = empty }
+    end
+    return out
+end
+
+local function SpecLines(tooltip)
+    if IMF.DB("items").tooltipSpecs == false or IMF.InCombat() then return end
+    if tooltip ~= GameTooltip and tooltip ~= _G.ItemRefTooltip then return end
+    local ok, _, link = pcall(tooltip.GetItem, tooltip)
+    if not ok or type(link) ~= "string" or IMF.Secret(link) then return end
+    local it = IMF.ItemInfo(link)
+    if not it or not it.equipLoc or it.equipLoc == "" or it.equipLoc == "INVTYPE_BAG" or it.equipLoc == "INVTYPE_NON_EQUIP_IGNORE" then return end
+    local gains = I.SpecGains(link)
+    if not gains or #gains == 0 then return end
+    tooltip:AddLine(" ")
+    tooltip:AddLine("Immersed Forever", 1, 0.82, 0)
+    for _, g in ipairs(gains) do
+        local text, r, gr, b
+        if g.empty then text, r, gr, b = "new slot", 0.35, 1, 0.45
+        elseif g.gain > 0.0005 then text, r, gr, b = ("+%d%%"):format(math.floor(g.gain * 100 + 0.5)), 0.35, 1, 0.45
+        elseif g.gain < -0.0005 then text, r, gr, b = ("%d%%"):format(math.floor(g.gain * 100 - 0.5)), 1, 0.4, 0.35
+        else text, r, gr, b = "same", 0.7, 0.7, 0.7 end
+        tooltip:AddDoubleLine(g.label, text, 0.9, 0.9, 0.9, r, gr, b)
+    end
+    tooltip:Show()
+end
+
+IMF.OnLogin(function()
+    local proc = _G.TooltipDataProcessor
+    local kind = Enum and Enum.TooltipDataType and Enum.TooltipDataType.Item
+    if proc and proc.AddTooltipPostCall and kind then
+        proc.AddTooltipPostCall(kind, function(tooltip) pcall(SpecLines, tooltip) end)
+    elseif GameTooltip and GameTooltip.HookScript then
+        GameTooltip:HookScript("OnTooltipSetItem", function(tooltip) pcall(SpecLines, tooltip) end)
+    end
+end)
 
 -- What changes, stat by stat, swapping an item in for what a profile wears
 -- in a slot (16 with a two-hander: the off hand goes too): a list of

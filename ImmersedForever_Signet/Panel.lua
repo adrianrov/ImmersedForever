@@ -768,6 +768,8 @@ local function Fits(list_, i)
 end
 
 function P.Message(text) state.message = text; P.Render() end
+-- (a row's identity: its own id, else its link or words)
+function P.RowId(r) return r.id or r.link or r.text end
 
 -- A banner over the top of the list, for what must not be missed (a
 -- purchase's end): kind "ok" (green), "fail" (red), "warn" (amber), "info"
@@ -810,6 +812,155 @@ function P.Banner(kind, text, seconds)
 end
 function P.BannerText() return banner:IsShown() and banner.text:GetText() or nil end
 
+---------------------------------------------------------------------------
+-- The confirm window: before a purchase or a post, what you're about to do,
+-- with its live price. P.Confirm({ icon, name, color, lines = { { label,
+-- value, color } }, warn, warnColor, okText, ready, wait, onOK, onCancel });
+-- P.ConfirmUpdate(changes) as news comes (the live price, a quote); A or
+-- its Buy button does it (a press: what the game wants), B or Cancel backs out
+---------------------------------------------------------------------------
+local modal = CreateFrame("Frame", nil, frame)
+modal:SetAllPoints()
+modal:SetFrameLevel(frame:GetFrameLevel() + 90)
+modal:EnableMouse(true)
+modal:Hide()
+modal.dim = modal:CreateTexture(nil, "BACKGROUND")
+modal.dim:SetAllPoints()
+modal.dim:SetColorTexture(0, 0, 0, 0.6)
+local box = CreateFrame("Frame", nil, modal)
+box:SetSize(440, 250)
+box:SetPoint("CENTER", modal, "CENTER", 0, 10)
+box.edge = box:CreateTexture(nil, "BACKGROUND")
+box.edge:SetAllPoints()
+box.edge:SetColorTexture(GOLD[1] * 0.8, GOLD[2] * 0.8, GOLD[3] * 0.4, 1)
+box.fill = box:CreateTexture(nil, "BORDER")
+box.fill:SetPoint("TOPLEFT", 2, -2)
+box.fill:SetPoint("BOTTOMRIGHT", -2, 2)
+box.fill:SetColorTexture(0.06, 0.05, 0.04, 1)
+box.icon = box:CreateTexture(nil, "ARTWORK")
+box.icon:SetSize(36, 36)
+box.icon:SetPoint("TOPLEFT", 16, -16)
+box.name = Text(box, 16)
+box.name:SetPoint("LEFT", box.icon, "RIGHT", 10, 0)
+box.name:SetPoint("RIGHT", box, "RIGHT", -16, 0)
+box.name:SetJustifyH("LEFT")
+box.name:SetWordWrap(false)
+box.rows = {}
+for i = 1, 6 do
+    local l = Text(box, 13)
+    l:SetPoint("TOPLEFT", 18, -62 - (i - 1) * 22)
+    l:SetJustifyH("LEFT")
+    l:SetTextColor(GREY[1], GREY[2], GREY[3])
+    local v = Text(box, 14)
+    v:SetPoint("TOPRIGHT", -18, -62 - (i - 1) * 22)
+    v:SetJustifyH("RIGHT")
+    box.rows[i] = { l = l, v = v }
+end
+box.warn = Text(box, 12)
+box.warn:SetPoint("BOTTOMLEFT", 18, 52)
+box.warn:SetPoint("BOTTOMRIGHT", -18, 52)
+box.warn:SetJustifyH("LEFT")
+box.warn:SetWordWrap(true)
+local function ModalButton(label, red)
+    local b = CreateFrame("Button", nil, box)
+    b:SetSize(190, 30)
+    b:RegisterForClicks("LeftButtonUp")
+    b.edge = b:CreateTexture(nil, "BACKGROUND")
+    b.edge:SetAllPoints()
+    b.edge:SetColorTexture(red and 0.8 or 0.45, red and 0.2 or 0.4, red and 0.12 or 0.3, 1)
+    b.fill = b:CreateTexture(nil, "BORDER")
+    b.fill:SetPoint("TOPLEFT", 1, -1)
+    b.fill:SetPoint("BOTTOMRIGHT", -1, 1)
+    b.fill:SetColorTexture(red and 0.45 or 0.12, red and 0.07 or 0.1, red and 0.05 or 0.08, 1)
+    b.hl = b:CreateTexture(nil, "HIGHLIGHT")
+    b.hl:SetAllPoints()
+    b.hl:SetColorTexture(1, 0.8, 0.4, 0.2)
+    b.text = Text(b, 14)
+    b.text:SetPoint("CENTER")
+    return b
+end
+box.ok = ModalButton("Buy", true)
+box.ok:SetPoint("BOTTOMLEFT", 18, 14)
+box.cancel = ModalButton("Cancel")
+box.cancel:SetPoint("BOTTOMRIGHT", -18, 14)
+local confirm
+local function DrawConfirm()
+    local o = confirm
+    if not o then return end
+    box.icon:SetTexture(o.icon)
+    box.icon:SetShown(o.icon ~= nil)
+    local c = o.color or { 1, 1, 1 }
+    box.name:SetText(o.name or "")
+    box.name:SetTextColor(c[1], c[2], c[3])
+    for i, r in ipairs(box.rows) do
+        local line = o.lines and o.lines[i]
+        r.l:SetText(line and line[1] or "")
+        r.v:SetText(line and line[2] or "")
+        local lc = line and line[3] or { 1, 1, 1 }
+        r.v:SetTextColor(lc[1], lc[2], lc[3])
+    end
+    local warn = (not o.ready and o.wait) or o.warn or ""
+    box.warn:SetText(warn)
+    local wc = (not o.ready and o.wait) and GREY or o.warnColor or { 1, 0.75, 0.2 }
+    box.warn:SetTextColor(wc[1], wc[2], wc[3])
+    box.ok.text:SetText(Glyph("PAD1", 22) .. " " .. (o.okText or "Buy"))
+    box.ok:SetAlpha(o.ready and 1 or 0.4)
+    box.ok:SetShown(o.okText ~= false)
+    box.cancel.text:SetText(Glyph("PAD2", 22) .. " " .. (o.cancelText or "Cancel"))
+end
+function P.Confirm(o)
+    confirm = o
+    modal:Show()
+    DrawConfirm()
+end
+function P.ConfirmUpdate(changes)
+    if not confirm then return end
+    for k, v in pairs(changes) do confirm[k] = v end
+    DrawConfirm()
+end
+function P.Confirming() return confirm end
+local function CloseConfirm(ok)
+    local o = confirm
+    if not o then return end
+    if ok and not o.ready then return end
+    confirm = nil
+    modal:Hide()
+    if ok then
+        if o.onOK then local fine, err = pcall(o.onOK) if not fine and IMF.LogError then IMF.LogError("Signet confirm", err) end end
+    elseif o.onCancel then
+        pcall(o.onCancel)
+    end
+    if P.Render then P.Render() end
+end
+P.CloseConfirm = CloseConfirm
+box.ok:SetScript("OnClick", function() CloseConfirm(true) end)
+box.cancel:SetScript("OnClick", function() CloseConfirm(false) end)
+modal:SetScript("OnHide", function() if confirm then local o = confirm; confirm = nil; if o.onCancel then pcall(o.onCancel) end end end)
+
+-- The "updating" strip over the list: while a tab's results are still
+-- coming in (tab.Busy() gives the words), so a list that changes doesn't
+-- surprise; a light runs along it
+local busyStrip = CreateFrame("Frame", nil, list)
+busyStrip:SetPoint("BOTTOMLEFT", list, "BOTTOMLEFT", 4, 4)
+busyStrip:SetPoint("BOTTOMRIGHT", list, "BOTTOMRIGHT", -4, 4)
+busyStrip:SetHeight(20)
+busyStrip:SetFrameLevel(list:GetFrameLevel() + 35)
+busyStrip.bg = busyStrip:CreateTexture(nil, "BACKGROUND")
+busyStrip.bg:SetAllPoints()
+busyStrip.bg:SetColorTexture(0.35, 0.22, 0.02, 0.92)
+busyStrip.light = busyStrip:CreateTexture(nil, "BORDER")
+busyStrip.light:SetColorTexture(1, 0.8, 0.3, 0.35)
+busyStrip.light:SetSize(80, 20)
+busyStrip.text = Text(busyStrip, 12)
+busyStrip.text:SetPoint("LEFT", 8, 0)
+busyStrip.text:SetTextColor(1, 0.9, 0.6)
+busyStrip:Hide()
+busyStrip:SetScript("OnUpdate", function(self, elapsed)
+    self.x = ((self.x or 0) + (elapsed or 0.016) * 220) % math.max(1, (self:GetWidth() or 400) + 80)
+    self.light:ClearAllPoints()
+    self.light:SetPoint("LEFT", self, "LEFT", self.x - 80, 0)
+end)
+
 function P.Render()
     if not frame:IsShown() then return end
     local tab = Current()
@@ -826,8 +977,8 @@ function P.Render()
     end
     tabText:SetText("")
     scanText:SetText(ScanLine())
-    local busy = SG.Market.full and SG.Market.full.state ~= "idle"
-    scanButton:SetAlpha((busy or SG.Market.FullScanWait() > 0) and 0.55 or 1)
+    local scanning = SG.Market.full and SG.Market.full.state ~= "idle"
+    scanButton:SetAlpha((scanning or SG.Market.FullScanWait() > 0) and 0.55 or 1)
     local pieces = { { Glyph("PADLSHOULDER", 28), function() P.Click("tabPrev") end } }
     for i, part in ipairs(parts) do pieces[#pieces + 1] = { part, function() P.SetTab(i) end } end
     pieces[#pieces + 1] = { Glyph("PADRSHOULDER", 28), function() P.Click("tabNext") end }
@@ -908,6 +1059,15 @@ function P.Render()
             while rows[i] and not Selectable(rows[i]) do i = i + 1 end
         end
         state.focus = rows[i] and i or 1
+    end
+    -- (the same item keeps the focus when the list changes under it)
+    if state.focusId then
+        local cur = rows[state.focus]
+        if not (cur and P.RowId(cur) == state.focusId) then
+            for i, r in ipairs(rows) do
+                if P.RowId(r) == state.focusId and Selectable(r) then state.focus = i break end
+            end
+        end
     end
     local room = (list:GetHeight() or 0) - 8 - headH
     if room <= 0 then room = H - 220 end
@@ -1057,6 +1217,10 @@ function P.Render()
         end
     end
     local focusedRow = rows[state.focus]
+    state.focusId = focusedRow and P.RowId(focusedRow) or nil
+    local busyText = not filtering and tab.Busy and tab.Busy() or nil
+    busyStrip:SetShown(busyText ~= nil)
+    if busyText then busyStrip.text:SetText(busyText) end
     -- (what it changes, as a line: only when the game's tooltip, which shows
     -- the same comparison, is off)
     local d = not P.TipOn() and focusedRow and Selectable(focusedRow) and focusedRow.detail
@@ -1129,6 +1293,7 @@ end
 function P.Focus(i, quiet, mouse)
     if not Selectable(state.rows[i]) then return end
     state.focus = i
+    state.focusId = P.RowId(state.rows[i])
     if mouse then P.mouseTip = true end
     if not quiet then PlaySound(SOUNDKIT and SOUNDKIT.U_CHAT_SCROLL_BUTTON or 1115) end
     P.Render()
@@ -1162,6 +1327,7 @@ function P.ToggleFilters()
     local tab = Current()
     if not (tab and tab.Filters) then return end
     state.filters = not state.filters
+    state.focusId = nil
     if state.filters then
         state.keep = { focus = state.focus, top = state.top }
         state.focus, state.top = 2, 1
@@ -1210,7 +1376,7 @@ end
 
 function P.SetTab(i)
     if not tabs[i] then return end
-    state.tab, state.focus, state.top, state.filters = i, 1, 1, false
+    state.tab, state.focus, state.top, state.filters, state.focusId = i, 1, 1, false, nil
     local tab = Current()
     if tab.Shown then tab.Shown() end
     P.Render()
@@ -1289,6 +1455,10 @@ local function CloseAH()
 end
 
 local function Do(action, repeats)
+    if confirm then
+        if action == "A" then CloseConfirm(true) elseif action == "B" then CloseConfirm(false) end
+        return
+    end
     if edit then return EditAction(action, repeats) end
     -- (a tab can take a button for itself: Sell's triggers are its duration)
     local tab = Current()
@@ -1318,6 +1488,7 @@ end
 -- "hold" is the held A, a buy or a post)
 function P.Click(action)
     if not action then return end
+    if confirm then return Do(action) end
     if action == "hold" then
         if not edit then P.Act("hold") end
         return
@@ -1344,7 +1515,7 @@ for key, action in pairs(NAV) do
         b:SetScript("OnClick", function(_, _, down)
             -- (A pressed in the money editor: its release is the editor's too,
             -- not a press on the row under it)
-            if action == "A" and (edit or b.swallow) then
+            if action == "A" and (edit or confirm or b.swallow) then
                 if down then b.swallow = true; Do("A")
                 else b.swallow = nil end
                 return
@@ -1612,6 +1783,7 @@ P.Opener = Opener
 frame:HookScript("OnShow", Opener)
 frame:HookScript("OnHide", function()
     edit = nil
+    if confirm then CloseConfirm(false) end
     if C_Timer then C_Timer.After(0, Opener) else Opener() end
 end)
 

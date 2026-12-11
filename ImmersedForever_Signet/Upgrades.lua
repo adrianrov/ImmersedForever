@@ -428,7 +428,7 @@ local function ItemRow(c, p, prefix)
     return {
         kind = "item", text = (prefix and ("|cffaaaaaa" .. prefix .. ":|r ") or "") .. c.name,
         color = QualityColor(c.quality), icon = c.icon, link = c.link,
-        top = c.top, deal = c.deal, hold = true, cand = c,
+        top = c.top, deal = c.deal, cand = c, id = c.lk,
         cols = { gain = gain, price = SG.Money(c.price), cost = SG.Money(cost) },
         colColors = { gain = { 0.35, 1, 0.45 }, cost = (c.back or 0) > 0 and { 0.9, 0.9, 0.9 } or { 0.6, 0.6, 0.6 } },
         -- (two-line fallback)
@@ -593,7 +593,7 @@ function T.Rows()
             elseif f == "folded" then count = ("  |cffaaaaaa(%d, folded)|r"):format(#within)
             elseif f == "all" or #within <= per then count = ("  |cffaaaaaa(%d)|r"):format(#within)
             else count = ("  |cffaaaaaa(%d of %d)|r"):format(per, #within) end
-            rows[#rows + 1] = { kind = "header", text = SLOT_NAMES[slot] .. count, right = Worn(p, slot),
+            rows[#rows + 1] = { kind = "header", id = "slot" .. slot, text = SLOT_NAMES[slot] .. count, right = Worn(p, slot),
                 toggle = #within > 0, slot = slot,
                 -- (a plus: there's more to show; a minus: A folds it)
                 more = f == "folded" or (f == nil and #within > per) }
@@ -627,7 +627,7 @@ end
 ---------------------------------------------------------------------------
 -- A listing, and buying it
 ---------------------------------------------------------------------------
-local function Look(c, after)
+local function Look(c, after, none)
     if not after then P.Banner("info", "Checking " .. c.name .. "'s price...") end
     M.Ask({ kind = "search", key = c.key, cap = 60, urgent = true }, function(results)
         local best
@@ -638,6 +638,7 @@ local function Look(c, after)
         end
         if not best then
             listing[c.lk] = nil
+            if none then return none() end
             P.Banner("fail", c.name .. ": no one sells it for a buyout now.")
             return
         end
@@ -663,31 +664,12 @@ local function Bought(b)
     P.Banner("ok", ("Bought %s for %s. It's in your mailbox."):format(b.c.name, SG.Money(b.price)))
 end
 
--- Held A: a purchase, always ending in a banner: bought, refused (and why),
--- or no answer; when the price wasn't checked in the last minute (or the
--- listing changed), it's checked first, and you're told to hold again
-local function Buy(c)
+-- A buy, in two steps: the confirm window, with the live price (looked up
+-- when the last check is over a minute old or the listing changed, ahead of
+-- everything waiting), then, on your confirm, the purchase, always ending
+-- in a banner: bought, refused (and why), or no answer
+local function Purchase(c, l)
     if M.Watching() then return P.Banner("info", "Still waiting on the last purchase...") end
-    local l = listing[c.lk]
-    local fresh = l and GetTime() - l.at <= 60
-    if fresh then
-        local r = M.Listing(c.key, l.auctionID)
-        if not r or r.buyoutAmount ~= l.buyout then fresh = false end
-    end
-    local hold = IMF.Glyphs.Markup("PAD1", 20)
-    if not fresh then
-        local was = l and l.buyout or c.price
-        listing[c.lk] = nil
-        P.Banner("info", "Checking " .. c.name .. "'s price before buying...")
-        return Look(c, function(best)
-            if was and best.buyout ~= was then
-                P.Banner("warn", ("Price changed: %s, now %s. Not bought yet: hold %s again to buy."):format(
-                    SG.Money(was), SG.Money(best.buyout), hold), 15)
-            else
-                P.Banner("warn", ("Price checked: %s. Not bought yet: hold %s again to buy."):format(SG.Money(best.buyout), hold), 15)
-            end
-        end)
-    end
     local budget = SG.Budget()
     if l.buyout > (GetMoney() or 0) then return P.Banner("fail", "Not bought: you don't have enough money for it.") end
     if budget and l.buyout > budget then return P.Banner("fail", "Not bought: it's above your budget.") end
@@ -709,6 +691,44 @@ local function Buy(c)
     end })
 end
 
+local function Lines(c, price, was)
+    local back = c.back or 0
+    local lines = {
+        { "Upgrade", c.empty and "New slot" or ("+" .. Pct(c.gain)), { 0.35, 1, 0.45 } },
+        { "Buyout", price and SG.Money(price) or "checking..." },
+        { "Costs you", price and SG.Money(math.max(0, price - back)) or "", { 0.85, 0.85, 0.85 } },
+    }
+    if back > 0 then lines[#lines + 1] = { "A vendor pays for yours", SG.Money(back), { 0.7, 0.7, 0.7 } } end
+    if was and price and was ~= price then lines[#lines + 1] = { "Was", SG.Money(was), { 0.7, 0.7, 0.7 } } end
+    return lines
+end
+
+local function OpenBuy(c)
+    if M.Watching() then return P.Banner("info", "Still waiting on the last purchase...") end
+    local l = listing[c.lk]
+    local fresh = l and GetTime() - l.at <= 60
+    if fresh then
+        local r = M.Listing(c.key, l.auctionID)
+        if not r or r.buyoutAmount ~= l.buyout then fresh = false end
+    end
+    local was = (l and l.buyout) or c.price
+    local o = { icon = c.icon, name = c.name, color = QualityColor(c.quality), okText = "Buy",
+        ready = fresh and true or false, lines = Lines(c, fresh and l.buyout or nil),
+        wait = "Checking the price now...", onOK = function() Purchase(c, listing[c.lk]) end }
+    P.Confirm(o)
+    if fresh then return end
+    listing[c.lk] = nil
+    Look(c, function(best)
+        if P.Confirming() ~= o then return end
+        local changed = was and best.buyout ~= was
+        P.ConfirmUpdate({ ready = true, lines = Lines(c, best.buyout, was),
+            warn = changed and ("The price changed since the search: %s, now %s."):format(SG.Money(was), SG.Money(best.buyout)) or nil })
+    end, function()
+        if P.Confirming() ~= o then return end
+        P.ConfirmUpdate({ ready = false, wait = "No one sells it for a buyout now.", okText = false })
+    end)
+end
+
 ---------------------------------------------------------------------------
 -- The tab
 ---------------------------------------------------------------------------
@@ -723,7 +743,7 @@ function T.Act(row, action)
         for n, v in ipairs(VIEWS) do if v[1] == s.view and (v[1] ~= "all" or v[2] == s.sort) then i = n end end
         local v = VIEWS[i % #VIEWS + 1]
         s.view, s.sort = v[1], v[2]
-        P.state.focus, P.state.top = 1, 1
+        P.state.focus, P.state.top, P.state.focusId = 1, 1, nil
         P.Message("Sorted: " .. (v[1] == "all" and VIEW_NAMES[v[2]] or VIEW_NAMES[v[1]]))
     elseif action == "R3" then
         T.Scan()
@@ -739,11 +759,9 @@ function T.Act(row, action)
         elseif f == "all" then fold[row.slot] = "folded"
         else fold[row.slot] = nil end
         PlaySound(SOUNDKIT and SOUNDKIT.U_CHAT_SCROLL_BUTTON or 1115)
-    elseif row and row.cand and action == "A" then
-        Look(row.cand)
-    elseif row and row.cand and action == "hold" then
-        if row.dim then return P.Message("It's beyond your budget.") end
-        Buy(row.cand)
+    elseif row and row.cand and (action == "A" or action == "hold") then
+        if row.dim then return P.Banner("warn", "It's beyond your budget: raise the budget (Y) to buy it.") end
+        OpenBuy(row.cand)
     end
 end
 
@@ -768,6 +786,16 @@ function T.Status()
         mins < 1 and "just now" or (mins .. " min ago")) .. detail .. (sc.waiting and " · loading item data..." or "")
 end
 
+-- (still coming in: the search, or the random-stats items' own listings)
+function T.Busy()
+    local sc = scans[SG.Profile().profile.key]
+    if not sc then return nil end
+    if not sc.done then return "Searching the auction house... the list fills in as results come." end
+    if (sc.detailTotal or 0) > 0 and sc.detailDone < sc.detailTotal then
+        return ("Updating: items with random stats, %d of %d. The list may still change."):format(sc.detailDone, sc.detailTotal)
+    end
+end
+
 function T.Legend()
     local H = P.Hint
     local row = P.Focused()
@@ -776,7 +804,7 @@ function T.Legend()
             H({ "PADLTRIGGER" }, "Slot", "groupPrev"), H({ "PADRTRIGGER" }, "Slot", "groupNext"),
             H({ "PADRSTICK" }, "Search", "R3"), H({ "PAD2" }, "Back", "B") }
     end
-    return { H({ "PAD1" }, "Check price", "A"), H({ "PAD1" }, "Hold: Buy", "hold"), H({ "PAD3" }, "Sort", "X"),
+    return { H({ "PAD1" }, "Buy...", "A"), H({ "PAD3" }, "Sort", "X"),
         H({ "PADLSTICK" }, "Filters", "L3"), H({ "PADDRIGHT" }, "Tooltip", "right"),
         H({ "PADLTRIGGER" }, "Slot", "groupPrev"), H({ "PADRTRIGGER" }, "Slot", "groupNext"),
         H({ "PADRSTICK" }, "Search", "R3"), H({ "PAD2" }, "Back", "B") }

@@ -3,6 +3,12 @@
 From 1.0.0 the whole suite (the core and every component) has one version and one release.
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
+## 1.10.0
+- **A confirm window before every purchase and post.** A on an upgrade (or a consumable) opens it: the item, its gain, the buyout checked live right then (Buy waits for it), what it costs you, and the old and new price when it moved since the search. A or Buy confirms, B or Cancel backs out. Consumables show how many and the total the auction house quotes; Sell's held A shows the quantity, the price each, the lowest listed, the duration, the deposit, what you get and any warning, and waits for the live listings when they aren't in yet. No more "hold again".
+- **An "updating" strip** along the list while results are still coming in (the search, or the random-stats items' own listings), with how far along it is, so a list that changes never does so unannounced; and the focus stays on the item you were on when rows move, so the wrong one isn't bought.
+- **Each spec's gain in item tooltips**: "Immersed Forever" with a line per spec (your Pawn scales for your class when Pawn is installed, else each talent tree with the built-in weights), "+48%" green, lower red, "new slot" for an empty one. Without Auctionator or Pawn's own lines, you still see them. A setting on the core's Gear scoring page.
+- Scores were cached per character but not per talent tree: switching trees could show a stale number. Fixed.
+
 ## 1.9.1
 - Signet **scans the auction house as it opens** when the last full scan was 15 minutes ago or more (the game's limit), as Auctionator's option does: every listing's price into its book. A setting, on by default.
 - A **Scan auction house** button at the top right of every tab, with the last scan's age and when the next is allowed under it.
