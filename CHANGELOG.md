@@ -3,6 +3,11 @@
 From 1.0.0 the whole suite (the core and every component) has one version and one release.
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
+## Unreleased
+- **Edit layout: move every piece on screen at once**, like other UI suites' unlock mode. A button at the top of the settings (and "Move it on screen" on each piece's page, with that piece picked) dims the screen under a grid and shows every piece as a named box. Drag with the touchpad, or on the pad: L1 / R1 pick, the D-pad nudges a pixel at a time (faster when held), L2 / R2 size, Y grid, X snap, View resets the piece, B done. A bar at the top shows the picked piece's place and size, with Grid, Snap, Reset piece, Undo all and Done. Pieces snap to the grid, the screen's middle and each other. `/imf unlock` and the new `/imf layout` open it; a fight closes it, keeping what you moved.
+- **With the game's Edit Mode.** Entering Edit Mode shows our boxes beside the game's, on its grid and with its snap; leaving closes them (a setting on the new Layout page). Also there, off by default: each Edit Mode layout keeps its own positions for our pieces, so switching layouts (Deck screen, monitor) moves them too.
+- Moving your pet's frame takes it out of its corner to where you put it.
+
 ## 1.11.2
 - **Sell: "Worth selling here" by Sell's own measure.** An item went there only when the bags' verdict called it "auction", which asks for twice a vendor's price and 20 silver more (so gear isn't sold as junk). Gear that usually sells for 12s with a vendor paying 2s landed under "Everything else". Now anything whose usual price (else the price source's), after the 5% cut and the deposit, beats what a vendor pays by 1 silver or more is worth selling here. The least is a setting on Sell's page (anything, 1, 5, 10 or 50 silver); what you kept or marked as junk stays out.
 - **Sell says why** an item is in its section, under its name: "Worth selling here: it usually goes for more than a vendor pays", "Under everything else: an upgrade", and so on. The line above it is split in two ("You have 1 · a vendor pays 2s 29c each", then "Least worth asking: 2s 53c each") so it no longer runs off the pane.
