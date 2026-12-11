@@ -866,8 +866,9 @@ function B.IdleAlpha(s, elapsed, pressed)
     local now = GetTime()
     local goal = 1
     if s.idleFade and not IMF.unlocked then
-        -- (in a fight it stays up, an option: as if pressed all along)
-        if pressed or (s.idleCombat and IMF.InCombat()) then B.lastPress = now end
+        -- (in a fight it always stays full, as if pressed all along: the
+        -- wait starts when the fight ends)
+        if pressed or IMF.InCombat() then B.lastPress = now end
         if now - B.lastPress >= (s.idleDelay or 8) then
             goal = math.max(0, math.min(1, s.idleAlpha or 0.35))
         end
