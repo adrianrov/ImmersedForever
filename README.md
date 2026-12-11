@@ -11,7 +11,7 @@ Like [Improved Forever](https://github.com/markgravity/ImprovedForever), it's a 
 | **Immersed Forever: Satchel** | `ImmersedForever_Satchel` | Additions to the game's own bags: upgrade arrows (from Pawn or its own scoring), clean-up on a stick press, junk sold and gear repaired at merchants, and a helper that picks what to throw away when the bags fill up. |
 | **Immersed Forever: Signet** | `ImmersedForever_Signet` | The auction house with the controller, a tab of the game's own window: gear upgrades within your budget (Top pick and Best deal in each slot) for you, an alt or a friend's character, and selling what's worth more there, priced from Auctionator's scans. Works alone; Satchel makes its selling smarter. |
 
-Lens also has banners and notices (zone, level up, quest progress, skill ups), timer bars (breath, fatigue) and bubbles on the player frame under water. Parts of Lens are adapted from Improved Forever (MIT, markgravity).
+Lens also has banners and notices (zone, level up, quest progress, skill ups, gear needing repair, bags almost full), timer bars (breath, fatigue) and bubbles on the player frame under water. Parts of Lens are adapted from Improved Forever (MIT, markgravity).
 
 More components will follow: forks and reworks of addons that are worth having on a controller,
 each in its own `ImmersedForever_<Name>` folder.
@@ -166,6 +166,10 @@ for, R3 to search again, B to close the auction house.
   junk and what's worth selling) is answered by whichever addon is installed, Automatic picking
   the best: Auctionator or vendor prices; Satchel's verdict or the core's simple one. Every
   component stands on its own, and alternatives are a setting.
+- **Steam Deck page** (its own settings page, or `/imf deck`): the game's settings that matter on
+  the Deck in one place (UI size, the controller, soft targeting, auto loot, camera speeds). **Set up
+  for the Deck** changes what differs from its picks and says which; **Put back** restores the game's
+  values from before any change made there. With a short Steam Input guide.
 - **/imf report**: a text to share when something goes wrong: actions the game blocked, errors our
   components caught, versions, the other addons loaded. Shown to copy, and saved in
   `ImmersedForever.lua` in your SavedVariables folder.
@@ -201,6 +205,7 @@ both use that press.
 - `/imf color <setting> <rrggbb>`: any colour you like, e.g. `/imf color compass.questColor 33ccff`.
 - `/imf reset <section|all>`: back to the defaults.
 - `/imf components`: what's installed, with versions.
+- `/imf deck`: the Steam Deck page (`/imf deck apply` sets it up, `/imf deck undo` puts it back).
 - Lens: `/imf sidebar` (collapse / expand), `/imf test` (a test cast), `/imf arrow` (what the arrow
   points at and why), `/imf tooltip` (what showed the last buff tooltip).
 - Signet: `/imf signet` (show or hide its panel at the auction house).

@@ -84,12 +84,21 @@ local Render
 -- Values: read and written straight in the saved settings, applied at once
 ---------------------------------------------------------------------------
 local function Get(item)
+    if item.bound then
+        local ok, v = pcall(item.get)
+        return ok and v or nil
+    end
     local v = IMF.DB(item.section)[item.field]
     if v == nil then v = IMF.DEFAULTS[item.section] and IMF.DEFAULTS[item.section][item.field] end
     return v
 end
 local function Set(item, v)
-    IMF.DB(item.section)[item.field] = v
+    if item.bound then
+        local ok, err = pcall(item.set, v)
+        if not ok then IMF.Print(tostring(err)) end
+    else
+        IMF.DB(item.section)[item.field] = v
+    end
     IMF.ApplyAll()
     PlaySound(SOUNDKIT and SOUNDKIT.U_CHAT_SCROLL_BUTTON or 1115)
 end
@@ -109,7 +118,11 @@ end
 -- Change an item: dir -1 / 1 (left / right), 0 (A)
 local function Change(item, dir)
     if item.kind == "button" then
-        if dir == 0 and item.run then item.run() end
+        if dir == 0 and item.run then
+            local ok, err = pcall(item.run)
+            if not ok then IMF.Print(tostring(err)) end
+            PlaySound(SOUNDKIT and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or 856)
+        end
     elseif item.kind == "check" then
         Set(item, not Get(item))
     elseif item.kind == "slider" then
@@ -326,6 +339,7 @@ Render = function()
             r.label:SetText(item.label or "")
             r.check:Hide() r.tick:Hide() r.left:Hide() r.right:Hide() r.track:Hide() r.fill:Hide()
             r.value:SetText("")
+            r.value:SetJustifyH("RIGHT")
             if item.kind == "header" then
                 r.label:SetFontObject("GameFontNormal")
                 Size(r.label, HEAD)
@@ -374,10 +388,13 @@ Render = function()
                     r.value:SetText(ChoiceLabel(item, v))
                     r.value:SetTextColor(ar, ag, ab)
                 elseif item.kind == "button" then
+                    local ok, status = pcall(item.status or function() return "" end)
+                    status = ok and status or ""
                     r.value:ClearAllPoints()
                     r.value:SetPoint("RIGHT", r, "RIGHT", -16, 0)
                     r.value:SetJustifyH("RIGHT")
-                    r.value:SetText(IMF.Glyphs.Markup("PAD1", GlyphSize()) .. " " .. (item.text or ""))
+                    r.value:SetText(((status ~= "" and ("|cffbbbbbb" .. status .. "|r   ")) or "")
+                        .. IMF.Glyphs.Markup("PAD1", GlyphSize()) .. " " .. (item.text or ""))
                 end
                 if item.kind == "button" then r.value:SetTextColor(ar, ag, ab)
                 elseif item.kind ~= "dropdown" then r.value:SetTextColor(1, 0.82, 0) end
@@ -555,6 +572,20 @@ function M.Open()
     return true
 end
 
+-- Open on a page: the tab and page by their names (the core's tab first)
+function M.OpenAt(tabName, pageName)
+    for ti, t in ipairs(O.tabs or {}) do
+        if t.name == tabName then
+            for pi, p in ipairs(t.pages) do
+                if p.name == pageName then
+                    state.tab, state.page, state.row, state.scroll = ti, pi, 1, 0
+                end
+            end
+        end
+    end
+    return M.Open()
+end
+
 function M.Close()
     if frame and frame:IsShown() then
         frame:Hide()
@@ -568,6 +599,7 @@ end
 
 -- /imf with nothing after it opens this window
 O.Open = M.Open
+O.OpenAt = M.OpenAt
 IMF.ColorSettings({ "menu.accent" })
 
 -- A setting changed elsewhere (the game's window, /imf): drawn again
