@@ -4,23 +4,25 @@
 # v<version> with ImmersedForever-<version>.zip (every addon folder: the
 # core and each component) and a release.json for WoW Forever. Lightforge
 # installs and updates it as one: adrianrov/ImmersedForever.
-# A version already released is left alone. "Run workflow" on the Actions
-# tab does the same check by hand.
+# Lint and tests (check.yml) run first, on every push to main; nothing is
+# released unless they pass. A version already released is left alone.
+# "Run workflow" on the Actions tab does the same by hand.
 name: Release
 
 on:
   push:
     branches: [main]
-    paths:
-      - "VERSION"
-      - ".github/workflows/release.yml"
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
+  check:
+    uses: ./.github/workflows/check.yml
+
   release:
+    needs: check
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}

@@ -1,0 +1,75 @@
+-- luacheck settings: lua5.1 tests/run.lua's partner. Run "luacheck ." from
+-- the repository's root; CI runs both before a release.
+std = "lua51"
+max_line_length = false
+exclude_files = { "ImmersedForever/Data/Recipes.lua", "dist/" }
+
+ignore = {
+    "212",          -- unused arguments (self, event, ... in handlers)
+    "42.", "43.",   -- shadowing a local or an upvalue
+    "542",          -- an empty if branch (used to say "left out" in words)
+    -- Unused locals, values and functions: dead code to tidy one day, not bugs
+    "211", "213", "231", "241", "311",
+}
+
+-- What the addons write to the global table
+globals = {
+    "ImmersedForever", "ImmersedForeverDB",
+    "SlashCmdList", "SLASH_IMMERSEDFOREVER1", "SLASH_IMMERSEDFOREVER2",
+    "BINDING_HEADER_IMMERSEDFOREVER", "BINDING_NAME_IMMERSEDFOREVER_TOGGLESIDEBAR",
+}
+
+-- What they read: the game's API and other addons'. A name the game doesn't
+-- have is a typo; add one here only once it's checked against the client.
+read_globals = {
+    table = { fields = { "unpack", "wipe" } },
+    "ATTACHMENTS_MAX_RECEIVE", "AbbreviateLargeNumbers", "AuraContainerSortDirection",
+    "AuraContainerSortMethod", "C_ActionBar", "C_AddOns", "C_AuctionHouse", "C_CVar",
+    "C_ClassColor", "C_Container", "C_CurrencyInfo", "C_CurveUtil", "C_GamePad",
+    "C_IncomingSummon", "C_InputInterfaceStyle", "C_Item", "C_Map", "C_MerchantFrame", "C_Minimap",
+    "C_NamePlate", "C_PetInfo", "C_QuestLog", "C_SpecializationInfo", "C_Spell", "C_SuperTrack",
+    "C_TaxiMap", "C_Texture", "C_Timer", "C_TooltipInfo", "C_TradeSkillUI", "C_UnitAuras",
+    "C_XMLUtil", "CanGuildBankRepair", "CanMerchantRepair", "ChatFontNormal",
+    "ClearOverrideBindings", "ContainerFrameCombinedBags", "CreateColor", "CreateFrame",
+    "CreateSettingsListSectionHeaderInitializer", "CreateVector2D", "CurveConstants", "DEAD",
+    "EditModeManagerFrame", "Enum", "EventRegistry", "GameTooltip", "GetActionCooldown",
+    "GetActiveTalentGroup", "GetBuildInfo", "GetBuildOption", "GetBuybackItemLink", "GetCVar",
+    "GetCoinTextureString", "GetCreatureDifficultyColor", "GetGuildBankMoney",
+    "GetGuildBankWithdrawMoney", "GetGuildInfo", "GetInboxHeaderInfo", "GetInboxInvoiceInfo",
+    "GetInboxItem", "GetInboxNumItems", "GetInventoryItemLink", "GetItemInfo", "GetLocale",
+    "GetMerchantItemInfo", "GetMerchantItemLink", "GetMerchantNumItems", "GetMirrorTimerInfo",
+    "GetMirrorTimerProgress", "GetMoney", "GetMouseFoci", "GetNetStats", "GetNumBuybackItems",
+    "GetNumGroupMembers", "GetNumQuestLeaderBoards", "GetNumQuestLogEntries", "GetNumSkillLines",
+    "GetNumTalentTabs", "GetPlayerFacing", "GetProfessionInfo", "GetProfessions",
+    "GetQuestDifficultyColor", "GetQuestLogLeaderBoard", "GetQuestLogTitle", "GetQuestUiMapID",
+    "GetRaidTargetIndex", "GetReadyCheckStatus", "GetRealZoneText", "GetRealmName",
+    "GetRepairAllCost", "GetSkillLineInfo", "GetSpecialization", "GetSpecializationInfo",
+    "GetSubZoneText", "GetTalentTabInfo", "GetTaxiMapID", "GetTime", "GetXPExhaustion",
+    "GetZonePVPInfo", "GetZoneText", "INTERRUPTED", "ITEM_MIN_LEVEL", "ITEM_QUALITY_COLORS",
+    "InCombatLockdown", "InboxFrame", "IsActionInRange", "IsAutoRepeatAction", "IsCurrentAction",
+    "IsInGuild", "IsInInstance", "IsInRaid", "IsKeyDown", "IsModifierKeyDown", "IsPlayerSpell",
+    "IsResting", "IsUsableAction", "IsXPUserDisabled", "ItemLocation", "MailFrame",
+    "MerchantFrame", "MinimalSliderWithSteppersMixin", "NUM_BAG_SLOTS", "NUM_CONTAINER_FRAMES",
+    "NumTaxiNodes", "PLAYER_OFFLINE", "PanelTemplates_DeselectTab", "PanelTemplates_SelectTab",
+    "PanelTemplates_TabResize", "PawnGetAllScalesEx", "PawnGetItemData",
+    "PawnGetSingleValueFromItem", "PawnIsInitialized", "PawnRegisterThirdPartyBag",
+    "PawnShouldItemLinkHaveUpgradeArrow", "PawnUnregisterThirdPartyBag", "PlaySound",
+    "RAID_CLASS_COLORS", "RegisterStateDriver", "RegisterUnitWatch", "RepairAllItems", "SOUNDKIT",
+    "STANDARD_TEXT_FONT", "SetOverrideBindingClick", "SetPortraitTexture",
+    "SetRaidTargetIconTexture", "SetUnitCursorTexture", "Settings", "TakeInboxItem",
+    "TakeInboxMoney", "TaxiNodeGetType", "TaxiNodeName", "TaxiNodePosition", "UIErrorsFrame",
+    "UIParent", "UISpecialFrames", "UnitAffectingCombat", "UnitCanAttack", "UnitCastingInfo",
+    "UnitChannelInfo", "UnitClass", "UnitClassBase", "UnitClassification", "UnitCreatureType",
+    "UnitDetailedThreatSituation", "UnitExists", "UnitFactionGroup", "UnitFullName", "UnitGUID",
+    "UnitGroupRolesAssigned", "UnitHasIncomingResurrection", "UnitHasLootInteraction",
+    "UnitHealth", "UnitHealthMax", "UnitHealthPercent", "UnitInParty", "UnitInRaid", "UnitInRange",
+    "UnitIsConnected", "UnitIsDead", "UnitIsDeadOrGhost", "UnitIsFriend", "UnitIsGameObject",
+    "UnitIsGhost", "UnitIsGroupAssistant", "UnitIsGroupLeader", "UnitIsInInteractRange",
+    "UnitIsInteractable", "UnitIsPlayer", "UnitIsTapDenied", "UnitIsUnit", "UnitLevel", "UnitName",
+    "UnitNameplateShowsWidgetsOnly", "UnitOnTaxi", "UnitPhaseReason", "UnitPower", "UnitPowerMax",
+    "UnitPowerType", "UnitRace", "UnitSelectionColor", "UnitThreatSituation", "UnitXP",
+    "UnitXPMax", "UnregisterUnitWatch", "date", "hooksecurefunc", "issecretvalue", "time",
+    "tinsert", "wipe",
+}
+
+files["tests/"] = { std = "+busted", globals = { "_G" }, allow_defined_top = true, read_globals = {} }

@@ -227,6 +227,13 @@ its TOC. Through the shared `ImmersedForever` table it uses:
   QuestieDB), `IMF.Provide(service, key, provider)` / `IMF.Use(service)` (prices, verdict),
   `IMF.LogError(label, err)` for the report.
 
+**Checks:** `luacheck .` (the game's API names are listed in `.luacheckrc`, so a misspelt one or a
+leaked global is caught) and `lua5.1 tests/run.lua` (every addon loads outside the game on a stand-in
+for its API, `tests/wow.lua`, then `tests/test_*.lua` test the logic that doesn't need the game).
+Both run on every push and pull request, and a release is only made when they pass. Install them with
+`sudo apt install lua5.1 liblua5.1-0-dev luarocks && sudo luarocks install luacheck` (or Homebrew's
+`lua@5.1`/`luarocks`).
+
 **Releasing:** one version for the whole suite. Run `scripts/bump.sh <version>` (it sets `VERSION`,
 every TOC and the core's `IMF.version`), add a `## <version>` section to `CHANGELOG.md`, and push to
 `main`. The Release workflow zips every addon folder, adds a `release.json` for the WoW Forever flavor

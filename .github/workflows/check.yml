@@ -1,0 +1,28 @@
+# Lint and tests: on every push and pull request, and before every release
+# (release.yml runs this first and publishes only when it passes).
+#   luacheck .              typos in the game's API, leaked globals, syntax
+#   lua5.1 tests/run.lua    every addon loads outside the game; the logic
+#                           that doesn't need the game (prices, best mix...)
+name: Check
+
+on:
+  push:
+    branches-ignore: [main]   # (main: release.yml runs it)
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Lua 5.1 (the game's) and luacheck
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q lua5.1 liblua5.1-0-dev luarocks
+          sudo luarocks install luacheck
+      - name: Lint
+        run: luacheck . --formatter TAP
+      - name: Tests
+        run: lua5.1 tests/run.lua

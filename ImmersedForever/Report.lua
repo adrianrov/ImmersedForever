@@ -22,7 +22,8 @@ end
 
 local function Where()
     local zone = GetRealZoneText and GetRealZoneText() or "?"
-    local _, kind = IsInInstance and IsInInstance()
+    -- (select: "a and f()" keeps only f's first answer, so the kind was always lost)
+    local kind = IsInInstance and select(2, IsInInstance())
     return zone .. (kind and kind ~= "none" and (" (" .. kind .. ")") or "") .. (InCombatLockdown() and ", in a fight" or "")
 end
 
