@@ -3,6 +3,13 @@
 From 1.0.0 the whole suite (the core and every component) has one version and one release.
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
+## 1.11.2
+- **Sell: "Worth selling here" by Sell's own measure.** An item went there only when the bags' verdict called it "auction", which asks for twice a vendor's price and 20 silver more (so gear isn't sold as junk). Gear that usually sells for 12s with a vendor paying 2s landed under "Everything else". Now anything whose usual price (else the price source's), after the 5% cut and the deposit, beats what a vendor pays by 1 silver or more is worth selling here. The least is a setting on Sell's page (anything, 1, 5, 10 or 50 silver); what you kept or marked as junk stays out.
+- **Sell says why** an item is in its section, under its name: "Worth selling here: it usually goes for more than a vendor pays", "Under everything else: an upgrade", and so on. The line above it is split in two ("You have 1 · a vendor pays 2s 29c each", then "Least worth asking: 2s 53c each") so it no longer runs off the pane.
+- **The action bar no longer covers the listings.** On Sell, the buttons sit under your items only, on as many lines as they take, and the sale pane runs down to the window's foot; what's listed now shows only as many rows as fit. The price line keeps only the preset's name and Y (the other presses are on the bar).
+- "Searching for consumables..." no longer follows you to Sell: a tab's message is cleared when you switch tabs.
+- `/imf report` says which kind of instance an error happened in again, and gear scoring no longer writes a global.
+
 ## 1.11.1
 - **Crafting cost and profit moved to the profession window**, where Auctionator shows them: on the recipe you pick, a box under its reagents with the profit after the auction house's 5% cut (green or red), what it costs to make and what it sells for; the mouse over it lists each reagent with its price and where it's from. A setting on the core's Sources page.
 - Reagents a merchant sells (thread, vials, flux...) are priced at what the merchant asks, remembered at every merchant you visit, when that's cheaper than the auction house.

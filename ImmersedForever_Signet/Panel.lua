@@ -406,12 +406,13 @@ local function PlaceList(tab)
     local w = tab and (tab.PaneWidth and tab.PaneWidth() or tab.paneWidth)
     list:ClearAllPoints()
     list:SetPoint("TOPLEFT", above, "BOTTOMLEFT", -4, noChips and -22 or -4)
-    list:SetPoint("BOTTOM", frame, "BOTTOM", 0, 112)
+    list:SetPoint("BOTTOM", frame, "BOTTOM", 0, P.FootHeight and P.FootHeight() or 112)
     if w then
         list:SetPoint("RIGHT", frame, "RIGHT", -(PAD + w + 8), 0)
         pane:ClearAllPoints()
         pane:SetPoint("TOPLEFT", list, "TOPRIGHT", 8, 0)
-        pane:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -PAD, 112)
+        -- (down to the window's foot: the action bar stays under the list)
+        pane:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -PAD, 8)
         if paneFor ~= tab and tab.BuildPane then
             if pane.built and pane.built ~= tab then pane.built.paneRoot:Hide() end
             if not tab.paneRoot then
@@ -467,6 +468,7 @@ status:SetPoint("TOPLEFT", detail, "BOTTOMLEFT", 0, -4)
 status:SetPoint("RIGHT", frame, "RIGHT", -PAD, 0)
 status:SetJustifyH("LEFT")
 status:SetTextColor(GREY[1], GREY[2], GREY[3])
+status:SetWordWrap(false)
 
 local legend = Text(foot, 14)
 legend:SetPoint("BOTTOMLEFT", PAD, 10)
@@ -516,7 +518,10 @@ local function DrawBar(entries)
     end
     legend:SetText("")
     local width = bar:GetWidth()
-    if not width or width <= 0 then width = W - PAD * 2 end
+    if not IMF.Number(width) or width <= 0 then
+        local fw = frame:GetWidth()
+        width = (IMF.Number(fw) and fw > 0 and fw or W) - PAD * 2 - (bar.paneW or 0)
+    end
     local x, y = 0, 0
     for i, e in ipairs(entries) do
         local b = BarButton(i)
@@ -534,8 +539,32 @@ local function DrawBar(entries)
         b:Show()
         x = x + w + 6
     end
+    return #entries > 0 and (y / 31 + 1) or 0
 end
 P.barButtons = barButtons
+
+-- (the foot: the action bar, as many lines as its buttons take, then the
+-- detail and status lines above it; with a pane, all of it under the list
+-- only, so it never covers the pane: Sell's listings)
+local barRows = 2
+local BAR_LINE, FOOT_TEXT = 31, 44
+function P.FootHeight() return 6 + math.max(1, barRows) * BAR_LINE + FOOT_TEXT end
+local function FitFoot(tab, rows)
+    local w = tab and (tab.PaneWidth and tab.PaneWidth() or tab.paneWidth)
+    local right = w and -(PAD + w + 8) or -PAD
+    bar.paneW = w and (w + 8) or 0
+    bar:ClearAllPoints()
+    bar:SetPoint("BOTTOMLEFT", PAD, 6)
+    bar:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", right, 6)
+    detail:SetPoint("RIGHT", frame, "RIGHT", right, 0)
+    status:SetPoint("RIGHT", frame, "RIGHT", right, 0)
+    if rows and rows ~= barRows then
+        barRows = rows
+        bar:SetHeight(math.max(1, rows) * BAR_LINE)
+        list:SetPoint("BOTTOM", frame, "BOTTOM", 0, P.FootHeight())
+        return true
+    end
+end
 
 ---------------------------------------------------------------------------
 -- Rows
@@ -1036,6 +1065,9 @@ function P.Render()
     end
     summaryText:SetText(tab.Summary and tab.Summary() or "")
     PlaceList(tab)
+    -- (the action bar first: how many lines it takes sets where the list ends)
+    FitFoot(tab)
+    FitFoot(tab, DrawBar(edit and EditLegend() or (tab.Legend and tab.Legend()) or ""))
     -- rows
     local filtering = state.filters and tab.Filters ~= nil
     local layout = not filtering and Layout(tab) or nil
@@ -1230,7 +1262,7 @@ function P.Render()
     end
     detail:SetText(d or "")
     status:SetText(state.message or (tab.Status and tab.Status()) or "")
-    DrawBar(edit and EditLegend() or (tab.Legend and tab.Legend()) or "")
+    FitFoot(tab, DrawBar(edit and EditLegend() or (tab.Legend and tab.Legend()) or ""))
     if (tab.PaneWidth and tab.PaneWidth() or tab.paneWidth) and tab.DrawPane then
         local ok, err = pcall(tab.DrawPane, P.Focused())
         if not ok and IMF.LogError then IMF.LogError("Signet pane", err) end
@@ -1377,6 +1409,7 @@ end
 function P.SetTab(i)
     if not tabs[i] then return end
     state.tab, state.focus, state.top, state.filters, state.focusId = i, 1, 1, false, nil
+    state.message = nil   -- (one tab's message isn't the next one's: "Searching for consumables..." on Sell)
     local tab = Current()
     if tab.Shown then tab.Shown() end
     P.Render()
