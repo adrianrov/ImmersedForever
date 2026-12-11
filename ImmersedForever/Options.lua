@@ -199,6 +199,21 @@ do
     end
 end
 
+local function FontList()
+    local list = {}
+    for _, f in ipairs(IMF.FONTS) do list[#list + 1] = { f.key, f.name } end
+    return list
+end
+local NAME_FORMATS = { { "first", "First name" }, { "full", "First and last name" },
+    { "firstInitial", "First name, last initial (Chata R.)" }, { "initialLast", "First initial, last name (C. Rogfire)" } }
+
+local function Header(layout, text)
+    Record(layout, { kind = "header", label = text })
+    if HAS_SETTINGS and layout and layout.AddInitializer and CreateSettingsListSectionHeaderInitializer then
+        layout:AddInitializer(CreateSettingsListSectionHeaderInitializer(text))
+    end
+end
+
 -- A button: A (or a click) runs fn(); status(), when given, is the words
 -- left of it in our window (what it would do now). The game's window shows
 -- the button with its tooltip (menuOnly: ours alone).
