@@ -280,3 +280,69 @@ IMF.Provide("verdict", "basic", {
         return out
     end,
 })
+
+---------------------------------------------------------------------------
+-- Prices in item tooltips: what a vendor pays and the auction price (the
+-- lowest Signet's scans saw, and how long ago; Auctionator's when it's the
+-- chosen source), for one and for the stack under the mouse. "auto" (the
+-- default): only while Auctionator, which shows its own, isn't loaded
+---------------------------------------------------------------------------
+IMF.RegisterDefaults({ tooltipPrices = { show = "auto" } })
+
+local function Ago(sec)
+    if sec < 3600 then return math.max(1, math.floor(sec / 60)) .. " min ago" end
+    if sec < 86400 then return math.floor(sec / 3600) .. " h ago" end
+    return math.floor(sec / 86400) .. " days ago"
+end
+
+-- (the stack under the mouse: a bag slot's button says which slot it is)
+local function StackOf(tooltip)
+    local owner = tooltip.GetOwner and tooltip:GetOwner()
+    if not owner then return 1 end
+    local bag = owner.GetBagID and owner:GetBagID() or (owner.GetParent and owner:GetParent() and owner:GetParent().GetID
+        and owner:GetParent():GetID())
+    local slot = owner.GetID and owner:GetID()
+    if type(bag) == "number" and type(slot) == "number" and C_Container and C_Container.GetContainerItemInfo then
+        local ok, info = pcall(C_Container.GetContainerItemInfo, bag, slot)
+        if ok and info and IMF.Number(info.stackCount) and info.stackCount > 1 then return info.stackCount end
+    end
+    return 1
+end
+
+local function PriceLines(tooltip)
+    local mode = IMF.DB("tooltipPrices").show
+    if mode == false or mode == "off" then return end
+    local loaded = C_AddOns and C_AddOns.IsAddOnLoaded or _G.IsAddOnLoaded
+    if mode == "auto" and loaded and loaded("Auctionator") then return end
+    if IMF.InCombat() then return end
+    if tooltip ~= GameTooltip and tooltip ~= _G.ItemRefTooltip then return end
+    local ok, _, link = pcall(tooltip.GetItem, tooltip)
+    if not ok or type(link) ~= "string" or IMF.Secret(link) then return end
+    local n = StackOf(tooltip)
+    local vendor = Vendor(link)
+    local auction, seen = Prices.Get(link)
+    local from = IMF.Use("prices")
+    if not auction and from and from.key ~= "own" and from.key ~= "vendor" then auction = from.Auction(link) end
+    if vendor <= 0 and not auction then return end
+    local function money(each)
+        if n > 1 then return IMF.Money(each * n) .. "  |cffaaaaaa(" .. IMF.Money(each) .. " each)|r" end
+        return IMF.Money(each)
+    end
+    if vendor > 0 then tooltip:AddDoubleLine("Vendor" .. (n > 1 and (" x" .. n) or ""), money(vendor), 1, 0.82, 0, 1, 1, 1) end
+    if auction then
+        tooltip:AddDoubleLine("Auction" .. (n > 1 and (" x" .. n) or ""), money(auction), 1, 0.82, 0, 1, 1, 1)
+        if seen then tooltip:AddLine("Lowest seen " .. Ago(time() - seen), 0.6, 0.6, 0.6) end
+    end
+    tooltip:Show()
+end
+IMF.PriceLines = PriceLines
+
+IMF.OnLogin(function()
+    local proc = _G.TooltipDataProcessor
+    local kind = Enum and Enum.TooltipDataType and Enum.TooltipDataType.Item
+    if proc and proc.AddTooltipPostCall and kind then
+        proc.AddTooltipPostCall(kind, function(tooltip) pcall(PriceLines, tooltip) end)
+    elseif GameTooltip and GameTooltip.HookScript then
+        GameTooltip:HookScript("OnTooltipSetItem", function(tooltip) pcall(PriceLines, tooltip) end)
+    end
+end)

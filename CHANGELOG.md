@@ -3,6 +3,9 @@
 From 1.0.0 the whole suite (the core and every component) has one version and one release.
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
+## 1.10.1
+- **Vendor and auction prices in item tooltips**, without Auctionator: what a vendor pays, and the lowest auction price Signet's scans have seen with how long ago; for a stack in your bags, the stack's total and the price each. By default only while Auctionator (which shows its own) isn't loaded; the core's Sources page can make it always or never.
+
 ## 1.10.0
 - **A confirm window before every purchase and post.** A on an upgrade (or a consumable) opens it: the item, its gain, the buyout checked live right then (Buy waits for it), what it costs you, and the old and new price when it moved since the search. A or Buy confirms, B or Cancel backs out. Consumables show how many and the total the auction house quotes; Sell's held A shows the quantity, the price each, the lowest listed, the duration, the deposit, what you get and any warning, and waits for the live listings when they aren't in yet. No more "hold again".
 - **An "updating" strip** along the list while results are still coming in (the search, or the random-stats items' own listings), with how far along it is, so a list that changes never does so unannounced; and the focus stays on the item you were on when rows move, so the wrong one isn't bought.

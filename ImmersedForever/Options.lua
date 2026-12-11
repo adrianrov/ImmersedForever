@@ -202,6 +202,8 @@ function O.Build()
     local scat, slayout = O.Page(root, "Sources")
     Header(slayout, "What the components ask for, and which installed addon answers. Automatic picks the best one there.")
     Dropdown(scat, "services", "prices", "Auction prices", IMF.ProviderChoices("prices"))
+    Dropdown(scat, "tooltipPrices", "show", "Prices in item tooltips", { { "auto", "When Auctionator isn't loaded" },
+        { "on", "Always" }, { "off", "Never" } }, "What a vendor pays, and the lowest auction price Signet has seen, for one and for the stack.")
     Dropdown(scat, "services", "verdict", "What's junk, what's worth selling", IMF.ProviderChoices("verdict"))
     Header(slayout, "Game data: the game's recipe tables, built in. QuestieDB, when installed, adds quests and where items come from. /imf report for a text to share when something's wrong.")
     -- (each component's tab: its switches on the main game page and its own
