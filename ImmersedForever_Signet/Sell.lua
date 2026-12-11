@@ -181,7 +181,9 @@ local PRESETS = {
 }
 local function PresetPrices(it, sale)
     local others, all = Lowest(sale)
-    local usual, from = SG.AuctionPrice(it.link)
+    -- (the usual price: the last 14 days' middle one, else the price source's)
+    local usual, from = IMF.Prices.Usual(it.link)
+    if usual then from = "history" else usual, from = SG.AuctionPrice(it.link) end
     local out = {}
     if others then
         -- (the lowest is yours: matched, never undercut)
@@ -318,7 +320,7 @@ end
 
 local function Warning(it, sale)
     local others = Lowest(sale)
-    local usual = SG.AuctionPrice(it.link)
+    local usual = IMF.Prices.Usual(it.link) or SG.AuctionPrice(it.link)
     if sale.searching or not sale.searchedAt then return "Checking what's listed now...", GREY end
     if sale.failed then return "No answer from the auction house: priced from what's known.", AMBER end
     local least = MinEach(it, Qty(it, sale))
@@ -389,7 +391,7 @@ local function Label(parent, size, color)
     return t
 end
 
-local LIST_ROWS = 7
+local LIST_ROWS = 5
 function T.BuildPane(root)
     local bg = root:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints()
@@ -439,6 +441,18 @@ function T.BuildPane(root)
     W.getLabel = Line("You get")
     W.get = Label(root, 14, { 0.4, 1, 0.5 })
     W.get:SetPoint("LEFT", W.getLabel, "LEFT", 90, 0)
+    -- (the usual price and 14 days of lowest prices, as bars)
+    W.usualLabel = Line("Usually")
+    W.usual = Label(root, 14)
+    W.usual:SetPoint("LEFT", W.usualLabel, "LEFT", 90, 0)
+    W.bars = {}
+    for i = 1, 14 do
+        local b = root:CreateTexture(nil, "ARTWORK")
+        b:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.85)
+        b:SetWidth(7)
+        b:SetPoint("BOTTOMRIGHT", W.usualLabel, "BOTTOMLEFT", 90 + 230 + (i - 14) * 9, -4)
+        W.bars[i] = b
+    end
     W.warn = Label(root, 12, AMBER)
     W.warn:SetPoint("TOPLEFT", 10, y - 2)
     W.warn:SetPoint("RIGHT", root, "RIGHT", -10, 0)
@@ -543,6 +557,20 @@ function T.DrawPane(row)
         W.get:SetText(("%s |cffaaaaaa(%d x %s, less 5%%)|r"):format(SG.Money(math.floor(total * CUT)), qty, SG.Money(sale.unit)))
     else
         W.get:SetText("?")
+    end
+    local usual, days = IMF.Prices.Usual(it.link)
+    W.usual:SetText(usual and (SG.Money(usual) .. ("  |cffaaaaaa%d %s|r"):format(days, days == 1 and "day" or "days")) or "|cffaaaaaanot known yet|r")
+    local hist = IMF.Prices.History(it.link, 14)
+    local top = 0
+    for _, h in ipairs(hist) do if h and h.low > top then top = h.low end end
+    for i, b in ipairs(W.bars) do
+        local h = hist[i]
+        if h and top > 0 then
+            b:SetHeight(math.max(2, 18 * h.low / top))
+            b:Show()
+        else
+            b:Hide()
+        end
     end
     local warn, color = Warning(it, sale)
     W.warn:SetText(warn or "")

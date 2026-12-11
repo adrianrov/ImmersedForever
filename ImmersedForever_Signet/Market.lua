@@ -351,7 +351,9 @@ reader:SetScript("OnUpdate", function()
                     suffix = sfx
                 end
             end
-            IMF.Prices.Record(itemID, suffix, math.floor(buyout / math.max(1, IMF.Number(count) and count or 1)), full.session)
+            local n = math.max(1, IMF.Number(count) and count or 1)
+            IMF.Prices.Record(itemID, suffix, math.floor(buyout / n), full.session)
+            IMF.Prices.Collect(itemID, suffix, math.floor(buyout / n), n)
         end
     end
     full.done = stop
@@ -360,6 +362,7 @@ reader:SetScript("OnUpdate", function()
     if full.done >= full.total then
         full.state = "idle"
         reader:Hide()
+        IMF.Prices.CommitDay()
         IMF.Prices.MarkFullScan(time())
         Note(("full scan read: %d listings"):format(full.total))
         if full.onDone then pcall(full.onDone, full.total) end

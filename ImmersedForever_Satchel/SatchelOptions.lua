@@ -14,6 +14,8 @@ function IMF.Satchel.Options(root, rootLayout)
     Checkbox(root, "satchel", "enabled", "Satchel", "All of Satchel's helpers.")
     Checkbox(root, "satchel", "upgrades", "Upgrade arrows", "An arrow on gear in your bags that beats what you wear.")
     Checkbox(root, "satchel", "smartJunk", "Smart junk", "Gear you can't use or have outgrown counts as junk too, not only greys.")
+    Checkbox(root, "satchel", "mailTake", "Take auction mail in one press",
+        "At the mailbox: a button (and R3) takes everything the auction house sent: purchases, gold, expired items.")
     Checkbox(root, "satchel", "sellJunk", "Sell junk at merchants", "What Satchel calls junk, sold as soon as a merchant opens.")
     Checkbox(root, "satchel", "repair", "Repair at merchants", "All your gear, as soon as a merchant who repairs opens.")
     Checkbox(root, "satchel", "cleanup", "Clean up with a stick press", "While the bags are open: the game's own sort.")

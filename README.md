@@ -87,6 +87,8 @@ Satchel adds to the game's bags and never replaces them; it only draws over the 
 - **Clean-up**: press **L3** (the stick alone) while the bags are open for the game's own sort.
   The button and your free slots show over the bag window. With Improved Forever's own L3 clean-up
   on, Satchel leaves the press to it.
+- **Auction mail**: a button on the mailbox (and **R3** while it's open) takes the money and items
+  from every auction house mail in one go, leaving players' mail and cash on delivery alone.
 - **Merchants**: junk sold (at most 12 a visit by default, so all of it can be bought back) and
   gear repaired (from the guild bank first, if it pays), with a chat line saying what it came to.
 - **Full bags**: when only a few slots are left, the items least worth keeping (grey first, then the
@@ -120,6 +122,8 @@ for, R3 to search again, B to close the auction house.
   - A slot shows its first few; A on its header shows them all, then folds it away.
   - Under the list, what the focused item changes, stat by stat, against what's worn. D-pad
     right shows the game's tooltip beside the window.
+  - The **overview**: one row a slot with its best within your budget, the total for all of them,
+    and the focused slot's other options in a pane (left / right picks, A buys).
   - By slot (the default), the **best mix within your budget** (the most gain it buys, one item a
     slot), or all together, sorted by gain, gain a gold or price.
 - **Budget**: what you carry (less a reserve for repairs, if you set one), a limit you set, or no
@@ -137,6 +141,10 @@ for, R3 to search again, B to close the auction house.
   wheel scrolls.
 - **Sell lists everything you can sell**, with the least worth asking for each (a vendor's price
   plus the deposit, after the cut) and a warning under it.
+- **Price history**: each day's lowest and market price for 30 days; the **usual price** is the
+  middle one of the last 14 days. Sell shows it with a bar a day.
+- **In item tooltips** (the core): vendor and auction prices, the usual price, and for crafted
+  items what they **cost to make**, what they sell for and the **profit** after the 5% cut.
 - **Budget**: gold, silver and copper boxes, filled with what you carry; Y edits it with the pad.
 - **B** leaves Signet for the game's own tab (the window stays open); **View** brings it back.
 - Signet's own searches are small ones; its full price scan (R3 on Sell) is the game's, once every
@@ -160,8 +168,8 @@ for, R3 to search again, B to close the auction house.
 
 ## Roadmap
 
-- Signet: a **Consumables** tab (potions, elixirs, food, bandages), your own auctions (undercut
-  warnings, hold to cancel), Pawn's scales for the Upgrades tab.
+- Signet: your own auctions (undercut warnings, hold to cancel, relist expired), and crafting
+  profit in a list of its own.
 
 ## Avoid doubles
 

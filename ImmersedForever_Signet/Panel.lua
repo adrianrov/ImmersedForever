@@ -403,7 +403,7 @@ local function PlaceList(tab)
     local noChips = tab and tab.chips == false
     chips:SetShown(not noChips)
     local above = noChips and tabsLine or chips
-    local w = tab and tab.paneWidth
+    local w = tab and (tab.PaneWidth and tab.PaneWidth() or tab.paneWidth)
     list:ClearAllPoints()
     list:SetPoint("TOPLEFT", above, "BOTTOMLEFT", -4, noChips and -22 or -4)
     list:SetPoint("BOTTOM", frame, "BOTTOM", 0, 112)
@@ -1231,7 +1231,7 @@ function P.Render()
     detail:SetText(d or "")
     status:SetText(state.message or (tab.Status and tab.Status()) or "")
     DrawBar(edit and EditLegend() or (tab.Legend and tab.Legend()) or "")
-    if tab.paneWidth and tab.DrawPane then
+    if (tab.PaneWidth and tab.PaneWidth() or tab.paneWidth) and tab.DrawPane then
         local ok, err = pcall(tab.DrawPane, P.Focused())
         if not ok and IMF.LogError then IMF.LogError("Signet pane", err) end
     end

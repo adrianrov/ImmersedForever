@@ -3,6 +3,12 @@
 From 1.0.0 the whole suite (the core and every component) has one version and one release.
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
+## 1.11.0
+- **Crafting cost and profit in item tooltips**, as Auctionator shows them: what an item costs to make (its reagents at their usual or lowest auction price, shared over how many the recipe makes), what it sells for, and the profit after the auction house's 5% cut, green or red. On recipes too, for what they teach. When some reagents have no price yet, the cost is marked "+ ?" and the tooltip says how many. By default for your own professions; the core's Sources page can show every profession, or none.
+- **Price history and a usual price.** Each full scan keeps the day's lowest price and market price (the average of the cheapest quarter of what's listed) for every item, for 30 days; any search updates the day's lowest. The **usual price** is the middle one of the last 14 days, so one silly listing can't move it. Tooltips show "Usually" once there are two days of it; Sell's "usual price" preset and its warnings use it, and the sale pane shows it with a bar for each of the last 14 days' lowest price.
+- **Upgrades overview** (Signet, the second arrangement under Sort): one row a slot with its best upgrade within your budget, and at the bottom "The best in every slot: N items for X". A pane at the right lists the focused slot's other options (and the first one beyond your budget); left and right pick one (or a click), A buys the one picked through the confirm window.
+- **Take all auction mail in one press** (Satchel): a button on the mailbox, and R3 while it's open, takes the money and items from every auction house mail (sold, won, expired, cancelled, outbid), leaves players' mail and cash-on-delivery alone, stops when your bags are full, and says what it took. A setting on Satchel's page.
+
 ## 1.10.1
 - **Vendor and auction prices in item tooltips**, without Auctionator: what a vendor pays, and the lowest auction price Signet's scans have seen with how long ago; for a stack in your bags, the stack's total and the price each. By default only while Auctionator (which shows its own) isn't loaded; the core's Sources page can make it always or never.
 

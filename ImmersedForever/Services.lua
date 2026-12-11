@@ -164,6 +164,7 @@ function Prices.Session()
     return t
 end
 
+local DayLow   -- (below, with the history)
 function Prices.Record(id, suffix, unit, session)
     if not (IMF.Number(id) and IMF.Number(unit) and unit > 0) then return end
     local book = Book()
@@ -179,8 +180,103 @@ function Prices.Record(id, suffix, unit, session)
     elseif session == e[2] and unit < e[1] then
         e[1] = unit
     end
+    DayLow(book, k, unit)
     -- (the plain item too: what a suffixed piece goes for, at the least)
     if suffix and suffix ~= 0 then Prices.Record(id, nil, unit, session) end
+end
+
+---------------------------------------------------------------------------
+-- History: for each item and day, "lowest:market:quantity" (market: the
+-- average of the cheapest quarter of what's listed, from a full scan); the
+-- usual price is the middle one of the last 14 days' market prices, so one
+-- silly listing can't drag it around. Days older than 30: let go at login.
+--   Prices.Usual(link) -> usual, days it rests on
+--   Prices.History(link, n) -> the last n days' lowest (oldest first, nil gaps)
+---------------------------------------------------------------------------
+local HISTORY_DAYS = 30
+local function Today() return math.floor(time() / 86400) end
+local function DaysOf(book, k, make)
+    book.days = book.days or {}
+    local d = book.days[k]
+    if not d and make then d = {}; book.days[k] = d end
+    return d
+end
+local function ReadDay(v)
+    if type(v) ~= "string" then return nil end
+    local low, market, qty = v:match("^(%d+):(%d*):(%d*)$")
+    return tonumber(low), tonumber(market), tonumber(qty)
+end
+-- (the day's lowest: from any look at the market)
+DayLow = function(book, k, unit)
+    local d = DaysOf(book, k, true)
+    local today = Today()
+    local low, market, qty = ReadDay(d[today])
+    if not low or unit < low then low = unit end
+    d[today] = ("%d:%s:%s"):format(low, market and tostring(market) or "", qty and tostring(qty) or "")
+end
+-- (a full scan's listings of one item: its market price and quantity)
+local agg
+function Prices.Collect(id, suffix, unit, count)
+    if not (IMF.Number(id) and IMF.Number(unit) and unit > 0) then return end
+    agg = agg or {}
+    for _, k in ipairs(suffix and suffix ~= 0 and { id .. ":" .. suffix, tostring(id) } or { tostring(id) }) do
+        local a = agg[k]
+        if not a then a = {}; agg[k] = a end
+        a[#a + 1] = { unit, math.max(1, count or 1) }
+    end
+end
+function Prices.CommitDay()
+    local book = Book()
+    if not (book and agg) then agg = nil return end
+    local today = Today()
+    for k, list in pairs(agg) do
+        table.sort(list, function(x, y) return x[1] < y[1] end)
+        local total = 0
+        for _, l in ipairs(list) do total = total + l[2] end
+        local want, have, sum = math.max(1, math.ceil(total / 4)), 0, 0
+        for _, l in ipairs(list) do
+            local take = math.min(l[2], want - have)
+            sum, have = sum + take * l[1], have + take
+            if have >= want then break end
+        end
+        local d = DaysOf(book, k, true)
+        local low = ReadDay(d[today])
+        low = math.min(low or list[1][1], list[1][1])
+        d[today] = ("%d:%d:%d"):format(low, math.floor(sum / have + 0.5), total)
+    end
+    agg = nil
+end
+function Prices.Usual(link)
+    local book = Book()
+    if not book then return nil end
+    local id, suffix = Prices.Parse(link)
+    if not id then return nil end
+    local d = (suffix and DaysOf(book, Key(id, suffix))) or DaysOf(book, Key(id))
+    if not d then return nil end
+    local today, vals = Today(), {}
+    for day = today - 13, today do
+        local low, market = ReadDay(d[day])
+        local v = market or low
+        if v then vals[#vals + 1] = v end
+    end
+    if #vals == 0 then return nil end
+    table.sort(vals)
+    local mid = #vals % 2 == 1 and vals[(#vals + 1) / 2] or math.floor((vals[#vals / 2] + vals[#vals / 2 + 1]) / 2)
+    return mid, #vals
+end
+function Prices.History(link, n)
+    local book = Book()
+    local out = {}
+    if not book then return out end
+    local id, suffix = Prices.Parse(link)
+    if not id then return out end
+    local d = (suffix and DaysOf(book, Key(id, suffix))) or DaysOf(book, Key(id)) or {}
+    local today = Today()
+    for day = today - (n or 14) + 1, today do
+        local low, market = ReadDay(d[day])
+        out[#out + 1] = low and { low = low, market = market } or false
+    end
+    return out
 end
 
 function Prices.Get(link)
@@ -214,6 +310,12 @@ IMF.OnLogin(function()
         if e[2] < cut then book.items[k] = nil else n = n + 1 end
     end
     book.count = n
+    local oldest = math.floor(time() / 86400) - HISTORY_DAYS
+    for k, d in pairs(book.days or {}) do
+        local any = false
+        for day in pairs(d) do if day < oldest then d[day] = nil else any = true end end
+        if not any then book.days[k] = nil end
+    end
 end)
 
 IMF.Provide("prices", "own", {
@@ -287,7 +389,7 @@ IMF.Provide("verdict", "basic", {
 -- chosen source), for one and for the stack under the mouse. "auto" (the
 -- default): only while Auctionator, which shows its own, isn't loaded
 ---------------------------------------------------------------------------
-IMF.RegisterDefaults({ tooltipPrices = { show = "auto" } })
+IMF.RegisterDefaults({ tooltipPrices = { show = "auto", crafting = "mine" } })
 
 local function Ago(sec)
     if sec < 3600 then return math.max(1, math.floor(sec / 60)) .. " min ago" end
@@ -333,16 +435,106 @@ local function PriceLines(tooltip)
         tooltip:AddDoubleLine("Auction" .. (n > 1 and (" x" .. n) or ""), money(auction), 1, 0.82, 0, 1, 1, 1)
         if seen then tooltip:AddLine("Lowest seen " .. Ago(time() - seen), 0.6, 0.6, 0.6) end
     end
+    local usual, days = Prices.Usual(link)
+    if usual and days >= 2 then
+        tooltip:AddDoubleLine("Usually" .. (n > 1 and (" x" .. n) or ""), money(usual), 1, 0.82, 0, 0.85, 0.85, 0.85)
+    end
     tooltip:Show()
 end
 IMF.PriceLines = PriceLines
+
+---------------------------------------------------------------------------
+-- Crafting in tooltips: what an item costs to make (its reagents at their
+-- usual or lowest auction price, shared over how many the recipe makes), what
+-- it sells for, and the profit after the auction house's 5% cut. Also on a
+-- recipe, for what it teaches. IMF.Crafting(itemID) -> the sums, or nil.
+-- Setting tooltipPrices.crafting: "mine" (my professions' items), "all", "off".
+---------------------------------------------------------------------------
+local function LinkOf(id)
+    local ok, _, link = pcall(GetItemInfo, id)
+    return ok and link or nil
+end
+local function AuctionEach(id)
+    local each = Prices.Usual(id) or Prices.Get(id)
+    if each then return each end
+    local from = IMF.Use("prices")
+    local link = LinkOf(id)
+    if link and from and from.key ~= "own" and from.key ~= "vendor" then
+        local ok, v = pcall(from.Auction, link)
+        if ok and IMF.Number(v) and v > 0 then return v end
+    end
+    return nil
+end
+function IMF.Crafting(itemID)
+    local data = IMF.Data and IMF.Data.Recipes
+    local index = IMF.Game and IMF.Game.RecipeIndex and IMF.Game.RecipeIndex()
+    local spell = index and index.makes[itemID]
+    local row = spell and data.recipes[spell]
+    if not row then return nil end
+    local cost, missing, reagents = 0, 0, 0
+    for i = 5, #row, 2 do
+        reagents = reagents + 1
+        local each = AuctionEach(row[i])
+        if each then cost = cost + each * (row[i + 1] or 1) else missing = missing + 1 end
+    end
+    local made = math.max(1, row[3] or 1)
+    local out = { line = row[1], made = made, missing = missing, reagents = reagents }
+    if missing < reagents then out.cost = math.floor(cost / made + 0.5) end
+    out.sells = AuctionEach(itemID)
+    if out.cost and out.sells and missing == 0 then out.profit = math.floor(out.sells * 0.95) - out.cost end
+    return out
+end
+
+local function CraftLines(tooltip)
+    local mode = IMF.DB("tooltipPrices").crafting
+    if mode == false or mode == "off" or IMF.InCombat() then return end
+    if tooltip ~= GameTooltip and tooltip ~= _G.ItemRefTooltip then return end
+    local ok, _, link = pcall(tooltip.GetItem, tooltip)
+    if not ok or type(link) ~= "string" or IMF.Secret(link) then return end
+    local id = Prices.Parse(link)
+    if not id then return end
+    local index = IMF.Game and IMF.Game.RecipeIndex and IMF.Game.RecipeIndex()
+    if not index then return end
+    -- (a recipe: what it teaches)
+    local taught, product = index.teaches[id], id
+    local recipes = IMF.Data.Recipes.recipes
+    if taught and recipes[taught] and recipes[taught][2] ~= 0 then product = recipes[taught][2] end
+    local c = IMF.Crafting(product)
+    if not c or not (c.cost or c.sells) then return end
+    if mode ~= "all" then
+        local mine = IMF.Game.Professions and IMF.Game.Professions() or {}
+        if not mine[c.line] then return end
+    end
+    local title = IMF.Game.SkillName(c.line) or "Crafting"
+    if product ~= id then
+        local name = GetItemInfo(product)
+        title = title .. (name and (": " .. name) or "")
+    end
+    tooltip:AddLine(title .. (c.made > 1 and ("  |cffaaaaaa(makes " .. c.made .. ")|r") or ""), 0.55, 0.8, 1)
+    if c.cost then
+        tooltip:AddDoubleLine("Costs to make", IMF.Money(c.cost) .. (c.missing > 0 and " |cffaaaaaa+ ?|r" or ""),
+            1, 0.82, 0, 1, 1, 1)
+    else
+        tooltip:AddDoubleLine("Costs to make", "|cffaaaaaanot known yet|r", 1, 0.82, 0, 1, 1, 1)
+    end
+    if c.sells then tooltip:AddDoubleLine("Sells for", IMF.Money(c.sells), 1, 0.82, 0, 1, 1, 1) end
+    if c.profit then
+        local up = c.profit >= 0
+        tooltip:AddDoubleLine("Profit", (up and "+" or "-") .. IMF.Money(math.abs(c.profit)),
+            1, 0.82, 0, up and 0.35 or 1, up and 1 or 0.35, up and 0.45 or 0.35)
+    elseif c.missing > 0 then
+        tooltip:AddLine(("%d of %d reagents not priced yet"):format(c.missing, c.reagents), 0.6, 0.6, 0.6)
+    end
+    tooltip:Show()
+end
+IMF.CraftLines = CraftLines
 
 IMF.OnLogin(function()
     local proc = _G.TooltipDataProcessor
     local kind = Enum and Enum.TooltipDataType and Enum.TooltipDataType.Item
     if proc and proc.AddTooltipPostCall and kind then
-        proc.AddTooltipPostCall(kind, function(tooltip) pcall(PriceLines, tooltip) end)
+        proc.AddTooltipPostCall(kind, function(tooltip) pcall(PriceLines, tooltip); pcall(CraftLines, tooltip) end)
     elseif GameTooltip and GameTooltip.HookScript then
-        GameTooltip:HookScript("OnTooltipSetItem", function(tooltip) pcall(PriceLines, tooltip) end)
+        GameTooltip:HookScript("OnTooltipSetItem", function(tooltip) pcall(PriceLines, tooltip); pcall(CraftLines, tooltip) end)
     end
 end)

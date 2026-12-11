@@ -440,6 +440,7 @@ end
 local fold = {}   -- slot -> "all" | "folded" (nil: the first few)
 
 function T.Columns()
+    if IMF.DB("signet").view == "overview" then return nil end
     return {
         { key = "name", title = "Item" },
         { key = "pick", title = "Pick", width = 180, narrow = 50, justify = "LEFT", shortTitle = "" },
@@ -555,6 +556,34 @@ function T.Rows()
     local groups = Groups(sc.results, budget)
     local rows = {}
     local done = bought[key] or {}
+    if s.view == "overview" then
+        -- one row a slot: its best within the budget (or what's beyond it)
+        local total, count = 0, 0
+        T.overview = {}
+        for _, slot in ipairs(SLOT_ORDER) do
+            local g = groups[slot]
+            local best = g and g.within[1]
+            local options = {}
+            for i, c in ipairs(g and g.within or {}) do if i <= 8 then options[#options + 1] = c end end
+            T.overview[slot] = { options = options, stronger = g and g.stronger }
+            if best then
+                total, count = total + best.price, count + 1
+                rows[#rows + 1] = { kind = "item", id = "ov" .. slot, slot = slot, icon = best.icon, link = best.link,
+                    text = best.name, color = QualityColor(best.quality), cand = best,
+                    right = best.empty and "New" or ("+" .. Pct(best.gain)),
+                    sub = SLOT_NAMES[slot] .. " · " .. SG.Money(best.price) .. (#options > 1 and ("  |cffaaaaaa+" .. (#options - 1) .. " more|r") or "") }
+            elseif not s.hideEmpty then
+                local beyond = g and g.stronger
+                rows[#rows + 1] = { kind = "item", id = "ov" .. slot, slot = slot, dim = true,
+                    icon = beyond and beyond.icon or "Interface\\PaperDoll\\UI-Backpack-EmptySlot",
+                    text = SLOT_NAMES[slot], color = { 0.7, 0.7, 0.7 },
+                    sub = beyond and ("|cffffd100from " .. SG.Money(beyond.price) .. "|r, beyond your budget") or
+                        (sc.done and "nothing better listed" or "searching...") }
+            end
+        end
+        T.overviewTotal = { total = total, count = count }
+        return rows
+    end
     if s.view == "mix" then
         local picks, total = BestMix(groups, budget)
         local gain = 0
@@ -703,6 +732,8 @@ local function Lines(c, price, was)
     return lines
 end
 
+local pick = {}      -- (the overview: slot -> index of the option picked)
+local Options        -- (below, with the overview's pane)
 local function OpenBuy(c)
     if M.Watching() then return P.Banner("info", "Still waiting on the last purchase...") end
     local l = listing[c.lk]
@@ -732,8 +763,8 @@ end
 ---------------------------------------------------------------------------
 -- The tab
 ---------------------------------------------------------------------------
-local VIEWS = { { "slots", "gain" }, { "mix", "gain" }, { "all", "gain" }, { "all", "pergold" }, { "all", "price" } }
-local VIEW_NAMES = { slots = "By slot", mix = "Best mix within budget", gain = "All: biggest gain",
+local VIEWS = { { "slots", "gain" }, { "overview", "gain" }, { "mix", "gain" }, { "all", "gain" }, { "all", "pergold" }, { "all", "price" } }
+local VIEW_NAMES = { slots = "By slot", overview = "Overview: the best in each slot", mix = "Best mix within budget", gain = "All: biggest gain",
     pergold = "All: gain a gold", price = "All: price" }
 
 function T.Act(row, action)
@@ -747,6 +778,15 @@ function T.Act(row, action)
         P.Message("Sorted: " .. (v[1] == "all" and VIEW_NAMES[v[2]] or VIEW_NAMES[v[1]]))
     elseif action == "R3" then
         T.Scan()
+    elseif (action == "right" or action == "left") and s.view == "overview" then
+        -- (the overview: the option picked for this slot)
+        if row and row.slot then
+            local options = Options(row)
+            if #options > 0 then
+                pick[row.slot] = math.max(1, math.min(#options, (pick[row.slot] or 1) + (action == "right" and 1 or -1)))
+                PlaySound(SOUNDKIT and SOUNDKIT.U_CHAT_SCROLL_BUTTON or 1115)
+            end
+        end
     elseif action == "right" or action == "left" then
         -- (the game's tooltip for the focused item, beside the window)
         P.ToggleTip()
@@ -759,6 +799,10 @@ function T.Act(row, action)
         elseif f == "all" then fold[row.slot] = "folded"
         else fold[row.slot] = nil end
         PlaySound(SOUNDKIT and SOUNDKIT.U_CHAT_SCROLL_BUTTON or 1115)
+    elseif row and row.slot and s.view == "overview" and (action == "A" or action == "hold") then
+        local options = Options(row)
+        local c = options[math.min(pick[row.slot] or 1, #options)]
+        if c then OpenBuy(c) else P.Banner("warn", "Nothing within your budget in this slot.") end
     elseif row and row.cand and (action == "A" or action == "hold") then
         if row.dim then return P.Banner("warn", "It's beyond your budget: raise the budget (Y) to buy it.") end
         OpenBuy(row.cand)
@@ -773,7 +817,16 @@ end
 T.ProfileChanged = T.Shown
 function T.BudgetChanged() end
 
+local function OverviewTotal()
+    local t = T.overviewTotal
+    if not t or t.count == 0 then return nil end
+    return ("The best in every slot: %d %s for %s"):format(t.count, t.count == 1 and "item" or "items", SG.Money(t.total))
+end
 function T.Status()
+    if IMF.DB("signet").view == "overview" then
+        local total = OverviewTotal()
+        if total then return total end
+    end
     local sc = scans[SG.Profile().profile.key]
     if not sc then return "" end
     if not sc.done then return "Searching..." end
@@ -784,6 +837,88 @@ function T.Status()
     end
     return ("%d upgrades among %d items · searched %s"):format(#sc.results, sc.count or 0,
         mins < 1 and "just now" or (mins .. " min ago")) .. detail .. (sc.waiting and " · loading item data..." or "")
+end
+
+---------------------------------------------------------------------------
+-- The overview's pane: the focused slot's other options (left / right picks
+-- one, A buys the one picked; a click picks it too)
+---------------------------------------------------------------------------
+local OW = {}
+function T.PaneWidth() return IMF.DB("signet").view == "overview" and 360 or nil end
+function T.BuildPane(root)
+    local bg = root:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints()
+    bg:SetColorTexture(0, 0, 0, 0.45)
+    OW.title = root:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    OW.title:SetPoint("TOPLEFT", 10, -10)
+    OW.title:SetText("Other options")
+    OW.rows = {}
+    for i = 1, 9 do
+        local r = CreateFrame("Button", nil, root)
+        r:SetHeight(34)
+        r:SetPoint("TOPLEFT", 6, -32 - (i - 1) * 36)
+        r:SetPoint("TOPRIGHT", -6, -32 - (i - 1) * 36)
+        r:RegisterForClicks("LeftButtonUp")
+        r.bg = r:CreateTexture(nil, "BACKGROUND")
+        r.bg:SetAllPoints()
+        r.icon = r:CreateTexture(nil, "ARTWORK")
+        r.icon:SetSize(28, 28)
+        r.icon:SetPoint("LEFT", 4, 0)
+        r.name = r:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 8, 0)
+        r.name:SetPoint("RIGHT", r, "RIGHT", -60, 0)
+        r.name:SetJustifyH("LEFT")
+        r.name:SetWordWrap(false)
+        r.sub = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        r.sub:SetPoint("BOTTOMLEFT", r.icon, "BOTTOMRIGHT", 8, 0)
+        r.sub:SetTextColor(0.75, 0.75, 0.75)
+        r.gain = r:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        r.gain:SetPoint("RIGHT", -6, 0)
+        r.gain:SetTextColor(0.35, 1, 0.45)
+        r:SetScript("OnClick", function(self)
+            local row = P.Focused()
+            if row and row.slot then pick[row.slot] = self.index; P.Render() end
+        end)
+        OW.rows[i] = r
+    end
+    OW.hint = root:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    OW.hint:SetPoint("BOTTOMLEFT", 10, 10)
+    OW.hint:SetPoint("BOTTOMRIGHT", -10, 10)
+    OW.hint:SetJustifyH("LEFT")
+    OW.hint:SetTextColor(0.7, 0.7, 0.7)
+end
+Options = function(row)
+    local ov = row and row.slot and T.overview and T.overview[row.slot]
+    return ov and ov.options or {}, ov and ov.stronger
+end
+function T.DrawPane(row)
+    local options, stronger = Options(row)
+    local slot = row and row.slot
+    local at = slot and math.min(pick[slot] or 1, math.max(1, #options)) or 1
+    OW.title:SetText(slot and ("Other options: " .. (SLOT_NAMES[slot] or "")) or "Other options")
+    for i, r in ipairs(OW.rows) do
+        local c = options[i]
+        local beyondRow = not c and i == #options + 1 and stronger
+        c = c or (beyondRow and stronger)
+        if c then
+            r.index = i
+            r.icon:SetTexture(c.icon)
+            local q = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[c.quality or 1]
+            r.name:SetText(c.name)
+            if q then r.name:SetTextColor(q.r, q.g, q.b) end
+            r.sub:SetText(SG.Money(c.price) .. (beyondRow and "  |cffffd100beyond your budget|r" or "")
+                .. (c.top and "  |cffffd100Top pick|r" or "") .. (c.deal and "  |cff59ff73Best deal|r" or ""))
+            r.gain:SetText(c.empty and "New" or ("+" .. Pct(c.gain)))
+            r:SetAlpha(beyondRow and 0.55 or 1)
+            if i == at and not beyondRow then r.bg:SetColorTexture(1, 0.82, 0, 0.25)
+            else r.bg:SetColorTexture(1, 1, 1, i % 2 == 0 and 0.05 or 0.02) end
+            r:Show()
+        else
+            r:Hide()
+        end
+    end
+    OW.hint:SetText(#options > 0 and ("%s%s pick an option   %s buy it"):format(IMF.Glyphs.Markup("PADDLEFT", 18),
+        IMF.Glyphs.Markup("PADDRIGHT", 18), IMF.Glyphs.Markup("PAD1", 18)) or "Nothing within your budget here.")
 end
 
 -- (still coming in: the search, or the random-stats items' own listings)

@@ -14,6 +14,7 @@ IMF.Satchel = S
 
 IMF.RegisterDefaults({
     satchel = {
+        mailTake = true,
         enabled = true,
         -- upgrade arrows
         upgrades = true, source = "auto", scoring = "auto", margin = 0, armorOnly = true,
