@@ -108,7 +108,9 @@ end
 
 -- Change an item: dir -1 / 1 (left / right), 0 (A)
 local function Change(item, dir)
-    if item.kind == "check" then
+    if item.kind == "button" then
+        if dir == 0 and item.run then item.run() end
+    elseif item.kind == "check" then
         Set(item, not Get(item))
     elseif item.kind == "slider" then
         local v = tonumber(Get(item)) or item.min
@@ -371,8 +373,14 @@ Render = function()
                     r.value:SetJustifyH("CENTER")
                     r.value:SetText(ChoiceLabel(item, v))
                     r.value:SetTextColor(ar, ag, ab)
+                elseif item.kind == "button" then
+                    r.value:ClearAllPoints()
+                    r.value:SetPoint("RIGHT", r, "RIGHT", -16, 0)
+                    r.value:SetJustifyH("RIGHT")
+                    r.value:SetText(IMF.Glyphs.Markup("PAD1", GlyphSize()) .. " " .. (item.text or ""))
                 end
-                if item.kind ~= "dropdown" then r.value:SetTextColor(1, 0.82, 0) end
+                if item.kind == "button" then r.value:SetTextColor(ar, ag, ab)
+                elseif item.kind ~= "dropdown" then r.value:SetTextColor(1, 0.82, 0) end
             end
             r:Show()
         else

@@ -10,6 +10,7 @@
 
 Core.lua
 Glyphs.lua
+Layout.lua
 Data\Recipes.lua
 GameData.lua
 Items.lua

@@ -189,7 +189,14 @@ both use that press.
 
 - **Options > AddOns > Immersed Forever** (works with the controller): glyph style at the top, each
   component's switches below it, and a page per piece.
-- `/imf unlock`: blue boxes appear; drag them with the touchpad. `/imf lock` when done.
+- **Edit layout** (a button at the top of the settings, and "Move it on screen" on each piece's page, or
+  `/imf unlock`): the screen dims under a grid and every piece shows as a named box. Drag one with the
+  touchpad, or pick with L1 / R1 and nudge with the D-pad (hold to go faster), L2 / R2 for its size,
+  Y grid, X snap, View to reset the piece, B when done. Pieces snap to the grid, the screen's middle and
+  each other; Undo all puts everything back as it was when you opened it.
+- **The game's Edit Mode** shows our boxes too, on its grid and with its snap, and closes them when you
+  leave. On the Layout page, "Each Edit Mode layout keeps its own positions" lets a Deck layout and a
+  monitor layout each keep their own places for our pieces.
 - `/imf color <setting> <rrggbb>`: any colour you like, e.g. `/imf color compass.questColor 33ccff`.
 - `/imf reset <section|all>`: back to the defaults.
 - `/imf components`: what's installed, with versions.

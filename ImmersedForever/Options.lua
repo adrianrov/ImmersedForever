@@ -154,8 +154,34 @@ local function Header(layout, text)
     end
 end
 
+-- A button: runs fn (A in our window). menuOnly: our window only (the game's
+-- window shows that page's button already, on the page it shares)
+local function Button(cat, layout, label, text, fn, tip, menuOnly)
+    Record(cat, { kind = "button", label = label, text = text, run = fn, tip = tip })
+    if menuOnly or not HAS_SETTINGS then return end
+    if layout and layout.AddInitializer and CreateSettingsButtonInitializer then
+        layout:AddInitializer(CreateSettingsButtonInitializer(label, text, fn, tip, true))
+    end
+end
+Button = (function(fn)
+    return function(...)
+        local ok, err = pcall(fn, ...)
+        if not ok and not O.warned then
+            O.warned = true
+            IMF.Print("settings (button): " .. tostring(err))
+        end
+    end
+end)(Button)
+
+-- The layout editor, opened from a button (that piece picked)
+local function EditLayout(section)
+    return function() if IMF.Layout then IMF.Layout.Open(section) end end
+end
+
 local function Position(cat, layout, section)
-    Header(layout, "Position (or /imf unlock and drag with the touchpad)")
+    Header(layout, "Position")
+    Button(cat, layout, "Move it on screen", "Edit layout", EditLayout(section),
+        "The layout editor, this piece picked: drag it with the touchpad, or nudge it with the D-pad.")
     Slider(cat, section, "x", "Left / right", -1000, 1000, 5, "Pixels from the middle of the screen.")
     Slider(cat, section, "y", "Down / up", -600, 600, 5, "Pixels from the middle of the screen.")
     Slider(cat, section, "scale", "Size", 0.5, 2, 0.05, nil, 2)
@@ -165,6 +191,7 @@ end
 -- The pieces a component builds its pages from
 O.Register, O.Checkbox, O.Slider, O.Dropdown = Register, Checkbox, Slider, Dropdown
 O.Colors, O.FontList, O.Header, O.Position = Colors, FontList, Header, Position
+O.Button, O.EditLayout = Button, EditLayout
 O.NAME_FORMATS = NAME_FORMATS
 
 function O.Build()
@@ -181,7 +208,21 @@ function O.Build()
     Header(rootLayout, "Immersed Forever " .. IMF.version)
     Dropdown(root, "glyphs", "style", "Controller glyphs", IMF.Glyphs.STYLES,
         "Which button art every component draws. Automatic follows the game, which can read a DualSense on the Deck as Xbox.")
-    Header(rootLayout, "/imf unlock: drag pieces with the touchpad. /imf color: any colour. /imf reset all.")
+    Button(root, rootLayout, "Move the pieces on screen", "Edit layout", EditLayout(),
+        "Every piece as a box: drag with the touchpad, or pick with L1 / R1 and nudge with the D-pad. Also /imf unlock.")
+    Header(rootLayout, "/imf color: any colour. /imf reset all.")
+    local lcat, llayout = O.Page(root, "Layout")
+    Button(lcat, llayout, "Move the pieces on screen", "Edit layout", EditLayout(),
+        "Every piece as a box: drag with the touchpad, or pick with L1 / R1 and nudge with the D-pad. Also /imf unlock.")
+    Header(llayout, "The editor")
+    Checkbox(lcat, "layout", "grid", "Grid", "Lines from the middle of the screen out (Y in the editor).")
+    Slider(lcat, "layout", "gridSize", "Grid spacing", 8, 128, 4)
+    Checkbox(lcat, "layout", "snap", "Snap", "A piece let go near a grid line, the screen's middle or another piece's middle lines up with it (X in the editor).")
+    Header(llayout, "The game's Edit Mode")
+    Checkbox(lcat, "layout", "withEditMode", "Move our pieces in the game's Edit Mode too",
+        "Entering Edit Mode (game menu > Edit Mode) shows our boxes beside the game's, on its grid and with its snap.")
+    Checkbox(lcat, "layout", "perEditLayout", "Each Edit Mode layout keeps its own positions",
+        "Switch layouts in Edit Mode (one for the Deck, one for a monitor) and our pieces move with it. A layout seen for the first time starts from where they are now.")
     local wcat, wlayout = O.Page(root, "Settings window")
     Header(wlayout, "This window: double-tap Start (or /imf) to open it.")
     Dropdown(wcat, "menu", "accent", "Accent colour", Colors("menu", "accent"),
