@@ -24,6 +24,9 @@ IMF.RegisterDefaults({
         auctionsSeen = {}, auctionsBack = {},
     },
 })
+-- (what you listed and what came back are data, not settings: never in a
+-- profile, an export or an import)
+if IMF.Profiles and IMF.Profiles.KeepOut then IMF.Profiles.KeepOut("signet", { "auctionsSeen", "auctionsBack" }) end
 
 local AH = C_AuctionHouse
 local TAG = "auctions"

@@ -495,7 +495,16 @@ local function Step(dir)
     end
 end
 
+-- (a window over this one, the share window: it takes the presses)
+local modal
+
 local function Press(name)
+    if modal then
+        local ok, err = pcall(modal.press, name)
+        if not ok then IMF.Print(tostring(err)) end
+        Render()
+        return
+    end
     local tab, page = CurrentPage()
     -- (a tab or a page picked: the search is left)
     if search.results and (name == "TABPREV" or name == "TABNEXT" or name == "PAGEPREV" or name == "PAGENEXT") then
@@ -547,6 +556,18 @@ local function PressOnce(name)
     if last.name == name and last.at == now then return end
     last.name, last.at = name, now
     Press(name)
+end
+
+-- A pad press an edit box took (the binding may have it too: once)
+function M.PadPress(key)
+    local name = NAV[key]
+    if name then PressOnce(name) end
+end
+
+-- A window over this one takes the pad's presses (press(name)) until it's
+-- closed; close() runs when this one closes
+function M.SetModal(press, close)
+    modal = press and { press = press, close = close } or nil
 end
 
 local function MakeButtons()
@@ -736,6 +757,11 @@ function M.OpenAt(tabName, pageName)
 end
 
 function M.Close()
+    if modal then
+        local m = modal
+        modal = nil
+        if m.close then pcall(m.close) end
+    end
     if frame and frame:IsShown() then
         frame:Hide()
         PlaySound(SOUNDKIT and SOUNDKIT.IG_CHARACTER_INFO_CLOSE or 840)
