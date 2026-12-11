@@ -21,7 +21,7 @@ IMF.version = "1.12.1"
 ---------------------------------------------------------------------------
 IMF.DEFAULTS = {
     glyphs = { style = "auto" },
-    menu = { accent = "gold", doubleStart = true, scale = 1.0 },
+    menu = { accent = "gold", doubleStart = true, scale = 1.0, whatsNew = true },
     custom = {},   -- custom colours set with /imf color: key -> { r, g, b }
 }
 
@@ -456,6 +456,8 @@ boot:RegisterEvent("ADDON_LOADED")
 boot:RegisterEvent("PLAYER_LOGIN")
 boot:SetScript("OnEvent", function(self, event, name)
     if event == "ADDON_LOADED" and name == IMF.name then
+        -- (no saved settings yet: a new install, not an update)
+        IMF.newInstall = _G.ImmersedForeverDB == nil
         _G.ImmersedForeverDB = _G.ImmersedForeverDB or {}
         Merge(_G.ImmersedForeverDB, IMF.DEFAULTS)
     elseif event == "PLAYER_LOGIN" then

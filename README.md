@@ -194,6 +194,12 @@ both use that press.
 
 - **Options > AddOns > Immersed Forever** (works with the controller): glyph style at the top, each
   component's switches below it, and a page per piece.
+- **The settings window** (double-tap Start, or `/imf`): the same settings, made for the pad. L1 / R1
+  switch tabs, L2 / R2 pages, the D-pad moves and changes. **Y searches** every tab (type with the Steam
+  keyboard, Steam + X): matches show as you type and change right there; B clears the search. A **dot**
+  marks every setting you've changed (and its page), and **X puts the picked one back** to its default.
+- **What's new**: after an update, the first time you log in, the settings window opens on a page
+  with what changed. `/imf new` opens it any time; a setting on that page turns it off.
 - **Edit layout** (a button at the top of the settings, and "Move it on screen" on each piece's page, or
   `/imf unlock`): the screen dims under a grid and every piece shows as a named box. Drag one with the
   touchpad, or pick with L1 / R1 and nudge with the D-pad (hold to go faster), L2 / R2 for its size,
@@ -205,6 +211,7 @@ both use that press.
 - `/imf color <setting> <rrggbb>`: any colour you like, e.g. `/imf color compass.questColor 33ccff`.
 - `/imf reset <section|all>`: back to the defaults.
 - `/imf components`: what's installed, with versions.
+- `/imf new`: what's new in this update.
 - `/imf deck`: the Steam Deck page (`/imf deck apply` sets it up, `/imf deck undo` puts it back).
 - Lens: `/imf sidebar` (collapse / expand), `/imf test` (a test cast), `/imf arrow` (what the arrow
   points at and why), `/imf tooltip` (what showed the last buff tooltip).

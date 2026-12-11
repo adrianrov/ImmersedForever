@@ -234,6 +234,123 @@ Button = (function(fn)
     end
 end)(Button)
 
+-- A line of text with nothing to change (the What's new page): a row our
+-- window can scroll to, its tip the longer words; a header in the game's
+local function Note(cat, layout, label, tip)
+    Record(cat, { kind = "note", label = label, tip = tip })
+    if HAS_SETTINGS and layout and layout.AddInitializer and CreateSettingsListSectionHeaderInitializer then
+        pcall(function() layout:AddInitializer(CreateSettingsListSectionHeaderInitializer(label, tip)) end)
+    end
+end
+
+---------------------------------------------------------------------------
+-- Defaults: what a setting is now, what it starts as, and putting it back
+-- (a bound control has a default only when it says so: o.default)
+---------------------------------------------------------------------------
+local CHANGEABLE = { check = true, slider = true, dropdown = true }
+
+function O.Value(item)
+    if item.bound then
+        local ok, v = pcall(item.get)
+        return ok and v or nil
+    end
+    local v = IMF.DB(item.section)[item.field]
+    if v == nil then v = IMF.DEFAULTS[item.section] and IMF.DEFAULTS[item.section][item.field] end
+    return v
+end
+
+function O.Default(item)
+    if not CHANGEABLE[item.kind] then return nil end
+    if item.bound then return item.default end
+    local d = IMF.DEFAULTS[item.section]
+    return d and d[item.field]
+end
+
+function O.Changed(item)
+    local d = O.Default(item)
+    if d == nil then return false end
+    local v = O.Value(item)
+    if item.kind == "check" then return (v and true or false) ~= (d and true or false) end
+    if type(v) == "number" and type(d) == "number" then return math.abs(v - d) > 1e-6 end
+    return v ~= d
+end
+
+-- Back to its default (true when it was changed)
+function O.ResetItem(item)
+    if not O.Changed(item) then return false end
+    local d = O.Default(item)
+    if item.bound then
+        local ok, err = pcall(item.set, d)
+        if not ok then IMF.Print(tostring(err)) end
+    else
+        IMF.DB(item.section)[item.field] = d
+    end
+    IMF.ApplyAll()
+    return true
+end
+
+-- Any setting on a page not at its default?
+function O.PageChanged(page)
+    for _, item in ipairs(page.items) do
+        if O.Changed(item) then return true end
+    end
+    return false
+end
+
+---------------------------------------------------------------------------
+-- Search: every setting of every tab whose words (its name, tip, choices,
+-- page and tab) hold all the words typed. A page of its own: a header for
+-- each page with a match, then the settings themselves, changed in place.
+---------------------------------------------------------------------------
+local function Haystack(tab, page, item)
+    local parts = { item.label or "", item.tip or "", item.text or "", page.name or "", tab.name or "" }
+    if item.kind == "dropdown" then
+        local c = item.choices
+        if type(c) == "function" then
+            local ok, list = pcall(c)
+            c = ok and list or nil
+        end
+        for _, choice in ipairs(type(c) == "table" and c or {}) do parts[#parts + 1] = tostring(choice[2]) end
+    end
+    -- (colour codes and glyphs out, then lower case)
+    return (table.concat(parts, " "):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", ""):lower())
+end
+
+function O.Search(query)
+    local words = {}
+    for w in tostring(query or ""):lower():gmatch("%S+") do words[#words + 1] = w end
+    local results = { name = "Search", items = {}, count = 0, search = true }
+    if #words == 0 then return results end
+    local seen = {}
+    for _, tab in ipairs(O.tabs) do
+        for _, page in ipairs(tab.pages) do
+            local header
+            for _, item in ipairs(page.items) do
+                if item.kind ~= "header" and item.kind ~= "note" and not seen[item] then
+                    local hay = Haystack(tab, page, item)
+                    local all = true
+                    for _, w in ipairs(words) do
+                        if not hay:find(w, 1, true) then all = false break end
+                    end
+                    if all then
+                        seen[item] = true
+                        if not header then
+                            header = { kind = "header", label = tab.name .. " · " .. page.name }
+                            results.items[#results.items + 1] = header
+                        end
+                        results.items[#results.items + 1] = item
+                        results.count = results.count + 1
+                    end
+                end
+            end
+        end
+    end
+    if results.count == 0 then
+        results.items[1] = { kind = "header", label = "No setting matches \"" .. tostring(query) .. "\"." }
+    end
+    return results
+end
+
 -- The layout editor, opened from a button (that piece picked)
 local function EditLayout(section)
     return function() if IMF.Layout then IMF.Layout.Open(section) end end
@@ -252,7 +369,7 @@ end
 -- The pieces a component builds its pages from
 O.Register, O.Checkbox, O.Slider, O.Dropdown = Register, Checkbox, Slider, Dropdown
 O.Colors, O.FontList, O.Header, O.Position = Colors, FontList, Header, Position
-O.Bound, O.Button, O.EditLayout = Bound, Button, EditLayout
+O.Bound, O.Button, O.EditLayout, O.Note = Bound, Button, EditLayout, Note
 O.NAME_FORMATS = NAME_FORMATS
 
 function O.Build()
@@ -294,6 +411,8 @@ function O.Build()
     Dropdown(wcat, "menu", "accent", "Accent colour", Colors("menu", "accent"),
         "The colour of what's picked: the row, the tab, the section, the sliders and ticks.")
     Checkbox(wcat, "menu", "doubleStart", "Double-tap Start to open it", "Out of a fight.")
+    Checkbox(wcat, "menu", "whatsNew", "Show what's new after an update",
+        "The first time you log in after an update, once out of a fight, this window opens on the What's new page. /imf new opens it any time.")
     Slider(wcat, "menu", "scale", "Window size", 0.7, 1.5, 0.05, nil, 2)
     -- (gear scoring: shared by Satchel's arrows and Signet's searches)
     local gcat, glayout = O.Page(root, "Gear scoring")
@@ -318,6 +437,11 @@ function O.Build()
         "The same sums on a crafted item's tooltip, and on a recipe's for what it teaches.")
     Dropdown(scat, "services", "verdict", "What's junk, what's worth selling", IMF.ProviderChoices("verdict"))
     Header(slayout, "Game data: the game's recipe tables, built in. QuestieDB, when installed, adds quests and where items come from. /imf report for a text to share when something's wrong.")
+    -- (what changed in the last updates)
+    if IMF.WhatsNew and IMF.WhatsNew.Page then
+        local ok, err = pcall(IMF.WhatsNew.Page, root)
+        if not ok then IMF.Print("What's new page: " .. tostring(err)) end
+    end
     -- (each component's tab: its switches on the main game page and its own
     -- general page here, then its pages)
     for _, c in ipairs(IMF.components) do

@@ -3,6 +3,11 @@
 From 1.0.0 the whole suite (the core and every component) has one version and one release.
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
+## Unreleased
+- **Search every setting.** In the settings window (double-tap Start, or `/imf`), press Y and type a word with the Steam keyboard (Steam + X) or a keyboard: settings from every tab show as you type, each under the page it's on, and you change them right there. A or Enter to go through the results, B to clear the search and go back where you were. Ctrl-F does it on a keyboard.
+- **See what you've changed, and put it back in one press.** Every setting that isn't at its default has a small dot beside it, and its page has one in the list on the left, so you can find what you changed. The tip under the list says what the default is, and X puts the picked setting back (with the mouse, click the dot; on a keyboard, Delete or Backspace).
+- **What's new, after each update.** The first time you log in after an update, once you're out of a fight, the settings window opens on a new What's new page: a line for each change, with more about the one you pick under the list. `/imf new` opens it any time; "Show what's new after an update" (on the page itself, and on the Settings window page) turns it off.
+
 ## 1.12.1
 - **The gamepad bar's idle fade waits out a fight.** With "Fade the bar when idle" on, the bar now stays at full opacity while you're in combat, and the wait starts when the fight ends. "Never in a fight" on Lens's Gamepad bar page (on by default) turns this off if you'd like it to fade in combat too.
 - Behind the scenes: a duplicate block in the settings code, left by merging two updates, is gone (it made the release checks fail), and a new test builds every settings page.

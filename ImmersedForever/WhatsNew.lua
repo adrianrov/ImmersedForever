@@ -1,0 +1,104 @@
+-- What's new: a page of the settings window with what the last updates
+-- changed, opened by itself the first time you log in after an update (out
+-- of a fight; a setting), and any time with /imf new.
+-- Each note is a line (what it is, short enough for one row) and its tip
+-- (the longer words, under the list when the row is picked). Newest first;
+-- keep the last three or so. "Unreleased" is what's on main and not yet
+-- released: scripts/bump.sh puts the version in its place.
+local IMF = ImmersedForever
+
+local N = {}
+IMF.WhatsNew = N
+
+N.entries = {
+    { version = "Unreleased", notes = {
+        { "Search every setting: Y in the settings window",
+            "Type a word with the Steam keyboard (Steam + X) or a keyboard: settings from every tab show as you type, and you change them right there. A or Enter to go through the results, B to clear the search." },
+        { "A dot marks every setting you've changed",
+            "Any setting not at its default has a dot beside it, and so does its page in the list on the left. The tip under the list says what the default is." },
+        { "X puts the picked setting back to its default",
+            "One press, one setting. With the mouse, click the dot; on a keyboard, Delete or Backspace." },
+        { "This page, after each update",
+            "What changed, opened once the first time you log in after an update. Turn it off at the top of this page; /imf new opens it any time." },
+    } },
+    { version = "1.12.1", notes = {
+        { "The gamepad bar's idle fade waits out a fight",
+            "With \"Fade the bar when idle\" on, the bar stays at full opacity in combat and the wait starts when the fight ends. \"Never in a fight\" (Lens, Gamepad bar) turns this off." },
+    } },
+    { version = "1.12.0", notes = {
+        { "A Steam Deck page (the first tab, or /imf deck)",
+            "The game's own settings that matter on the Deck in one place. Set up for the Deck changes only what differs from its picks; Put back restores everything it changed." },
+        { "Edit layout: move every piece on screen at once",
+            "Drag with the touchpad, or on the pad: L1 / R1 pick, the D-pad nudges, L2 / R2 size, Y grid, X snap, B done. /imf unlock opens it too." },
+        { "Our pieces move in the game's Edit Mode too",
+            "Our boxes show beside the game's in Edit Mode. Each Edit Mode layout can keep its own positions (Layout page, off by default)." },
+        { "Gear and bags banners (Lens)",
+            "\"Gear needs repair\" at 20%, \"Gear broken\", \"Bags almost full\" at 2 free slots and \"Bags full\". The levels are on Lens's Banners page." },
+        { "The gamepad bar can fade when you're not using it",
+            "Off by default: \"Fade the bar when idle\" on Lens's Gamepad bar page, with how long it waits and how faint it gets. The next press brings it back." },
+    } },
+}
+
+local CORE_TAB, PAGE = "Immersed Forever", "What's new"
+
+-- The notes for a version, if it has any
+function N.For(version)
+    for _, e in ipairs(N.entries) do
+        if e.version == version then return e end
+    end
+end
+
+-- The page, in both settings windows
+function N.Page(root)
+    local O = IMF.Options
+    local cat, layout = O.Page(root, PAGE)
+    O.Checkbox(cat, "menu", "whatsNew", "Show this page after an update",
+        "The first time you log in after an update, once out of a fight. /imf new opens it any time.")
+    for _, e in ipairs(N.entries) do
+        O.Header(layout, e.version == "Unreleased" and "Coming in the next update" or ("New in " .. e.version))
+        for _, note in ipairs(e.notes) do O.Note(cat, layout, note[1], note[2]) end
+    end
+end
+
+function N.Open()
+    return IMF.Menu and IMF.Menu.OpenAt and IMF.Menu.OpenAt(CORE_TAB, PAGE) or false
+end
+
+---------------------------------------------------------------------------
+-- After an update: the page opens once (a new install or a version without
+-- notes only remembers the version)
+---------------------------------------------------------------------------
+N.pending = false
+
+function N.Check()
+    local db = IMF.DB()
+    if db.whatsNewSeen == IMF.version then return end
+    if IMF.newInstall or not N.For(IMF.version) then
+        db.whatsNewSeen = IMF.version
+        return
+    end
+    N.pending = true
+end
+IMF.OnLogin(N.Check)
+
+local events = CreateFrame("Frame")
+
+function N.Announce()
+    if not N.pending then return end
+    if InCombatLockdown() then
+        events:RegisterEvent("PLAYER_REGEN_ENABLED")
+        return
+    end
+    N.pending = false
+    IMF.DB().whatsNewSeen = IMF.version
+    if IMF.DB("menu").whatsNew and N.Open() then return end
+    IMF.Print(("updated to %s. /imf new: what's new."):format(IMF.version))
+end
+
+events:RegisterEvent("PLAYER_ENTERING_WORLD")
+events:SetScript("OnEvent", function(self, event)
+    self:UnregisterEvent(event)
+    if N.pending then C_Timer.After(event == "PLAYER_ENTERING_WORLD" and 5 or 2, N.Announce) end
+end)
+
+IMF.Command({ "new", "news", "whatsnew" }, function() N.Open() end, "/imf new - what's new in this update")
