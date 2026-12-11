@@ -439,6 +439,95 @@ local function SkillBanner(msg)
 end
 
 ---------------------------------------------------------------------------
+-- Gear and bags: a banner as your gear wears down past a point (and again
+-- when a piece breaks), and as your bags run down to a few free slots (and
+-- again when they're full). Said once each time it gets worse; a repair or
+-- room in the bags lets it be said again. With Satchel, its pick of what to
+-- throw away is named under the bags' banner.
+---------------------------------------------------------------------------
+local RED, ORANGE = { 1, 0.3, 0.25 }, { 1, 0.6, 0.2 }
+
+-- (the lowest of your worn gear, in %, the piece it is and how many are low or broken)
+function BN.Durability(below)
+    local lowest, which, low, broken = nil, nil, 0, 0
+    if not GetInventoryItemDurability then return nil end
+    for slot = 1, 19 do
+        local ok, cur, max = pcall(GetInventoryItemDurability, slot)
+        cur, max = ok and Num(cur), ok and Num(max)
+        if cur and max and max > 0 then
+            local pct = cur / max * 100
+            if cur == 0 then broken = broken + 1 end
+            if pct <= (below or 0) then low = low + 1 end
+            if not lowest or pct < lowest then lowest, which = pct, slot end
+        end
+    end
+    return lowest, which, low, broken
+end
+
+-- (free slots in your bags: special bags, as for herbs or soul shards, don't count)
+function BN.FreeSlots()
+    if not (C_Container and C_Container.GetContainerNumFreeSlots) then return nil end
+    local free, any = 0, false
+    for bag = 0, (NUM_BAG_SLOTS or 4) do
+        local ok, n, family = pcall(C_Container.GetContainerNumFreeSlots, bag)
+        if ok and Num(n) and (family == 0 or family == nil) then free, any = free + n, true end
+    end
+    return any and free or nil
+end
+
+local function PieceName(slot)
+    local link = GetInventoryItemLink and GetInventoryItemLink("player", slot)
+    local name = Words(link) and link:match("%[(.-)%]")
+    return name or "A piece of gear"
+end
+
+local gearLevel, bagLevel = 0, 0   -- (0 fine, 1 low, 2 broken / full: what was last said)
+function BN.CheckGear(quiet)
+    local s = IMF.DB("banners")
+    if not s.repair then gearLevel = 0 return end
+    local at = s.repairAt or 20
+    local lowest, slot, low, broken = BN.Durability(at)
+    if not lowest then return end
+    local level = broken > 0 and 2 or (lowest <= at and 1 or 0)
+    if level > gearLevel and not quiet then
+        local icon = slot and GetInventoryItemTexture and GetInventoryItemTexture("player", slot)
+        local extra
+        if level == 2 then
+            extra = broken == 1 and "Broken: it gives nothing until it's repaired" or (broken .. " pieces broken")
+        elseif low > 1 then
+            extra = ("%d pieces under %d%%"):format(low, at)
+        end
+        BN.Show({ key = "gear", urgent = level == 2, title = level == 2 and "Gear broken" or "Gear needs repair",
+            titleColor = level == 2 and RED or ORANGE,
+            sub = ("%s: %d%%"):format(PieceName(slot), math.floor(lowest + 0.5)),
+            extra = extra, extra2 = "Any merchant with an anvil repairs it",
+            icon = Words(icon) or Num(icon) or "Interface\\Icons\\INV_Hammer_20", ruleColor = level == 2 and RED or ORANGE })
+    end
+    gearLevel = level
+end
+
+function BN.CheckBags(quiet)
+    local s = IMF.DB("banners")
+    if not s.bags then bagLevel = 0 return end
+    local free = BN.FreeSlots()
+    if not free then return end
+    local level = free == 0 and 2 or (free <= (s.bagsAt or 2) and 1 or 0)
+    if level > bagLevel and not quiet then
+        local extra
+        local sat = IMF.Satchel and IMF.Satchel.Discard
+        local pick = sat and sat.list and sat.list[1]
+        if pick and pick.name then
+            extra = ("Least worth keeping: %s (marked in your bags)"):format(pick.name)
+        end
+        BN.Show({ key = "bags", urgent = level == 2, title = level == 2 and "Bags full" or "Bags almost full",
+            titleColor = level == 2 and RED or ORANGE,
+            sub = level == 2 and "Nothing more can be looted" or (free == 1 and "1 slot free" or (free .. " slots free")),
+            extra = extra, icon = "Interface\\Icons\\INV_Misc_Bag_08", ruleColor = level == 2 and RED or ORANGE })
+    end
+    bagLevel = level
+end
+
+---------------------------------------------------------------------------
 -- The game's error and info line, copied under the header (its quest
 -- progress taken out: a banner says that)
 ---------------------------------------------------------------------------
@@ -482,7 +571,8 @@ end
 ---------------------------------------------------------------------------
 local events = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS",
-    "PLAYER_LEVEL_UP", "QUEST_ACCEPTED", "QUEST_TURNED_IN", "CHAT_MSG_SKILL" }) do
+    "PLAYER_LEVEL_UP", "QUEST_ACCEPTED", "QUEST_TURNED_IN", "CHAT_MSG_SKILL",
+    "UPDATE_INVENTORY_DURABILITY", "BAG_UPDATE_DELAYED" }) do
     pcall(events.RegisterEvent, events, e)
 end
 events:SetScript("OnEvent", function(_, event, ...)
@@ -492,6 +582,17 @@ events:SetScript("OnEvent", function(_, event, ...)
             -- (logging in, or through a portal or into an instance; not a /reload)
             local login, reload = ...
             if login or not reload then ZoneBanner(false) end
+            -- (already worn down or full as you log in: said once, after the zone)
+            BN.CheckGear(not login)
+            BN.CheckBags(not login)
+        elseif event == "UPDATE_INVENTORY_DURABILITY" then
+            BN.CheckGear(false)
+        elseif event == "BAG_UPDATE_DELAYED" then
+            -- (a moment later: Satchel's pick of what to throw away is in by then)
+            if not BN.bagsPending then
+                BN.bagsPending = true
+                C_Timer.After(0.6, function() BN.bagsPending = false; guard(BN.CheckBags, false) end)
+            end
         elseif event == "ZONE_CHANGED_NEW_AREA" then
             ZoneBanner(false)
         elseif event == "ZONE_CHANGED" or event == "ZONE_CHANGED_INDOORS" then
@@ -568,4 +669,10 @@ function BN.Demo()
         icon = "Interface\\GossipFrame\\ActiveQuestIcon", iconRaw = true, fill = 0.6, fromFill = 0.4 })
     BN.Show({ key = "demo-skill", minor = true, title = "Cooking", sub = "Skill increased to 75",
         icon = "Interface\\Icons\\INV_Misc_Book_11" })
+    BN.Show({ key = "demo-gear", title = "Gear needs repair", titleColor = ORANGE, sub = "Ironforge Breastplate: 18%",
+        extra = "3 pieces under 20%", extra2 = "Any merchant with an anvil repairs it",
+        icon = "Interface\\Icons\\INV_Hammer_20", ruleColor = ORANGE })
+    BN.Show({ key = "demo-bags", title = "Bags almost full", titleColor = ORANGE, sub = "2 slots free",
+        extra = "Least worth keeping: Broken Fang (marked in your bags)",
+        icon = "Interface\\Icons\\INV_Misc_Bag_08", ruleColor = ORANGE })
 end

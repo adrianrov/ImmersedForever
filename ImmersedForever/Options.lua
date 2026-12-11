@@ -139,6 +139,77 @@ local function Guarded(fn)
 end
 Checkbox, Slider, Dropdown = Guarded(Checkbox), Guarded(Slider), Guarded(Dropdown)
 
+-- A control bound to something other than our saved settings (a game
+-- setting, as the Steam Deck page's): o = { kind = "check" | "slider" |
+-- "dropdown", key, label, tip, get, set, min, max, step, decimals, choices }.
+-- Both windows read get() and call set(v); the game's own window keeps its
+-- default (what get() said when it was built).
+local function Bound(cat, o)
+    o.bound = true
+    Record(cat, o)
+    if not HAS_SETTINGS then return end
+    local variable = "ImmersedForever_bound_" .. o.key
+    local setting = registered[variable]
+    if not setting then
+        local current = o.get()
+        local vtype = o.kind == "check" and (VT.Boolean or "boolean")
+            or o.kind == "slider" and (VT.Number or "number") or (VT.String or "string")
+        local default = current
+        if default == nil then default = o.kind == "check" and false or o.kind == "slider" and (o.min or 0) or "" end
+        local set = function(v) o.set(v) IMF.ApplyAll() end
+        local ok, s = pcall(Settings.RegisterProxySetting, cat, variable, vtype, o.label, default, o.get, set)
+        if not (ok and type(s) == "table") then
+            ok, s = pcall(Settings.RegisterProxySetting, cat, variable, {}, vtype, o.label, default, o.get, set)
+        end
+        if not (ok and type(s) == "table" and type(s.GetVariableType) == "function") then
+            error("couldn't register " .. variable)
+        end
+        registered[variable], setting = s, s
+    end
+    if o.kind == "check" then
+        local make = Settings.CreateCheckbox or Settings.CreateCheckBox
+        make(cat, setting, o.tip)
+    elseif o.kind == "slider" then
+        local opts = Settings.CreateSliderOptions(o.min, o.max, o.step)
+        local fmt = o.decimals and ("%." .. o.decimals .. "f") or "%d"
+        if MinimalSliderWithSteppersMixin and MinimalSliderWithSteppersMixin.Label then
+            opts:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, function(v) return fmt:format(v) end)
+        end
+        Settings.CreateSlider(cat, setting, opts, o.tip)
+    else
+        local function Options()
+            local c = Settings.CreateControlTextContainer()
+            for _, choice in ipairs(type(o.choices) == "function" and o.choices() or o.choices) do
+                c:Add(choice[1], choice[2])
+            end
+            return c:GetData()
+        end
+        local make = Settings.CreateDropdown or Settings.CreateDropDown
+        make(cat, setting, Options, o.tip)
+    end
+end
+do
+    local inner = Bound
+    Bound = function(cat, o)
+        local ok, err = pcall(inner, cat, o)
+        if not ok and not O.warned then
+            O.warned = true
+            IMF.Print(("settings (%s): %s"):format(tostring(o.key), tostring(err)))
+        end
+    end
+end
+
+-- A button: A (or a click) runs action(); status() is the words at its right
+-- (in our window; the game's window shows the button with its tooltip)
+local function Button(layout, label, buttonText, action, tip, status)
+    Record(layout, { kind = "button", label = label, button = buttonText, action = action, tip = tip, status = status })
+    if HAS_SETTINGS and layout and layout.AddInitializer and CreateSettingsButtonInitializer then
+        pcall(function()
+            layout:AddInitializer(CreateSettingsButtonInitializer(label, buttonText, function() action() end, tip, true))
+        end)
+    end
+end
+
 local function FontList()
     local list = {}
     for _, f in ipairs(IMF.FONTS) do list[#list + 1] = { f.key, f.name } end
@@ -165,6 +236,7 @@ end
 -- The pieces a component builds its pages from
 O.Register, O.Checkbox, O.Slider, O.Dropdown = Register, Checkbox, Slider, Dropdown
 O.Colors, O.FontList, O.Header, O.Position = Colors, FontList, Header, Position
+O.Bound, O.Button = Bound, Button
 O.NAME_FORMATS = NAME_FORMATS
 
 function O.Build()
@@ -182,6 +254,11 @@ function O.Build()
     Dropdown(root, "glyphs", "style", "Controller glyphs", IMF.Glyphs.STYLES,
         "Which button art every component draws. Automatic follows the game, which can read a DualSense on the Deck as Xbox.")
     Header(rootLayout, "/imf unlock: drag pieces with the touchpad. /imf color: any colour. /imf reset all.")
+    -- (the Steam Deck: the game's own settings for the Deck's screen and pad)
+    if IMF.Deck and IMF.Deck.Page then
+        local ok, err = pcall(IMF.Deck.Page, root)
+        if not ok then IMF.Print("Steam Deck page: " .. tostring(err)) end
+    end
     local wcat, wlayout = O.Page(root, "Settings window")
     Header(wlayout, "This window: double-tap Start (or /imf) to open it.")
     Dropdown(wcat, "menu", "accent", "Accent colour", Colors("menu", "accent"),
