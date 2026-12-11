@@ -30,7 +30,9 @@ IMF.RegisterDefaults({
         minGain = 0, valueBy = "price", pawnScales = {}, trees = {},
         customName = "Another character", customClass = "WARRIOR", customTree = 0, customLevel = 20,
         -- selling
-        undercut = 1, duration = 3, noPrice = true,
+        -- (worth selling here: the usual price, after the cut and the
+        -- deposit, beats a vendor by this many copper)
+        undercut = 1, duration = 3, noPrice = true, sellMinGain = 100,
         -- selling: how far under the lowest ("1c", "1s", "1%", "5%", "0"),
         -- the price it starts from, how many, never under a vendor's, more
         undercutBy = "1%", pricing = "undercut", sellQty = "all", vendorFloor = true, sellOthers = true,

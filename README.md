@@ -139,6 +139,8 @@ for, R3 to search again, B to close the auction house.
 - **Buying ends in a banner**: bought, not bought and why, or no answer (check your mail).
 - **The mouse works too**: the hints along the bottom are buttons, tabs and rows are clickable, the
   wheel scrolls.
+- **Worth selling here**: what usually sells for more than a vendor pays (after the cut and the
+  deposit, by 1 silver or more: a setting); the pane says why each item is where it is.
 - **Sell lists everything you can sell**, with the least worth asking for each (a vendor's price
   plus the deposit, after the cut) and a warning under it.
 - **Price history**: each day's lowest and market price for 30 days; the **usual price** is the

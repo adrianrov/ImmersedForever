@@ -76,6 +76,7 @@ end
 -- total (all you carry), stack (the most a stack holds), section, each
 -- (what a vendor pays one) }
 local SECTIONS = { "Worth selling here", "No price yet", "Everything else you can sell" }
+local WorthHere   -- (below, with the deposit)
 local function Items()
     local byKey, order = {}, {}
     local s = S()
@@ -97,12 +98,19 @@ local function Items()
             if not row then
                 row = { id = e.itemID, key = key, name = e.name, link = e.link, icon = e.icon, quality = e.quality,
                     bag = e.bag, slot = e.slot, count = e.count, total = 0, section = section, each = e.each,
-                    ahEach = e.ahEach, stack = stackable and it.stack or 1 }
+                    ahEach = e.ahEach, stack = stackable and it.stack or 1, verdict = e.verdict, mark = e.mark, why = e.why }
                 byKey[key] = row
                 order[#order + 1] = row
             end
             row.total = row.total + e.count
         end
+    end
+    -- (worth selling here by Sell's own measure, not only the bags' verdict:
+    -- that one asks for 2x a vendor's and 20 silver more before it calls
+    -- gear "auction", so it's never sold as junk; to post it, beating what
+    -- a vendor pays is enough)
+    for _, row in ipairs(order) do
+        if row.section == 3 and WorthHere(row) then row.section = 1 end
     end
     return order
 end
@@ -157,6 +165,34 @@ local function MinEach(it, qty)
     return math.ceil(((it.each or 0) + (dep or 0) / qty) / CUT)
 end
 T.MinEach = MinEach
+-- Worth selling here: what it usually goes for (its usual price, else the
+-- price source's), after the cut and the deposit, beats what a vendor pays
+-- by "sellMinGain" copper or more. Not what you kept or marked as junk.
+--   T.Worth(price, each, deposit, minGain) -> true / false, what you'd make more
+function T.Worth(price, each, deposit, minGain)
+    if not (IMF.Number(price) and price > 0) then return false, 0 end
+    local more = price * CUT - (deposit or 0) - (each or 0)
+    return more >= math.max(1, minGain or 0), more
+end
+WorthHere = function(it)
+    if it.verdict == "keep" or it.mark == "junk" then return false end
+    local price = IMF.Prices.Usual(it.link) or SG.AuctionPrice(it.link) or it.ahEach
+    local dep = Deposit and Deposit(it, 1) or 0
+    return (T.Worth(price, it.each or 0, dep, S().sellMinGain or 100))
+end
+-- (why an item is in its section, in words, for the pane)
+local function WhyHere(it)
+    if it.section == 2 then return "No price known for it yet." end
+    if it.section == 1 then
+        if it.verdict == "auction" then return "Worth selling here: " .. (it.why or "worth more than at a vendor") .. "." end
+        return "Worth selling here: it usually goes for more than a vendor pays."
+    end
+    if it.verdict == "keep" then return "Under everything else: " .. (it.why or "kept") .. "." end
+    if it.mark == "junk" then return "Under everything else: marked as junk by you." end
+    local price = IMF.Prices.Usual(it.link) or SG.AuctionPrice(it.link) or it.ahEach
+    if not price then return "Under everything else: no price known for it." end
+    return "Under everything else: it usually goes for about what a vendor pays."
+end
 local function Floor(it, qty)
     if S().vendorFloor == false or not it.each or it.each <= 0 then return 0 end
     return MinEach(it, qty)
@@ -405,8 +441,11 @@ function T.BuildPane(root)
     W.name:SetWordWrap(false)
     W.have = Label(root, 12, GREY)
     W.have:SetPoint("TOPLEFT", W.name, "BOTTOMLEFT", 0, -4)
+    W.have:SetPoint("RIGHT", root, "RIGHT", -10, 0)
+    W.have:SetWordWrap(true)
+    W.have:SetSpacing(2)
 
-    local y = -58
+    local y = -84
     local function Line(label)
         local l = Label(root, 13, GREY)
         l:SetPoint("TOPLEFT", 10, y - 5)
@@ -422,6 +461,8 @@ function T.BuildPane(root)
     W.price:SetPoint("LEFT", W.priceLabel, "LEFT", 90, 0)
     W.preset = Label(root, 12, GOLD)
     W.preset:SetPoint("TOPLEFT", W.priceLabel, "BOTTOMLEFT", 90, -10)
+    W.preset:SetPoint("RIGHT", root, "RIGHT", -10, 0)
+    W.preset:SetWordWrap(false)
     y = y - 14
     W.durLabel = Line("Duration")
     W.durs = {}
@@ -522,8 +563,8 @@ function T.DrawPane(row)
     local c = QualityColor(it.quality)
     W.name:SetText(it.name)
     W.name:SetTextColor(c[1], c[2], c[3])
-    W.have:SetText(("You have %d · a vendor pays %s · least worth it %s each"):format(it.total, SG.Money(it.each or 0),
-        SG.Money(MinEach(it, qty))))
+    W.have:SetText(("You have %d · a vendor pays %s each\nLeast worth asking: %s each\n%s"):format(it.total,
+        SG.Money(it.each or 0), SG.Money(MinEach(it, qty)), WhyHere(it)))
     -- quantity
     local steps = { "one", math.min(it.stack, it.total) > 1 and "a stack" or nil, it.total > 1 and "all" or nil }
     W.qty:SetText(("%d   |cffaaaaaa%s %s|r"):format(qty, Glyph("PAD3", 20),
@@ -534,8 +575,9 @@ function T.DrawPane(row)
     local presetName = "No price yet"
     for _, p in ipairs(PRESETS) do if p.key == sale.preset then presetName = p.label end end
     if sale.touched then presetName = "Your price" end
-    W.preset:SetText(("%s   %s Preset   %s%s Adjust   %s Type it"):format(presetName, Glyph("PAD4", 18),
-        Glyph("PADDLEFT", 18), Glyph("PADDRIGHT", 18), Glyph("PAD1", 18)))
+    -- (the presses that change the price are in the action bar: here, only
+    -- where the price came from and Y, which steps through them)
+    W.preset:SetText(("%s  %s"):format(presetName, Glyph("PAD4", 16)))
     -- duration
     local names, d = Durations(), Duration()
     for i, chip in ipairs(W.durs) do
@@ -577,8 +619,13 @@ function T.DrawPane(row)
     if color then W.warn:SetTextColor(color[1], color[2], color[3]) end
     -- what's listed
     local list = sale.listings or {}
+    local fit = #W.rows
+    local headBottom, rootBottom = W.listHead:GetBottom(), root:GetBottom()
+    if IMF.Number(headBottom) and IMF.Number(rootBottom) then
+        fit = math.max(1, math.min(fit, math.floor((headBottom - rootBottom - 4) / 20)))
+    end
     for i, r in ipairs(W.rows) do
-        local l = list[i]
+        local l = i <= fit and list[i]
         if l then
             r:Show()
             r.cells[1]:SetText(SG.Money(l.unit))

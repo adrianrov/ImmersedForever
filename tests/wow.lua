@@ -121,6 +121,17 @@ function W.Install()
         GetAddOnInfo = function(name) return name end,
         GetNumAddOns = function() return 0 end,
     }
+    -- (bags: empty unless a test fills W.bags[bag][slot] = info)
+    W.bags = {}
+    G.C_Container = setmetatable({
+        GetContainerNumSlots = function(bag) return W.bags[bag] and 16 or 0 end,
+        GetContainerItemInfo = function(bag, slot) return W.bags[bag] and W.bags[bag][slot] end,
+        GetContainerItemLink = function(bag, slot)
+            local i = W.bags[bag] and W.bags[bag][slot]
+            return i and i.hyperlink
+        end,
+        GetContainerItemQuestInfo = function() return { isQuestItem = false } end,
+    }, { __index = function(t, k) local v = Any(k); rawset(t, k, v); return v end })
     G.SlashCmdList = {}
     G.NUM_CONTAINER_FRAMES, G.NUM_BAG_SLOTS = 13, 4
     G.Settings = Any("Settings")
