@@ -11,7 +11,7 @@ local N = {}
 IMF.WhatsNew = N
 
 N.entries = {
-    { version = "Unreleased", notes = {
+    { version = "1.13.0", notes = {
         { "Search every setting: Y in the settings window",
             "Type a word with the Steam keyboard (Steam + X) or a keyboard: settings from every tab show as you type, and you change them right there. A or Enter to go through the results, B to clear the search." },
         { "A dot marks every setting you've changed",
