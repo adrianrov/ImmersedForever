@@ -23,7 +23,7 @@ IMF.RegisterDefaults({
         enabled = true, zones = true, subzones = true, levels = true, quests = true, questLog = true, skills = true,
         copyErrors = true, hold = 3.5, scale = 1.0, font = "morpheus", titleSize = 28, textSize = 16,
         noticeSize = 18, noticeOffset = 175,
-        repair = true, repairAt = 20, bags = true, bagsAt = 2,
+        repair = true, repairAt = 20, bags = true, bagsAt = 2, upkeep = true, upkeepWarn = 60,
     },
     timers = { enabled = true, hideGame = true, scale = 1.0, offset = 105, flight = true, flights = {} },
     compass = {
