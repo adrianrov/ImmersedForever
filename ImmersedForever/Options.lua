@@ -388,11 +388,16 @@ function O.Build()
         "Which button art every component draws. Automatic follows the game, which can read a DualSense on the Deck as Xbox.")
     Button(root, rootLayout, "Move the pieces on screen", "Edit layout", EditLayout(),
         "Every piece as a box: drag with the touchpad, or pick with L1 / R1 and nudge with the D-pad. Also /imf unlock.")
-    Header(rootLayout, "/imf color: any colour. /imf reset all.")
+    Header(rootLayout, "/imf color: any colour. Profiles, export and import: the Profiles page.")
     -- (the Steam Deck: the game's own settings for the Deck's screen and pad)
     if IMF.Deck and IMF.Deck.Page then
         local ok, err = pcall(IMF.Deck.Page, root)
         if not ok then IMF.Print("Steam Deck page: " .. tostring(err)) end
+    end
+    -- (profiles, export and import)
+    if IMF.Profiles and IMF.Profiles.Page then
+        local ok, err = pcall(IMF.Profiles.Page, root)
+        if not ok then IMF.Print("Profiles page: " .. tostring(err)) end
     end
     local lcat, llayout = O.Page(root, "Layout")
     Button(lcat, llayout, "Move the pieces on screen", "Edit layout", EditLayout(),

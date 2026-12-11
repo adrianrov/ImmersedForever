@@ -11,6 +11,14 @@ local N = {}
 IMF.WhatsNew = N
 
 N.entries = {
+    { version = "Unreleased", notes = {
+        { "Profiles: shared settings, or a character's own",
+            "Every character uses Shared until you give it its own (the Profiles page, first tab): a copy of the settings in use that only it changes. Pick which one a character uses there too." },
+        { "Share your settings: Export and Import",
+            "Export makes a line of text with every setting you changed, the pieces' positions included. Import takes one someone shared (paste with Ctrl+V). On the Profiles page, or /imf export and /imf import." },
+        { "Undo an import or a reset",
+            "Your settings are kept before an import, a reset, a delete or an undo (the last five). Undo on the Profiles page puts the last one back." },
+    } },
     { version = "1.13.0", notes = {
         { "Search every setting: Y in the settings window",
             "Type a word with the Steam keyboard (Steam + X) or a keyboard: settings from every tab show as you type, and you change them right there. A or Enter to go through the results, B to clear the search." },
