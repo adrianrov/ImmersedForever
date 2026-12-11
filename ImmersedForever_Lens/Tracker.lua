@@ -9,7 +9,7 @@
 --   * Tracked buffs: diamonds while the buff is on you, its time sweeping
 --   * Tracked bars: bars in the timer bars' look, the buff's name and time
 -- Docked over the gamepad bar by default (between its bumper plates), or
--- anywhere (/imf unlock).
+-- anywhere (Edit layout).
 -- Alerts, as cards right of your character (in the notices' look):
 --   * a cooldown ready again (Essential, and Utility if you like), for one
 --     long enough to matter

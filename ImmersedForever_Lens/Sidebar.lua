@@ -23,7 +23,7 @@ local QUEST_STEP = 0.25
 local TIP_LINES = 9
 local TAB_GAP = 2
 
--- The anchor: where the stack starts (moved with /imf unlock or the sliders)
+-- The anchor: where the stack starts (moved in Edit layout or with the sliders)
 local anchor = CreateFrame("Frame", "ImmersedForeverSidebar", UIParent)
 anchor:SetSize(300, 16)
 anchor:EnableMouse(false)

@@ -45,10 +45,11 @@ end)
 T.test("never fades while the layout is unlocked", function()
     local s = { idleFade = true, idleDelay = 2, idleAlpha = 0 }
     At(300) B.Wake()
+    local was = IMF.unlocked
     IMF.unlocked = true
     At(400)
     local a = B.IdleAlpha(s, 5, false)
-    IMF.unlocked = nil
+    IMF.unlocked = was
     T.eq(a, 1, "alpha")
 end)
 
