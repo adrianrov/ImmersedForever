@@ -328,6 +328,7 @@ function IMF.Lens.Options(root, rootLayout)
     Checkbox(cat, "bar", "idleFade", "Fade the bar when idle",
         "No D-pad, face button, bumper or trigger press for a while and the bar fades, so you see more of the world. The next press brings it back.")
     Slider(cat, "bar", "idleDelay", "Fade after (seconds)", 2, 30, 1)
+    Checkbox(cat, "bar", "idleCombat", "Never in a fight", "Full while you're in combat; the wait starts when the fight ends.")
     Slider(cat, "bar", "idleAlpha", "Faded opacity", 0, 0.9, 0.05, "0 hides it until you press a button.", 2)
     Checkbox(cat, "bar", "previews", "Preview the other sets", "What L2, L2 + R2 and R2 hold, small, over the bar (the game's own bar shows them).")
     Slider(cat, "bar", "previewSize", "Preview size", 8, 20, 1)
