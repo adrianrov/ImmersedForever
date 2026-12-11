@@ -2,12 +2,19 @@
 -- a window in the game's look beside it (right, or left where the screen
 -- has no room), opened with it, closed with it. Made for the pad, working
 -- with the mouse too:
---   L1 / R1     the tabs              D-pad       move; left / right change
---   L2 / R2     the previous / next   A           act; held: buy or post (a
---               group (a slot)                    bar fills; let go when full)
---   X           the view / the sort   Y           the budget: what you carry,
---   Back        whom it shops for                 a limit, no limit
---   R3          search again          B           close the auction house
+-- one layout on every tab, each button meaning the same thing:
+--   L1 / R1     the tabs              D-pad up / down   move
+--   L2 / R2     the previous / next   D-pad left/right  the focused row's
+--               group (a page)                          number (quantity,
+--   A           open, or Buy... /                       price)
+--               Post... (the confirm  X     type or set an exact value (a
+--               window: A does it)          name, a bid, a price; Upgrades:
+--   B           back one step, then         the sort)
+--               leave Signet          Y     money: the budget, Sell's preset
+--   View        the item's tooltip    L3    filters and options
+--                                     R3    search again (Sell: full scan)
+-- The confirm window can take keys of its own (o.keys: Sell's quantity on
+-- left / right, its duration on L2 / R2).
 -- The pad's presses are lent to it (override bindings) while it's up.
 -- Tabs register with P.Tab(tab): tab.name, tab.Rows() -> rows, and
 -- tab.Act(row, action) for "A", "hold", "left", "right", "X", "R3"; tab.Columns()
@@ -382,7 +389,12 @@ end
 local profileClick = CreateFrame("Button", nil, chips)
 profileClick:SetPoint("TOPLEFT", profileText, "TOPLEFT")
 profileClick:SetPoint("BOTTOMRIGHT", profileText, "BOTTOMRIGHT")
-profileClick:SetScript("OnClick", function() if P.Click then P.Click("BACK") end end)
+profileClick:SetScript("OnClick", function()
+    SG.NextProfile()
+    local tab = P.Current and P.Current()
+    if tab and tab.ProfileChanged then tab.ProfileChanged() end
+    P.Render()
+end)
 local summaryText = Text(chips, 13)
 summaryText:SetPoint("TOPLEFT", profileText, "BOTTOMLEFT", 0, -5)
 summaryText:SetPoint("RIGHT", -2, 0)
@@ -875,10 +887,17 @@ box.icon = box:CreateTexture(nil, "ARTWORK")
 box.icon:SetSize(36, 36)
 box.icon:SetPoint("TOPLEFT", 16, -16)
 box.name = Text(box, 16)
-box.name:SetPoint("LEFT", box.icon, "RIGHT", 10, 0)
+box.name:SetPoint("TOPLEFT", box.icon, "TOPRIGHT", 10, -1)
 box.name:SetPoint("RIGHT", box, "RIGHT", -16, 0)
 box.name:SetJustifyH("LEFT")
 box.name:SetWordWrap(false)
+-- (what the window's own keys change: Sell's quantity and duration)
+box.hint = Text(box, 12)
+box.hint:SetPoint("TOPLEFT", box.name, "BOTTOMLEFT", 0, -4)
+box.hint:SetPoint("RIGHT", box, "RIGHT", -16, 0)
+box.hint:SetJustifyH("LEFT")
+box.hint:SetWordWrap(false)
+box.hint:SetTextColor(GREY[1], GREY[2], GREY[3])
 box.rows = {}
 for i = 1, 6 do
     local l = Text(box, 13)
@@ -941,6 +960,7 @@ local function DrawConfirm()
     box.ok:SetAlpha(o.ready and 1 or 0.4)
     box.ok:SetShown(o.okText ~= false)
     box.cancel.text:SetText(Glyph("PAD2", 22) .. " " .. (o.cancelText or "Cancel"))
+    box.hint:SetText(o.hint or "")
 end
 function P.Confirm(o)
     confirm = o
@@ -1061,7 +1081,7 @@ function P.Render()
             end
             scored = " · Pawn: " .. label
         end
-        profileText:SetText(("For: %s%s   %s"):format(pr.label:gsub(" %(.*%)$", ""), scored, Glyph("PADBACK", 24)))
+        profileText:SetText(("For: %s%s   %s"):format(pr.label:gsub(" %(.*%)$", ""), scored, Glyph("PADLSTICK", 24)))
         DrawSpecs(pr)
         profileText:Show()
     else
@@ -1418,10 +1438,9 @@ function P.Act(action)
             x = { "What you carry", function() s.budget = "carry"; changed() end },
             y = { "Any price", function() s.budget = "none"; changed() end },
         })
-    elseif action == "BACK" and tab.profile then
-        SG.NextProfile()
-        if tab.ProfileChanged then tab.ProfileChanged() end
-        return P.Render()
+    elseif action == "BACK" then
+        -- (View: the item's tooltip, on every tab)
+        return P.ToggleTip()
     end
     if tab.Act then tab.Act(P.Focused(), action) end
     P.Render()
@@ -1514,7 +1533,12 @@ end
 
 local function Do(action, repeats)
     if confirm then
-        if action == "A" then CloseConfirm(true) elseif action == "B" then CloseConfirm(false) end
+        if action == "A" then CloseConfirm(true) elseif action == "B" then CloseConfirm(false)
+        elseif confirm.keys and confirm.keys[action] then
+            local ok, err = pcall(confirm.keys[action], repeats)
+            if not ok and IMF.LogError then IMF.LogError("Signet confirm", err) end
+            DrawConfirm()
+        end
         return
     end
     if edit then return EditAction(action, repeats) end

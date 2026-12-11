@@ -490,6 +490,15 @@ function T.Filters()
         if scans[key] then Rescore(key) end
     end
     local list = {
+        -- (whom it shops for: you, another of yours, the one you describe)
+        { text = "Shopping for", value = (pr.label or "You"),
+            Change = function(dir)
+                local all = SG.Profiles()
+                local i = 1
+                for n, p in ipairs(all) do if p.key == s.profile then i = n end end
+                s.profile = all[(i - 1 + dir) % #all + 1].key
+                if T.ProfileChanged then T.ProfileChanged() end
+            end },
         { text = "Only what I can afford", value = s.beyond and "No" or "Yes",
             Change = function() s.beyond = not s.beyond end },
         { text = "Hide slots with nothing better", value = s.hideEmpty and "Yes" or "No",
@@ -677,7 +686,7 @@ local function Look(c, after, none)
         if best.link then c.link = best.link end
         c.price = best.buyout
         if after then after(best)
-        else P.Banner("ok", ("%s: %s, the cheapest. Hold %s to buy it."):format(c.name, SG.Money(best.buyout),
+        else P.Banner("ok", ("%s: %s, the cheapest. Press %s to buy it."):format(c.name, SG.Money(best.buyout),
             IMF.Glyphs.Markup("PAD1", 20)), 15) end
         P.Render()
     end)
@@ -789,9 +798,6 @@ function T.Act(row, action)
                 PlaySound(SOUNDKIT and SOUNDKIT.U_CHAT_SCROLL_BUTTON or 1115)
             end
         end
-    elseif action == "right" or action == "left" then
-        -- (the game's tooltip for the focused item, beside the window)
-        P.ToggleTip()
     elseif row and row.kind == "header" and row.slot and action == "A" then
         -- (a slot: the first few, then all, then folded away)
         local f = fold[row.slot]
@@ -941,10 +947,18 @@ function T.Legend()
             H({ "PADLTRIGGER" }, "Slot", "groupPrev"), H({ "PADRTRIGGER" }, "Slot", "groupNext"),
             H({ "PADRSTICK" }, "Search", "R3"), H({ "PAD2" }, "Back", "B") }
     end
-    return { H({ "PAD1" }, "Buy...", "A"), H({ "PAD3" }, "Sort", "X"),
-        H({ "PADLSTICK" }, "Filters", "L3"), H({ "PADDRIGHT" }, "Tooltip", "right"),
+    local list = {}
+    if IMF.DB("signet").view == "overview" then
+        list[#list + 1] = H({ "PADDLEFT" }, "Option", "left")
+        list[#list + 1] = H({ "PADDRIGHT" }, "Option", "right")
+    end
+    for _, h in ipairs({ H({ "PAD1" }, "Buy...", "A"), H({ "PAD3" }, "Sort", "X"), H({ "PAD4" }, "Budget", "Y"),
+        H({ "PADLSTICK" }, "Filters, whom for", "L3"),
         H({ "PADLTRIGGER" }, "Slot", "groupPrev"), H({ "PADRTRIGGER" }, "Slot", "groupNext"),
-        H({ "PADRSTICK" }, "Search", "R3"), H({ "PAD2" }, "Back", "B") }
+        H({ "PADBACK" }, "Tooltip", "BACK"), H({ "PADRSTICK" }, "Search", "R3"), H({ "PAD2" }, "Back", "B") }) do
+        list[#list + 1] = h
+    end
+    return list
 end
 
 P.Tab(T)

@@ -99,15 +99,27 @@ Satchel adds to the game's bags and never replaces them; it only draws over the 
 ## Signet: what's in it
 
 Signet is a tab of the game's auction window (or, a setting, a window beside it) and works with
-the pad: L1 / R1 the tabs, the D-pad to move, L2 / R2 to jump a slot, A to act, A held to
-buy or post (a bar fills; let go when it's full), D-pad right the tooltip, X the view, Y the budget, Back whom it shops
-for, R3 to search again, B to close the auction house.
+the pad, each button meaning the same thing on every tab:
+
+| Button | Does |
+| --- | --- |
+| L1 / R1 | The tabs |
+| D-pad up / down | Move |
+| L2 / R2 | The previous / next group (slot, kind, category), else a page |
+| D-pad left / right | The row's number: how many (Consumables, Buy), the price (Sell); on Upgrades' overview, the slot's option |
+| A | Open or fold a row, or **Buy... / Post...**: the confirm window, where A does it |
+| B | Back one step (an editor, the filters, an item's listings), then out of Signet |
+| X | Type or set an exact value: a name or a bid (Buy), the price (Sell); Sort on Upgrades |
+| Y | Money: the budget (Upgrades, Consumables, Buy), the price preset (Sell) |
+| View | The item's tooltip, on and off |
+| L3 | Filters and options (on Upgrades, whom it shops for too) |
+| R3 | Search again (on Sell, a full price scan) |
 
 - **Prices of its own**: every search adds the lowest buyouts it sees to Immersed Forever's own price
   book, and R3 on Sell reads every listing's price (one full scan every 15 minutes). Auctionator's
   prices are used when it's installed; without it, nothing is missing.
 - **Consumables**: food, potions, elixirs, flasks, bandages and scrolls for your level, the
-  strongest you can use first; left / right sets how many, held A buys.
+  strongest you can use first; left / right sets how many, A buys.
 - **Buy**: the game's own Buy tab, on the pad. Search by name (X puts the cursor in the box; on
   the Steam Deck, Steam + X brings up its keyboard), your favourites, your last 8 searches (A runs
   one again), or the game's categories (right / left open and close one, A shows everything in
@@ -130,22 +142,23 @@ for, R3 to search again, B to close the auction house.
     buyout or by what it costs you, how many levels below to search, and with Pawn installed,
     which Pawn scale scores each character.
   - A slot shows its first few; A on its header shows them all, then folds it away.
-  - Under the list, what the focused item changes, stat by stat, against what's worn. D-pad
-    right shows the game's tooltip beside the window.
+  - Under the list, what the focused item changes, stat by stat, against what's worn. View
+    shows the game's tooltip beside the window.
   - The **overview**: one row a slot with its best within your budget, the total for all of them,
     and the focused slot's other options in a pane (left / right picks, A buys).
   - By slot (the default), the **best mix within your budget** (the most gain it buys, one item a
     slot), or all together, sorted by gain, gain a gold or price.
 - **Budget**: what you carry (less a reserve for repairs, if you set one), a limit you set, or no
   limit.
-- **Whom for**: you by default (your class and the talent tree with the most points). Your other
+- **Whom for** (the first line of the filters, L3): you by default (your class and the talent tree with the most points). Your other
   characters are kept as they log in (class, level, talents, gear), and one more you describe in
   the settings (class, talent tree, level) for someone else's character.
 - **Sell**: your sellable items on the left; on the right the sale of the one you're on: what's
-  listed now (looked up as you land on it), the quantity (X), the price each in gold, silver and
-  copper boxes (A to type, left / right to nudge), where it starts (Y: undercut the lowest, match
-  it, the usual price, your last price), the duration (LT / RT), the deposit and what you get.
-  Held A posts, never before the live prices are in. Defaults in the settings.
+  listed now (looked up as you land on it), the quantity, the price each in gold, silver and
+  copper boxes (X to set, left / right to nudge), where it starts (Y: undercut the lowest, match
+  it, the usual price, your last price), the duration, the deposit and what you get. A opens
+  Post...: left / right the quantity (one, a stack, all), L2 / R2 the duration, A posts, never
+  before the live prices are in. Defaults in the settings.
 - **Buying ends in a banner**: bought, not bought and why, or no answer (check your mail).
 - **The mouse works too**: the hints along the bottom are buttons, tabs and rows are clickable, the
   wheel scrolls.

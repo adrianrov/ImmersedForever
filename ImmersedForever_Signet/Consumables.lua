@@ -7,10 +7,10 @@
 --   Top pick   the strongest you can use (the cheapest of those)
 --   Best deal  the cheapest a unit among the strong ones (needing at most
 --              5 levels under the Top pick's)
--- Left / right the quantity to buy; held A buys: a commodity's price is
--- asked of the auction house as the hold starts, and bought, at that price,
--- on the release (the press the game wants); every purchase ends in a
--- banner: bought, refused (and why) or no answer.
+-- Left / right the quantity to buy; A opens the confirm window (a
+-- commodity's total asked of the auction house as it opens), A there buys
+-- at that total; every purchase ends in a banner: bought, refused (and why)
+-- or no answer.
 local IMF = ImmersedForever
 local SG = IMF.Signet
 local M, P = SG.Market, SG.Panel
@@ -450,12 +450,13 @@ function T.Legend()
     local H = P.Hint
     local row = P.Focused()
     if row and row.kind == "header" then
-        return { H({ "PAD1" }, "More / fold", "A"), H({ "PAD4" }, "Budget", "Y"), H({ "PADRSTICK" }, "Search", "R3"),
-            H({ "PAD2" }, "Back", "B") }
+        return { H({ "PAD1" }, "More / fold", "A"), H({ "PAD4" }, "Budget", "Y"),
+            H({ "PADLTRIGGER" }, "Kind", "groupPrev"), H({ "PADRTRIGGER" }, "Kind", "groupNext"),
+            H({ "PADRSTICK" }, "Search", "R3"), H({ "PAD2" }, "Back", "B") }
     end
     return { H({ "PADDLEFT" }, "Fewer", "left"), H({ "PADDRIGHT" }, "More", "right"), H({ "PAD1" }, "Buy...", "A"),
         H({ "PAD4" }, "Budget", "Y"), H({ "PADLTRIGGER" }, "Kind", "groupPrev"), H({ "PADRTRIGGER" }, "Kind", "groupNext"),
-        H({ "PADRSTICK" }, "Search", "R3"), H({ "PAD2" }, "Back", "B") }
+        H({ "PADBACK" }, "Tooltip", "BACK"), H({ "PADRSTICK" }, "Search", "R3"), H({ "PAD2" }, "Back", "B") }
 end
 
 P.Tab(T)
