@@ -206,7 +206,7 @@ local function Scale(p)
         return SCALES[variant or class]
     end
     local stat
-    if p.me then _, stat = SpecID() end
+    if p.me then stat = select(2, SpecID()) end
     local primary = STAT_PRIMARY[stat] or "str"
     return { [primary] = 1, sta = 0.5, sec = 0.4, dps = primary ~= "int" and 2.5 or 0, rdps = primary == "agi" and 1 or 0, armor = 0.02 }
 end

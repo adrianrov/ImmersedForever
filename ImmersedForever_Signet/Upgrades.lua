@@ -376,6 +376,8 @@ local function BestMix(groups, budget)
     return top and top.picks or {}, total
 end
 
+T.BestMix = BestMix   -- (for the tests)
+
 local function WornLinks(p, slot)
     local links = {}
     for _, s in ipairs(slot == 11 and { 11, 12 } or slot == 13 and { 13, 14 } or { slot }) do
