@@ -3,6 +3,9 @@
 From 1.0.0 the whole suite (the core and every component) has one version and one release.
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
+## Unreleased
+- **Food and elixir banners** (Lens), in the header with the others: a small one a minute before your Well Fed, an elixir or a flask runs out ("Elixir buff: 55 sec left"), and a full one when it has ("Food buff ran out"). For elixirs and flasks it says how many more you have in your bags, or that none are left. Taken off early or lost when you die, nothing is said. In a fight the game hides buffs from addons, so the timing comes from what was on you before the fight. On by default; "Food and elixirs running out" and how far ahead to warn (0 for never) are on Lens's Banners page, and `/imf banner` shows both.
+
 ## 1.12.1
 - **The gamepad bar's idle fade waits out a fight.** With "Fade the bar when idle" on, the bar now stays at full opacity while you're in combat, and the wait starts when the fight ends. "Never in a fight" on Lens's Gamepad bar page (on by default) turns this off if you'd like it to fade in combat too.
 - Behind the scenes: a duplicate block in the settings code, left by merging two updates, is gone (it made the release checks fail), and a new test builds every settings page.

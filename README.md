@@ -11,7 +11,7 @@ Like [Improved Forever](https://github.com/markgravity/ImprovedForever), it's a 
 | **Immersed Forever: Satchel** | `ImmersedForever_Satchel` | Additions to the game's own bags: upgrade arrows (from Pawn or its own scoring), clean-up on a stick press, junk sold and gear repaired at merchants, and a helper that picks what to throw away when the bags fill up. |
 | **Immersed Forever: Signet** | `ImmersedForever_Signet` | The auction house with the controller, a tab of the game's own window: gear upgrades within your budget (Top pick and Best deal in each slot) for you, an alt or a friend's character, and selling what's worth more there, priced from Auctionator's scans. Works alone; Satchel makes its selling smarter. |
 
-Lens also has banners and notices (zone, level up, quest progress, skill ups, gear needing repair, bags almost full), timer bars (breath, fatigue) and bubbles on the player frame under water. Parts of Lens are adapted from Improved Forever (MIT, markgravity).
+Lens also has banners and notices (zone, level up, quest progress, skill ups, gear needing repair, bags almost full, food and elixirs running out), timer bars (breath, fatigue) and bubbles on the player frame under water. Parts of Lens are adapted from Improved Forever (MIT, markgravity).
 
 More components will follow: forks and reworks of addons that are worth having on a controller,
 each in its own `ImmersedForever_<Name>` folder.

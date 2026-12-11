@@ -44,7 +44,7 @@ read_globals = {
     "GetNumTalentTabs", "GetPlayerFacing", "GetProfessionInfo", "GetProfessions",
     "GetQuestDifficultyColor", "GetQuestLogLeaderBoard", "GetQuestLogTitle", "GetQuestUiMapID",
     "GetRaidTargetIndex", "GetReadyCheckStatus", "GetRealZoneText", "GetRealmName",
-    "GetRepairAllCost", "GetSkillLineInfo", "GetSpecialization", "GetSpecializationInfo",
+    "GetRepairAllCost", "GetSkillLineInfo", "GetSpecialization", "GetSpecializationInfo", "GetSpellInfo",
     "GetSubZoneText", "GetTalentTabInfo", "GetTaxiMapID", "GetTime", "GetXPExhaustion",
     "GetZonePVPInfo", "GetZoneText", "HideUIPanel", "INTERRUPTED", "ITEM_MIN_LEVEL", "ITEM_QUALITY_COLORS",
     "InCombatLockdown", "InboxFrame", "IsActionInRange", "IsAutoRepeatAction", "IsCurrentAction",
