@@ -3,6 +3,9 @@
 From 1.0.0 the whole suite (the core and every component) has one version and one release.
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
+## Unreleased
+- **The gamepad bar can fade when you're not using it.** After a few seconds with no press of the D-pad, the face buttons (A, B, X, Y), the bumpers (L1, R1) or the triggers (L2, R2), the bar eases down so you see more of the world around you; the next press brings it straight back. Off by default: turn on "Fade the bar when idle" on Lens's Gamepad bar page, where you also set how long it waits (8 seconds by default) and how faint it gets (35% by default, 0 hides it until you press). It never fades while the layout is unlocked.
+
 ## 1.11.2
 - **Sell: "Worth selling here" by Sell's own measure.** An item went there only when the bags' verdict called it "auction", which asks for twice a vendor's price and 20 silver more (so gear isn't sold as junk). Gear that usually sells for 12s with a vendor paying 2s landed under "Everything else". Now anything whose usual price (else the price source's), after the 5% cut and the deposit, beats what a vendor pays by 1 silver or more is worth selling here. The least is a setting on Sell's page (anything, 1, 5, 10 or 50 silver); what you kept or marked as junk stays out.
 - **Sell says why** an item is in its section, under its name: "Worth selling here: it usually goes for more than a vendor pays", "Under everything else: an upgrade", and so on. The line above it is split in two ("You have 1 · a vendor pays 2s 29c each", then "Least worth asking: 2s 53c each") so it no longer runs off the pane.

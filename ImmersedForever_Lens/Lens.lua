@@ -102,6 +102,7 @@ IMF.RegisterDefaults({
         enabled = true, dock = true, dockGap = 4, x = 0, y = -250, scale = 1.0,
         faceSize = 32, dpadSize = 32, spacing = 4, glyphSize = 36, iconFit = 0.62, gap = 60,
         pipsFade = true, pipsHold = 3,
+        idleFade = false, idleDelay = 8, idleAlpha = 0.35,
         glyphs = true, emptyGlyphs = true, triggers = true, bumpers = true,
         pressAnim = "shrink", pressGlow = true, pressColor = "gold", previews = false, previewSize = 12, cooldownText = true, classActions = true,
         hideGame = true,  -- (layout: set by the login step below, never a default)

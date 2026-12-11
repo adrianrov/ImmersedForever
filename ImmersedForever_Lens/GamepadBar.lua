@@ -841,6 +841,49 @@ local function FillPreviews(pu, s)
 end
 
 ---------------------------------------------------------------------------
+-- Faded while idle (an option): no D-pad, face, bumper or trigger press for
+-- a while and the bar eases down to see more of the world; the next press
+-- brings it straight back
+---------------------------------------------------------------------------
+local WATCHED = { "PADLSHOULDER", "PADRSHOULDER", "PADLTRIGGER", "PADRTRIGGER" }
+for _, k in ipairs(DPAD_KEYS) do WATCHED[#WATCHED + 1] = k end
+for _, k in ipairs(FACE_KEYS) do WATCHED[#WATCHED + 1] = k end
+local FADE_OUT, FADE_IN = 0.8, 0.12   -- (seconds from full to faded, and back)
+
+local function AnyPressed()
+    if not IsKeyDown then return false end
+    for _, k in ipairs(WATCHED) do
+        local ok, down = pcall(IsKeyDown, k)
+        if ok and down and not Secret(down) then return true end
+    end
+    return false
+end
+
+B.alpha, B.lastPress = 1, 0
+-- The bar's alpha this frame: full while pressed and for `idleDelay`
+-- seconds after, then eased to `idleAlpha`
+function B.IdleAlpha(s, elapsed, pressed)
+    local now = GetTime()
+    local goal = 1
+    if s.idleFade and not IMF.unlocked then
+        if pressed then B.lastPress = now end
+        if now - B.lastPress >= (s.idleDelay or 8) then
+            goal = math.max(0, math.min(1, s.idleAlpha or 0.35))
+        end
+    end
+    local a = B.alpha
+    if goal < a then a = math.max(goal, a - (elapsed or 0) * (1 - goal) / FADE_OUT)
+    elseif goal > a then a = math.min(goal, a + (elapsed or 0) / FADE_IN) end
+    B.alpha = a
+    return a
+end
+
+-- Full again (and the wait restarted): the bar just came up, or a setting changed
+function B.Wake()
+    B.alpha, B.lastPress = 1, GetTime()
+end
+
+---------------------------------------------------------------------------
 -- The watch: a few dozen times a second
 ---------------------------------------------------------------------------
 local guard = IMF.Guard("The gamepad bar")
@@ -850,8 +893,13 @@ local function Tick(elapsed)
     local pu, main = PageUnit()
     local on = s.enabled and pu ~= nil and main:IsVisible() and not EditMode()
     FadeGame(pu, (on and s.hideGame) and true or false)
-    holder:SetAlpha(on and 1 or 0)
-    if not on then return end
+    if not on then
+        holder:SetAlpha(0)
+        B.shown = false
+        return
+    end
+    if not B.shown then B.shown = true B.Wake() end
+    holder:SetAlpha(B.IdleAlpha(s, elapsed, s.idleFade and AnyPressed()))
     Build(s)
     Place(s)
     if B.glyphsDirty then Glyphs() end
@@ -914,6 +962,7 @@ function B.Apply()
     local s = IMF.DB("bar")
     built, placedKey = nil, nil
     B.glyphsDirty = true
+    B.Wake()
     local show = s.enabled and s.previews and true or false
     previews:SetShown(show)
     if show then LayoutPreviews(s) else B.previewHeight = 0 end

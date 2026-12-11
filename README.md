@@ -55,7 +55,8 @@ and extract it into `World of Warcraft/_forever_/Interface/AddOns`: it holds eve
 - **Player and pet frame**: you and your pet in the same look, shaped by where you put it (left,
   middle or right), with health, power, XP and your debuffs.
 - **Gamepad action bar**: the game's gamepad bar in diamonds, centred and docked over your player
-  frame, with glyphs in the style you choose (PlayStation, Xbox, Switch or automatic).
+  frame, with glyphs in the style you choose (PlayStation, Xbox, Switch or automatic). It can fade
+  when you haven't pressed a button for a while, so you see more of the world.
 - **Sidebar**: Immersion's quest cards and world tooltip in one stack you can place anywhere. It
   shows your focused quest (yards, objectives, level), your other tracked quests, and the unit or
   object under the cursor. It grows up or down from its anchor, lined up left or right. Default:
