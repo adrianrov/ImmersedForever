@@ -139,6 +139,21 @@ local function Guarded(fn)
 end
 Checkbox, Slider, Dropdown = Guarded(Checkbox), Guarded(Slider), Guarded(Dropdown)
 
+local function FontList()
+    local list = {}
+    for _, f in ipairs(IMF.FONTS) do list[#list + 1] = { f.key, f.name } end
+    return list
+end
+local NAME_FORMATS = { { "first", "First name" }, { "full", "First and last name" },
+    { "firstInitial", "First name, last initial (Chata R.)" }, { "initialLast", "First initial, last name (C. Rogfire)" } }
+
+local function Header(layout, text)
+    Record(layout, { kind = "header", label = text })
+    if HAS_SETTINGS and layout and layout.AddInitializer and CreateSettingsListSectionHeaderInitializer then
+        layout:AddInitializer(CreateSettingsListSectionHeaderInitializer(text))
+    end
+end
+
 -- A control bound to something other than our saved settings (a game
 -- setting, as the Steam Deck page's): o = { kind = "check" | "slider" |
 -- "dropdown", key, label, tip, get, set, min, max, step, decimals, choices }.
