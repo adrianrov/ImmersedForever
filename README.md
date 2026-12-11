@@ -192,6 +192,10 @@ the pad, each button meaning the same thing on every tab:
   the Deck in one place (UI size, the controller, soft targeting, auto loot, camera speeds). **Set up
   for the Deck** changes what differs from its picks and says which; **Put back** restores the game's
   values from before any change made there. With a short Steam Input guide.
+- **Profiles** (its own settings page, or `/imf profile`): every character uses the Shared settings
+  until you give it its own (a copy of what you use now). **Export** makes a line of text with every
+  setting you changed, positions included, to share; **Import** takes one (paste with Ctrl+V). Your
+  settings are kept before an import or a reset, and **Undo** puts them back.
 - **/imf report**: a text to share when something goes wrong: actions the game blocked, errors our
   components caught, versions, the other addons loaded. Shown to copy, and saved in
   `ImmersedForever.lua` in your SavedVariables folder.
@@ -231,7 +235,8 @@ both use that press.
   leave. On the Layout page, "Each Edit Mode layout keeps its own positions" lets a Deck layout and a
   monitor layout each keep their own places for our pieces.
 - `/imf color <setting> <rrggbb>`: any colour you like, e.g. `/imf color compass.questColor 33ccff`.
-- `/imf reset <section|all>`: back to the defaults.
+- `/imf reset <section|all>`: back to the defaults (Undo on the Profiles page puts them back).
+- `/imf profile [own | shared | <name>]`: the settings this character uses; `/imf export`, `/imf import`.
 - `/imf components`: what's installed, with versions.
 - `/imf new`: what's new in this update.
 - `/imf deck`: the Steam Deck page (`/imf deck apply` sets it up, `/imf deck undo` puts it back).

@@ -36,10 +36,19 @@ local function Merge(into, from)
     end
 end
 
+IMF.Merge = Merge
+
 -- A component's own settings, added to the shared saved table (filled in at
 -- once if the table is already loaded, else when it loads)
 function IMF.RegisterDefaults(defaults)
-    for k, v in pairs(defaults) do IMF.DEFAULTS[k] = v end
+    for k, v in pairs(defaults) do
+        -- (a section two files add to: both sets kept)
+        if type(v) == "table" and type(IMF.DEFAULTS[k]) == "table" then
+            for f, x in pairs(v) do IMF.DEFAULTS[k][f] = x end
+        else
+            IMF.DEFAULTS[k] = v
+        end
+    end
     if _G.ImmersedForeverDB then Merge(_G.ImmersedForeverDB, defaults) end
 end
 
@@ -376,6 +385,10 @@ SlashCmdList.IMMERSEDFOREVER = function(msg)
     elseif cmd == "lock" then
         IMF.SetUnlocked(false)
     elseif cmd == "reset" then
+        -- (the settings in use kept first: Undo on the Profiles page)
+        if (rest == "all" or (IMF.DEFAULTS[rest] and rest ~= "custom")) and IMF.Profiles then
+            IMF.Profiles.Backup("Reset " .. rest)
+        end
         if rest == "all" then
             for k in pairs(IMF.DEFAULTS) do if k ~= "custom" then ResetSection(k) end end
             IMF.Print("Everything reset.")
@@ -464,6 +477,11 @@ boot:SetScript("OnEvent", function(self, event, name)
         -- (the components' settings, in case one was added before the table loaded)
         _G.ImmersedForeverDB = _G.ImmersedForeverDB or {}
         Merge(_G.ImmersedForeverDB, IMF.DEFAULTS)
+        -- (this character's profile, before anything reads a setting)
+        if IMF.Profiles and IMF.Profiles.OnLogin then
+            local ok, err = pcall(IMF.Profiles.OnLogin)
+            if not ok then IMF.Print("profiles: " .. tostring(err)) end
+        end
         for _, fn in ipairs(IMF.loginSteps) do
             local ok, err = pcall(fn)
             if not ok then IMF.Print("login: " .. tostring(err)) end
