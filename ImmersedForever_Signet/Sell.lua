@@ -736,6 +736,25 @@ local function OpenPost(it)
     end
 end
 
+-- Post an item from your bags (the Auctions tab's relist): the Post window
+-- for it, priced fresh from what's listed now. The same piece of gear by
+-- its link, else any stack of the item; false when it isn't in your bags.
+function T.PostFromBags(id, link)
+    local found
+    for _, it in ipairs(Items()) do
+        if link and it.link == link then found = it break end
+        if it.id == id and not found then found = it end
+    end
+    if not found then return false end
+    sales[found.key] = nil
+    OpenPost(found)
+    return true
+end
+
+-- (a post's end, for the other tabs: fn(itemID, ok))
+local onPosted = {}
+function T.OnPosted(fn) onPosted[#onPosted + 1] = fn end
+
 M.Listen(function(event)
     if not posting then return end
     if event == "AUCTION_HOUSE_AUCTION_CREATED" then
@@ -747,6 +766,7 @@ M.Listen(function(event)
             SG.Money(p.unit), Durations()[p.d])
         P.Banner("ok", text)
         IMF.Print(text)
+        for _, fn in ipairs(onPosted) do pcall(fn, p.it.id, true) end
         C_Timer.After(0.5, function() if P.Current() == T then P.Render() end end)
     elseif event == "AUCTION_HOUSE_POST_ERROR" or event == "AUCTION_HOUSE_SHOW_ERROR" then
         local p = posting

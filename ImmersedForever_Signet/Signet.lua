@@ -8,6 +8,7 @@
 --             buyout or bid
 --   Sell      what Satchel says is worth more here than at a vendor, priced
 --             from Auctionator's scans; hold A to post
+--   Auctions  your own: undercut ones first, cancel, relist what came back
 -- Prices come from Auctionator when it's installed (its scans, never a scan
 -- of ours competing with them for the server's limit) and from the live
 -- searches the tabs make. Gear is scored by the core (IMF.Items); what's

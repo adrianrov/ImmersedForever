@@ -11,6 +11,10 @@ local N = {}
 IMF.WhatsNew = N
 
 N.entries = {
+    { version = "Unreleased", notes = {
+        { "Signet: an Auctions tab, your own auctions",
+            "Undercut ones first, with by how much, and a banner when the auction house opens. A cancels one (confirm first). What expired or you cancelled comes back: once it's in your bags, A relists it at a fresh price." },
+    } },
     { version = "1.13.0", notes = {
         { "Search every setting: Y in the settings window",
             "Type a word with the Steam keyboard (Steam + X) or a keyboard: settings from every tab show as you type, and you change them right there. A or Enter to go through the results, B to clear the search." },

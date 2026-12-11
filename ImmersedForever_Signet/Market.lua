@@ -4,6 +4,7 @@
 --            a cap is reached: each item's lowest price (GetBrowseResults)
 --   search   one item's listings (SendSearchQuery): gear auctions with their
 --            links and buyouts, or a commodity's unit prices
+--   owned    your own auctions (QueryOwnedAuctions): what's listed, what sold
 -- The game keeps one browse and one search result set, shared by every
 -- addon and the game's own window: when another query goes out in the
 -- middle of ours (Auctionator's, a click in the game's window), ours is
@@ -74,12 +75,14 @@ local function Send(job)
     local token = job.token
     sending = true
     local ok, err
-    Note("sent " .. job.kind)
+    Note("sent " .. job.kind .. (job.key and (" " .. KeyString(job.key)) or ""))
     if job.kind == "browse" and job.favorites then
         -- (the favourites: the game's own list, answered as a browse)
         ok, err = pcall(AH.SearchForFavorites, { { sortOrder = Enum.AuctionHouseSortOrder.Price, reverseSort = false } })
     elseif job.kind == "browse" then
         ok, err = pcall(AH.SendBrowseQuery, job.query)
+    elseif job.kind == "owned" then
+        ok, err = pcall(AH.QueryOwnedAuctions, { { sortOrder = Enum.AuctionHouseSortOrder.Name, reverseSort = false } })
     else
         ok, err = pcall(AH.SendSearchQuery, job.key,
             { { sortOrder = job.commodity and Enum.AuctionHouseSortOrder.Price or Enum.AuctionHouseSortOrder.Buyout,
@@ -202,6 +205,33 @@ local function ReadSearch(job)
     Finish(job, out)
 end
 
+-- (your own auctions: { auctionID, key, link, status (0 listed, 1 sold),
+-- quantity, buyout, bid, bidder, timeLeft, seconds })
+local function ReadOwned(job)
+    local out = {}
+    local list = {}
+    if AH.GetNumOwnedAuctions and AH.GetOwnedAuctionInfo then
+        local ok, n = pcall(AH.GetNumOwnedAuctions)
+        for i = 1, (ok and type(n) == "number") and n or 0 do
+            local okR, r = pcall(AH.GetOwnedAuctionInfo, i)
+            if okR and type(r) == "table" then list[#list + 1] = r end
+        end
+    elseif AH.GetOwnedAuctions then
+        local ok, all = pcall(AH.GetOwnedAuctions)
+        if ok and type(all) == "table" then list = all end
+    end
+    for _, r in ipairs(list) do
+        if r.auctionID then
+            out[#out + 1] = { auctionID = r.auctionID, key = r.itemKey, link = r.itemLink, status = r.status or 0,
+                quantity = r.quantity or 1, buyout = r.buyoutAmount, bid = r.bidAmount, bidder = r.bidder,
+                timeLeft = r.timeLeft, seconds = r.timeLeftSeconds }
+        end
+    end
+    job.results = out
+    Note(("owned: %d auctions"):format(#out))
+    Finish(job, out)
+end
+
 -- (the latest item search, read again: still the listing we're about to buy?)
 function M.Listing(key, auctionID)
     local ok, n = pcall(AH.GetNumItemSearchResults, key)
@@ -213,7 +243,8 @@ end
 
 -- (someone else's query in the middle of ours: ours goes out again after)
 local function Others()
-    if sending or not current then return end
+    -- (your own auctions are a list of their own: a search doesn't touch it)
+    if sending or not current or current.kind == "owned" then return end
     current.interrupted = true
 end
 if AH then
@@ -234,7 +265,7 @@ for _, e in ipairs({ "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "AUCTION_HOUS
     "AUCTION_HOUSE_BROWSE_RESULTS_ADDED", "AUCTION_HOUSE_BROWSE_FAILURE", "ITEM_SEARCH_RESULTS_UPDATED",
     "COMMODITY_SEARCH_RESULTS_UPDATED", "AUCTION_HOUSE_THROTTLED_SYSTEM_READY", "AUCTION_HOUSE_PURCHASE_COMPLETED",
     "AUCTION_HOUSE_SHOW_ERROR", "AUCTION_HOUSE_AUCTION_CREATED", "AUCTION_HOUSE_POST_ERROR",
-    "AUCTION_HOUSE_POST_WARNING" }) do
+    "AUCTION_HOUSE_POST_WARNING", "OWNED_AUCTIONS_UPDATED", "AUCTION_CANCELED" }) do
     pcall(ev.RegisterEvent, ev, e)
 end
 local listeners = {}
@@ -428,6 +459,8 @@ ev:SetScript("OnEvent", function(_, event, arg)
         elseif job.kind == "search" and event == "COMMODITY_SEARCH_RESULTS_UPDATED" and job.commodity
             and arg == job.key.itemID then
             ReadSearch(job)
+        elseif job.kind == "owned" and event == "OWNED_AUCTIONS_UPDATED" then
+            ReadOwned(job)
         end
     end
     for _, fn in ipairs(listeners) do pcall(fn, event, arg) end

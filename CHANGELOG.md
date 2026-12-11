@@ -3,6 +3,9 @@
 From 1.0.0 the whole suite (the core and every component) has one version and one release.
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
+## Unreleased
+- **Signet: an Auctions tab, your own auctions on the pad** (after Sell). As the auction house opens, Signet looks up what you have listed and checks each item against what everyone else asks: the ones someone sells for less come first, under **Undercut**, with by how much, and a banner says "2 of your 5 auctions are undercut". The rest are under **Listed** (with the lowest other price beside yours), what sold under **Sold** (its gold is on the way by mail). A on a listed auction opens **Cancel...**: the confirm window shows its price, the lowest other and the time left, and A cancels it (the deposit isn't returned; it comes back by mail). What expired or you cancelled shows under **Came back** for a week: once you've taken it from the mailbox, A opens Sell's Post window for it, priced fresh from what's listed now. R3 looks again; L3 holds the order (time left, name, price), whether to check as the house opens, whether to show what sold, and Clear "Came back".
+
 ## 1.13.0
 - **Search every setting.** In the settings window (double-tap Start, or `/imf`), press Y and type a word with the Steam keyboard (Steam + X) or a keyboard: settings from every tab show as you type, each under the page it's on, and you change them right there. A or Enter to go through the results, B to clear the search and go back where you were. Ctrl-F does it on a keyboard.
 - **See what you've changed, and put it back in one press.** Every setting that isn't at its default has a small dot beside it, and its page has one in the list on the left, so you can find what you changed. The tip under the list says what the default is, and X puts the picked setting back (with the mouse, click the dot; on a keyboard, Delete or Backspace).
