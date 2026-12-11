@@ -4,6 +4,9 @@ From 1.0.0 the whole suite (the core and every component) has one version and on
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
 ## Unreleased
+- **Search every setting.** In the settings window (double-tap Start, or `/imf`), press Y and type a word with the Steam keyboard (Steam + X) or a keyboard: settings from every tab show as you type, each under the page it's on, and you change them right there. A or Enter to go through the results, B to clear the search and go back where you were. Ctrl-F does it on a keyboard.
+- **See what you've changed, and put it back in one press.** Every setting that isn't at its default has a small dot beside it, and its page has one in the list on the left, so you can find what you changed. The tip under the list says what the default is, and X puts the picked setting back (with the mouse, click the dot; on a keyboard, Delete or Backspace).
+- **What's new, after each update.** The first time you log in after an update, once you're out of a fight, the settings window opens on a new What's new page: a line for each change, with more about the one you pick under the list. `/imf new` opens it any time; "Show what's new after an update" (on the page itself, and on the Settings window page) turns it off.
 - **Food and elixir banners** (Lens), in the header with the others: a small one a minute before your Well Fed, an elixir or a flask runs out ("Elixir buff: 55 sec left"), and a full one when it has ("Food buff ran out"). For elixirs and flasks it says how many more you have in your bags, or that none are left. Taken off early or lost when you die, nothing is said. In a fight the game hides buffs from addons, so the timing comes from what was on you before the fight. On by default; "Food and elixirs running out" and how far ahead to warn (0 for never) are on Lens's Banners page, and `/imf banner` shows both.
 
 ## 1.12.1

@@ -6,6 +6,10 @@
 --   * the page's settings on the right (the D-pad up / down), each changed in
 --     place: left / right (a slider's step, a list's next choice), A to flip
 --     a switch or step a list; B or Escape closes
+--   * Y (or Ctrl-F) searches every tab: type with the Steam keyboard
+--     (Steam + X) or a keyboard, the matches change in place; B clears it
+--   * a dot beside every setting not at its default (and on its page); X
+--     (Delete, a click on the dot) puts the picked one back
 -- What it lists is what the components gave the game's settings window
 -- (Options.lua writes both from one call), so nothing is missing from either.
 -- What's picked shows in the accent colour (Settings window page).
@@ -35,6 +39,8 @@ end
 ---------------------------------------------------------------------------
 local frame
 local state = { tab = 1, page = 1, row = 1, scroll = 0 }
+-- (a search: what's typed, its results as a page, the row to go back to)
+local search = { query = "", results = nil, row = 1, scroll = 0 }
 
 local function NewFrame(kind, name, parent, template)
     if template then
@@ -83,15 +89,7 @@ local Render
 ---------------------------------------------------------------------------
 -- Values: read and written straight in the saved settings, applied at once
 ---------------------------------------------------------------------------
-local function Get(item)
-    if item.bound then
-        local ok, v = pcall(item.get)
-        return ok and v or nil
-    end
-    local v = IMF.DB(item.section)[item.field]
-    if v == nil then v = IMF.DEFAULTS[item.section] and IMF.DEFAULTS[item.section][item.field] end
-    return v
-end
+local Get = O.Value
 local function Set(item, v)
     if item.bound then
         local ok, err = pcall(item.set, v)
@@ -113,6 +111,23 @@ end
 local function ChoiceLabel(item, v)
     for _, c in ipairs(Choices(item)) do if c[1] == v then return c[2] end end
     return tostring(v)
+end
+-- (a value as the window shows it: On / Off, the slider's number, the choice)
+local function Shown(item, v)
+    if item.kind == "check" then return v and "On" or "Off" end
+    if item.kind == "slider" then
+        return ((item.decimals and ("%." .. item.decimals .. "f") or "%d")):format(tonumber(v) or 0)
+    end
+    return ChoiceLabel(item, v)
+end
+
+-- Back to its default: X, or a click on the dot
+local function Reset(item)
+    if item and O.ResetItem(item) then
+        PlaySound(SOUNDKIT and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF or 857)
+        return true
+    end
+    return false
 end
 
 -- Change an item: dir -1 / 1 (left / right), 0 (A)
@@ -163,8 +178,28 @@ local function Row(i)
     r.bar:SetWidth(3)
     r.bar:SetTexture("Interface\\Buttons\\WHITE8X8")
     r.label = Text(r, "GameFontHighlight", SIZE)
-    r.label:SetPoint("LEFT", 12, 0)
+    r.label:SetPoint("LEFT", 22, 0)
     r.label:SetJustifyH("LEFT")
+    -- (the dot of a setting not at its default: a click puts it back)
+    r.mark = CreateFrame("Button", nil, r)
+    r.mark:SetSize(16, 16)
+    r.mark:SetPoint("LEFT", 5, 0)
+    r.mark.dot = r.mark:CreateTexture(nil, "OVERLAY")
+    r.mark.dot:SetSize(9, 9)
+    r.mark.dot:SetPoint("CENTER")
+    r.mark.dot:SetTexture(IMF.DIAMOND)
+    r.mark:SetScript("OnClick", function()
+        state.row = r.index
+        Reset(r.item)
+        Render()
+    end)
+    r.mark:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText("Changed", 1, 1, 1)
+        GameTooltip:AddLine("Click (or X) to put it back to its default.", nil, nil, nil, true)
+        GameTooltip:Show()
+    end)
+    r.mark:SetScript("OnLeave", function() GameTooltip:Hide() end)
     r.value = Text(r, "GameFontNormal", SIZE)
     r.value:SetPoint("RIGHT", -40, 0)
     r.value:SetJustifyH("RIGHT")
@@ -228,9 +263,15 @@ local function Cat(i)
     b.hl:SetVertexColor(1, 1, 1, 0.06)
     b.text = Text(b, "GameFontNormal", SIZE)
     b.text:SetPoint("LEFT", 12, 0)
-    b.text:SetPoint("RIGHT", -6, 0)
+    b.text:SetPoint("RIGHT", -20, 0)
     b.text:SetJustifyH("LEFT")
+    -- (a dot: something on this page isn't at its default)
+    b.mark = b:CreateTexture(nil, "OVERLAY")
+    b.mark:SetSize(8, 8)
+    b.mark:SetPoint("RIGHT", -9, 0)
+    b.mark:SetTexture(IMF.DIAMOND)
     b:SetScript("OnClick", function(self)
+        M.ClearSearch()
         state.page, state.row, state.scroll = self.index, 1, 0
         PlaySound(SOUNDKIT and SOUNDKIT.IG_MAINMENU_OPTION or 852)
         Render()
@@ -248,6 +289,7 @@ local function Tab(i)
         t:SetSize(140, 24)
     end
     t:SetScript("OnClick", function(self)
+        M.ClearSearch()
         state.tab, state.page, state.row, state.scroll = self.index, 1, 1, 0
         PlaySound(SOUNDKIT and SOUNDKIT.IG_CHARACTER_INFO_TAB or 841)
         Render()
@@ -266,6 +308,7 @@ end
 ---------------------------------------------------------------------------
 local function CurrentPage()
     local tab = O.tabs[state.tab]
+    if search.results then return tab, search.results end
     return tab, tab and tab.pages[state.page]
 end
 
@@ -308,8 +351,10 @@ Render = function()
         b:SetPoint("TOPLEFT", frame.left, "TOPLEFT", 4, -4 - (i - 1) * 30)
         b:SetPoint("TOPRIGHT", frame.left, "TOPRIGHT", -4, -4 - (i - 1) * 30)
         b.text:SetText(p.name)
-        local on = i == state.page
+        local on = i == state.page and not search.results
         b.focus:SetVertexColor(ar, ag, ab, on and 0.22 or 0)
+        b.mark:SetVertexColor(ar, ag, ab)
+        b.mark:SetShown(O.PageChanged(p))
         b.text:SetTextColor(on and 1 or 0.85, on and 1 or 0.78, on and 1 or 0.55)
         b:Show()
     end
@@ -337,6 +382,10 @@ Render = function()
             r.focus:SetVertexColor(ar, ag, ab, focused and 0.18 or 0)
             r.bar:SetVertexColor(ar, ag, ab, focused and 1 or 0)
             r.label:SetText(item.label or "")
+            r.label:ClearAllPoints()
+            r.label:SetPoint("LEFT", item.kind == "header" and 12 or 22, 0)
+            r.mark:SetShown(O.Changed(item))
+            r.mark.dot:SetVertexColor(ar, ag, ab)
             r.check:Hide() r.tick:Hide() r.left:Hide() r.right:Hide() r.track:Hide() r.fill:Hide()
             r.value:SetText("")
             r.value:SetJustifyH("RIGHT")
@@ -347,6 +396,13 @@ Render = function()
                 r.label:SetWidth(width - 20)
                 r.label:SetWordWrap(false)
                 r:EnableMouse(false)
+            elseif item.kind == "note" then
+                r.label:SetFontObject("GameFontHighlight")
+                Size(r.label, SIZE)
+                r.label:SetTextColor(1, 1, 1)
+                r.label:SetWidth(width - 30)
+                r.label:SetWordWrap(false)
+                r:EnableMouse(true)
             else
                 r.label:SetFontObject("GameFontHighlight")
                 Size(r.label, SIZE)
@@ -406,13 +462,23 @@ Render = function()
     end
     for n = vis + 1, #rows do rows[n]:Hide() end
     -- the title, the scroll hint, the tip of the focused one
-    if frame.SetTitle then pcall(frame.SetTitle, frame, "Immersed Forever: " .. tab.name)
-    elseif frame.title then frame.title:SetText("Immersed Forever: " .. tab.name) end
+    local title = "Immersed Forever: " .. tab.name
+    if search.results then
+        title = ("Immersed Forever: %d found"):format(search.results.count)
+    end
+    if frame.SetTitle then pcall(frame.SetTitle, frame, title)
+    elseif frame.title then frame.title:SetText(title) end
     local more = #items > vis and ("%d / %d"):format(state.row, #items) or ""
     frame.scrollText:SetText(more)
     local item = items[state.row]
-    frame.tip:SetText(item and item.tip or "")
+    local tip = item and Focusable(item) and item.tip or ""
+    if item and O.Changed(item) then
+        tip = (tip ~= "" and (tip .. "  ") or "") .. ("|cff999999Default: %s.|r %s |cff999999puts it back.|r"):format(
+            Shown(item, O.Default(item)), IMF.Glyphs.Markup("PAD3", math.floor(GlyphSize() * 0.8)))
+    end
+    frame.tip:SetText(tip)
     frame.tip:SetTextColor(0.8, 0.8, 0.8)
+    M.Legend()
 end
 
 ---------------------------------------------------------------------------
@@ -431,7 +497,20 @@ end
 
 local function Press(name)
     local tab, page = CurrentPage()
-    if name == "UP" then Step(-1)
+    -- (a tab or a page picked: the search is left)
+    if search.results and (name == "TABPREV" or name == "TABNEXT" or name == "PAGEPREV" or name == "PAGENEXT") then
+        M.ClearSearch()
+        Render()
+        return
+    end
+    if name == "SEARCH" then
+        if frame.search then frame.search:SetFocus() end
+        return
+    elseif name == "RESET" then
+        Reset(page and page.items[state.row])
+    elseif name == "B" and search.results then
+        M.ClearSearch()
+    elseif name == "UP" then Step(-1)
     elseif name == "DOWN" then Step(1)
     elseif name == "LEFT" or name == "RIGHT" or name == "A" then
         local item = page and page.items[state.row]
@@ -452,13 +531,23 @@ end
 local NAV = {
     PADDUP = "UP", PADDDOWN = "DOWN", PADDLEFT = "LEFT", PADDRIGHT = "RIGHT", PAD1 = "A", PAD2 = "B",
     PADLSHOULDER = "TABPREV", PADRSHOULDER = "TABNEXT", PADLTRIGGER = "PAGEPREV", PADRTRIGGER = "PAGENEXT",
+    PAD3 = "RESET", PAD4 = "SEARCH",
     UP = "UP", DOWN = "DOWN", LEFT = "LEFT", RIGHT = "RIGHT", ENTER = "A", SPACE = "A", ESCAPE = "B",
+    DELETE = "RESET", BACKSPACE = "RESET", ["CTRL-F"] = "SEARCH",
     TAB = "PAGENEXT", ["SHIFT-TAB"] = "PAGEPREV", PAGEUP = "TABPREV", PAGEDOWN = "TABNEXT",
 }
 local REPEAT = { UP = true, DOWN = true, LEFT = true, RIGHT = true }
 local PREFIXES = { "", "SHIFT-", "CTRL-", "ALT-" }
 local buttons = {}
 local held = { name = nil, at = 0 }
+-- (a pad press the search box took as well as the binding: once)
+local last = { name = nil, at = -1 }
+local function PressOnce(name)
+    local now = GetTime()
+    if last.name == name and last.at == now then return end
+    last.name, last.at = name, now
+    Press(name)
+end
 
 local function MakeButtons()
     for key, name in pairs(NAV) do
@@ -471,7 +560,7 @@ local function MakeButtons()
                 return
             end
             if REPEAT[name] then held.name, held.at = name, GetTime() + 0.35 end
-            Press(name)
+            PressOnce(name)
         end)
         buttons[key] = b
     end
@@ -520,8 +609,40 @@ local function Make()
         close:SetPoint("TOPRIGHT", 0, 0)
     end
     close:SetScript("OnClick", function() M.Close() end)
+    -- (the search box, over the pages)
+    local box = NewFrame("EditBox", "ImmersedForeverMenuSearch", frame, "SearchBoxTemplate")
+    if not box.Instructions then
+        box = NewFrame("EditBox", "ImmersedForeverMenuSearch2", frame, "InputBoxTemplate")
+        box.hint = Text(box, "GameFontDisable", SMALL)
+        box.hint:SetPoint("LEFT", 4, 0)
+    end
+    box:SetAutoFocus(false)
+    box:SetHeight(26)
+    box:SetPoint("TOPLEFT", PAD + 6, -32)
+    box:SetWidth(CAT_W - 8)
+    box:SetMaxLetters(40)
+    box:HookScript("OnTextChanged", function(self)
+        local text = self:GetText() or ""
+        if self.hint then self.hint:SetShown(text == "") end
+        M.SetQuery(text)
+    end)
+    box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    box:SetScript("OnEscapePressed", function(self)
+        self:SetText("")
+        self:ClearFocus()
+    end)
+    -- (the pad while typing: A done, B clears, the rest as in the list)
+    box:HookScript("OnKeyDown", function(self, key)
+        if type(key) ~= "string" or not key:find("^PAD") then return end
+        local name = NAV[key]
+        last.name, last.at = name, GetTime()
+        self:ClearFocus()
+        if name == "B" then self:SetText("")
+        elseif name and name ~= "A" and name ~= "SEARCH" then Press(name) end
+    end)
+    frame.search = box
     frame.left = Inset(frame)
-    frame.left:SetPoint("TOPLEFT", PAD, -30)
+    frame.left:SetPoint("TOPLEFT", PAD, -30 - 32)
     frame.left:SetPoint("BOTTOMLEFT", PAD, 70)
     frame.left:SetWidth(CAT_W)
     frame.right = Inset(frame)
@@ -550,13 +671,41 @@ local function Make()
     MakeButtons()
 end
 
-local function Legend()
+function M.Legend()
+    if not frame then return end
     local G = IMF.Glyphs
     local size = GlyphSize()
     local function g(key) return G.Markup(key, size) end
-    frame.legend:SetText(("%s Change    %s Close    %s%s Move    %s%s Value    %s %s Tab    %s %s Section"):format(
-        g("PAD1"), g("PAD2"), g("PADDUP"), g("PADDDOWN"), g("PADDLEFT"), g("PADDRIGHT"),
+    frame.legend:SetText(("%s Change    %s %s    %s%s Move    %s%s Value    %s %s Tab    %s %s Section"):format(
+        g("PAD1"), g("PAD2"), search.results and "Clear search" or "Close",
+        g("PADDUP"), g("PADDDOWN"), g("PADDLEFT"), g("PADDRIGHT"),
         g("PADLSHOULDER"), g("PADRSHOULDER"), g("PADLTRIGGER"), g("PADRTRIGGER")))
+    local hint = g("PAD4") .. " Search"
+    if frame.search.Instructions then frame.search.Instructions:SetText(hint)
+    elseif frame.search.hint then frame.search.hint:SetText(hint) end
+end
+
+-- Search: the results page while something's typed, back where you were
+-- once it's cleared
+function M.SetQuery(text)
+    text = tostring(text or "")
+    if text:match("^%s*$") then
+        if search.results then
+            search.results = nil
+            state.row, state.scroll = search.row, search.scroll
+        end
+    else
+        if not search.results then search.row, search.scroll = state.row, state.scroll end
+        search.results = O.Search(text)
+        state.row, state.scroll = 1, 0
+    end
+    search.query = text
+    Render()
+end
+
+function M.ClearSearch()
+    if frame and frame.search and (frame.search:GetText() or "") ~= "" then frame.search:SetText("") end
+    M.SetQuery("")
 end
 
 function M.Open()
@@ -565,7 +714,6 @@ function M.Open()
     if not frame then Make() end
     frame:SetScale(IMF.DB("menu").scale or 1)
     state.tab = math.min(state.tab, #O.tabs)
-    Legend()
     frame:Show()
     PlaySound(SOUNDKIT and SOUNDKIT.IG_CHARACTER_INFO_OPEN or 839)
     Render()
@@ -578,6 +726,7 @@ function M.OpenAt(tabName, pageName)
         if t.name == tabName then
             for pi, p in ipairs(t.pages) do
                 if p.name == pageName then
+                    M.ClearSearch()
                     state.tab, state.page, state.row, state.scroll = ti, pi, 1, 0
                 end
             end

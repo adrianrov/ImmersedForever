@@ -20,3 +20,4 @@ Report.lua
 Options.lua
 Deck.lua
 Menu.lua
+WhatsNew.lua
