@@ -55,22 +55,22 @@ end)
 
 W.now = start
 
-T.test("in a fight it always stays full, and the wait starts when it ends", function()
+T.test("in a fight it stays full (an option), and the wait starts when it ends", function()
     local saved = IMF.InCombat
     local fight = true
     IMF.InCombat = function() return fight end
-    local s = { idleFade = true, idleDelay = 8, idleAlpha = 0.35 }
+    local s = { idleFade = true, idleDelay = 8, idleAlpha = 0.35, idleCombat = true }
     At(500) B.Wake()
     At(560)
-    T.eq(B.IdleAlpha(s, 5, false), 1, "full in a fight, no press")
+    T.eq(B.IdleAlpha(s, 5, false), 1, "full in a fight")
     fight = false
     At(565)
     T.eq(B.IdleAlpha(s, 0.1, false), 1, "5 seconds after the fight")
     At(570)
     T.eq(B.IdleAlpha(s, 5, false), 0.35, "faded 10 seconds after")
-    fight = true
-    At(571)
-    T.eq(B.IdleAlpha(s, 0.2, false), 1, "a new fight brings it back")
+    s.idleCombat, fight = false, true
+    At(600)
+    T.eq(B.IdleAlpha(s, 5, false), 0.35, "the option off: fades in a fight too")
     IMF.InCombat = saved
     W.now = start
 end)

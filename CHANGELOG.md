@@ -4,7 +4,7 @@ From 1.0.0 the whole suite (the core and every component) has one version and on
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
 ## 1.12.1
-- **The gamepad bar never fades in a fight.** With "Fade the bar when idle" on, the bar now stays at full opacity the whole time you're in combat, pressing or not; the wait before it fades starts when the fight ends.
+- **The gamepad bar's idle fade waits out a fight.** With "Fade the bar when idle" on, the bar now stays at full opacity while you're in combat, and the wait starts when the fight ends. "Never in a fight" on Lens's Gamepad bar page (on by default) turns this off if you'd like it to fade in combat too.
 - Behind the scenes: a duplicate block in the settings code, left by merging two updates, is gone (it made the release checks fail), and a new test builds every settings page.
 
 ## 1.12.0
