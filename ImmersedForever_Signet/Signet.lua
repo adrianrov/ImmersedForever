@@ -3,6 +3,9 @@
 --   Upgrades  gear that beats what a character wears, slot by slot, within
 --             a budget: the Top pick (the biggest gain) and the Best deal (the
 --             most gain for each gold) in each slot; hold A to buy
+--   Consumables  food, potions and the like for the character's level
+--   Buy       the game's own Buy tab on the pad: search, filters, listings,
+--             buyout or bid
 --   Sell      what Satchel says is worth more here than at a vendor, priced
 --             from Auctionator's scans; hold A to post
 -- Prices come from Auctionator when it's installed (its scans, never a scan

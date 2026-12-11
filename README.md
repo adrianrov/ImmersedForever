@@ -9,7 +9,7 @@ Like [Improved Forever](https://github.com/markgravity/ImprovedForever), it's a 
 | **Immersed Forever** (core) | `ImmersedForever` | Settings window, button glyphs (PlayStation / Xbox / Switch / automatic), movers, gear scoring, game data (the game's recipes; quests from QuestieDB when installed), sources (which installed addon answers what), `/imf report`. Required; shows nothing by itself. |
 | **Immersed Forever: Lens** | `ImmersedForever_Lens` | The HUD: quest arrow, compass, cast bar, nameplates, target frame, player and pet frame, gamepad action bar, sidebar. Inspired by (and partly adapted from) Improved Forever: Immersion. |
 | **Immersed Forever: Satchel** | `ImmersedForever_Satchel` | Additions to the game's own bags: upgrade arrows (from Pawn or its own scoring), clean-up on a stick press, junk sold and gear repaired at merchants, and a helper that picks what to throw away when the bags fill up. |
-| **Immersed Forever: Signet** | `ImmersedForever_Signet` | The auction house with the controller, a tab of the game's own window: gear upgrades within your budget (Top pick and Best deal in each slot) for you, an alt or a friend's character, and selling what's worth more there, priced from Auctionator's scans. Works alone; Satchel makes its selling smarter. |
+| **Immersed Forever: Signet** | `ImmersedForever_Signet` | The auction house with the controller, a tab of the game's own window: search and buy anything (buyout or bid), gear upgrades within your budget (Top pick and Best deal in each slot) for you, an alt or a friend's character, and selling what's worth more there, priced from Auctionator's scans. Works alone; Satchel makes its selling smarter. |
 
 Lens also has banners and notices (zone, level up, quest progress, skill ups, gear needing repair, bags almost full, food and elixirs running out), timer bars (breath, fatigue) and bubbles on the player frame under water. Parts of Lens are adapted from Improved Forever (MIT, markgravity).
 
@@ -108,6 +108,15 @@ for, R3 to search again, B to close the auction house.
   prices are used when it's installed; without it, nothing is missing.
 - **Consumables**: food, potions, elixirs, flasks, bandages and scrolls for your level, the
   strongest you can use first; left / right sets how many, held A buys.
+- **Buy**: the game's own Buy tab, on the pad. Search by name (X puts the cursor in the box; on
+  the Steam Deck, Steam + X brings up its keyboard), your favourites, your last 8 searches (A runs
+  one again), or the game's categories (right / left open and close one, A shows everything in
+  it). **Filters** (L3): rarity, level range (or just your level), only what you can use, exact
+  name, which category names are searched in, and the order (lowest price, name, level, most for
+  sale). A on a result shows every auction of it: **A buys one out, X bids** (the bid set with the
+  pad, starting at the least you can bid). A commodity (cloth, herbs...): left / right how many,
+  with what that many costs at the cheapest prices, and A buys them. Every purchase and bid asks
+  first, and B goes back a step.
 - **Upgrades**: one search of what the character can wear (its armour type, cloaks, jewellery,
   its shields, relic and the weapons its class learns), scored by the core. A table: the item,
   its pick, its gain, its buyout, and what it **costs you** (the buyout less what a vendor pays
