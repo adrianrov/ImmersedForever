@@ -11,7 +11,10 @@
 -- The pad's presses are lent to it (override bindings) while it's up.
 -- Tabs register with P.Tab(tab): tab.name, tab.Rows() -> rows, and
 -- tab.Act(row, action) for "A", "hold", "left", "right", "X", "R3"; tab.Columns()
--- (a table: one line a row, row.cols = { key = text }) and tab.Summary().
+-- (a table: one line a row, row.cols = { key = text }) and tab.Summary();
+-- optional: tab.Back() (B steps back inside the tab; true when it did),
+-- tab.Typing() (its text box has the keyboard), tab.DrawChips(shown) (a
+-- line of its own in the chips: Buy's search box).
 -- A row: { kind = "header" | "item" | "note", text, sub, right, subRight,
 -- icon, color, top, deal, link, hold (can be held), dim }
 local IMF = ImmersedForever
@@ -156,6 +159,7 @@ local chips = CreateFrame("Frame", nil, frame)
 chips:SetPoint("TOPLEFT", tabsLine, "BOTTOMLEFT", 0, -2)
 chips:SetPoint("TOPRIGHT", tabsLine, "BOTTOMRIGHT", 0, -2)
 chips:SetHeight(70)
+P.chips = chips
 ---------------------------------------------------------------------------
 -- Money boxes: gold, silver, copper, each its coin after it; typed into with
 -- a keyboard (the mouse: click one), or set with the pad (P.EditMoney)
@@ -748,6 +752,7 @@ local state = { tab = 1, focus = 1, top = 1, rows = {}, message = nil }
 P.state = state
 
 function P.Tab(tab) tabs[#tabs + 1] = tab end
+function P.TabCount() return #tabs end
 local function Current() return tabs[state.tab] end
 P.Current = Current
 
@@ -1063,6 +1068,14 @@ function P.Render()
         profileText:Hide()
         for _, b in ipairs(specButtons) do b:Hide() end
     end
+    -- (a tab's own line in the chips, where whom it shops for goes: Buy's
+    -- search box; each tab told whether it's the one showing)
+    for _, t in ipairs(tabs) do
+        if t.DrawChips then
+            local ok, err = pcall(t.DrawChips, t == tab)
+            if not ok and IMF.LogError then IMF.LogError("Signet chips", err) end
+        end
+    end
     summaryText:SetText(tab.Summary and tab.Summary() or "")
     PlaceList(tab)
     -- (the action bar first: how many lines it takes sets where the list ends)
@@ -1352,7 +1365,15 @@ local function Jump(dir)
         i = i + 1
         if rows[i] and rows[i].kind == "header" and not Selectable(rows[i]) then break end
     end
-    if rows[i] and Selectable(rows[i]) then P.Focus(i) end
+    if rows[i] and Selectable(rows[i]) then return P.Focus(i) end
+    -- (no other group that way: a page of rows instead)
+    i = math.max(1, math.min(#rows, state.focus + dir * 8))
+    while rows[i] and not Selectable(rows[i]) do i = i + dir end
+    if not rows[i] then
+        i = dir > 0 and #rows or 1
+        while rows[i] and not Selectable(rows[i]) do i = i - dir end
+    end
+    if rows[i] and i ~= state.focus then P.Focus(i) end
 end
 
 function P.ToggleFilters()
@@ -1443,6 +1464,10 @@ end
 local function PressA(down)
     local row = P.Focused()
     local tab = Current()
+    if tab and tab.Typing and tab.Typing() then
+        if down and tab.Act then tab.Act(row, "A") end
+        return P.Render()
+    end
     if down then
         if row and row.hold then
             hold = { start = GetTime(), index = state.focus, progress = 0 }
@@ -1493,8 +1518,18 @@ local function Do(action, repeats)
         return
     end
     if edit then return EditAction(action, repeats) end
-    -- (a tab can take a button for itself: Sell's triggers are its duration)
     local tab = Current()
+    -- (a tab's text box has the keyboard: A and B are its, the rest wait)
+    if tab and tab.Typing and tab.Typing() then
+        if tab.Act then tab.Act(P.Focused(), action, repeats) end
+        return P.Render()
+    end
+    -- (B: a step back inside the tab first, when it has one: Buy's listings)
+    if action == "B" and not state.filters and tab and tab.Back and tab.Back() then
+        PlaySound(SOUNDKIT and SOUNDKIT.U_CHAT_SCROLL_BUTTON or 1115)
+        return P.Render()
+    end
+    -- (a tab can take a button for itself: Sell's triggers are its duration)
     if tab and tab.keys and tab.keys[action] and not state.filters then
         state.message = nil
         if tab.Act then tab.Act(P.Focused(), action, repeats) end

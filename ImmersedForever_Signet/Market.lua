@@ -75,7 +75,10 @@ local function Send(job)
     sending = true
     local ok, err
     Note("sent " .. job.kind)
-    if job.kind == "browse" then
+    if job.kind == "browse" and job.favorites then
+        -- (the favourites: the game's own list, answered as a browse)
+        ok, err = pcall(AH.SearchForFavorites, { { sortOrder = Enum.AuctionHouseSortOrder.Price, reverseSort = false } })
+    elseif job.kind == "browse" then
         ok, err = pcall(AH.SendBrowseQuery, job.query)
     else
         ok, err = pcall(AH.SendSearchQuery, job.key,
@@ -99,7 +102,8 @@ Next = function()
     Send(current)
 end
 
--- Ask the auction house: job = { kind = "browse", query, cap } or
+-- Ask the auction house: job = { kind = "browse", query, cap } (favorites =
+-- true: the game's favourites instead of a query) or
 -- { kind = "search", key, commodity, cap }; onDone(results, job)
 -- (job.urgent: something you asked for with a press, a price check or a
 -- buy: ahead of everything waiting, the background lookups above all)
@@ -183,7 +187,8 @@ local function ReadSearch(job)
             local okR, r = pcall(AH.GetItemSearchResultInfo, job.key, i)
             if okR and r then
                 out[#out + 1] = { auctionID = r.auctionID, buyout = r.buyoutAmount, bid = r.minBid,
-                    link = r.itemLink, quantity = r.quantity, mine = r.containsOwnerItem }
+                    link = r.itemLink, quantity = r.quantity, mine = r.containsOwnerItem,
+                    timeLeft = r.timeLeft, bidAmount = r.bidAmount, bidder = r.bidder }
             end
         end
     end
@@ -212,7 +217,7 @@ local function Others()
     current.interrupted = true
 end
 if AH then
-    for _, name in ipairs({ "SendBrowseQuery", "SendSearchQuery", "RequestMoreBrowseResults" }) do
+    for _, name in ipairs({ "SendBrowseQuery", "SendSearchQuery", "RequestMoreBrowseResults", "SearchForFavorites" }) do
         if AH[name] then hooksecurefunc(AH, name, Others) end
     end
 end
@@ -238,7 +243,8 @@ function M.Listen(fn) listeners[#listeners + 1] = fn end
 
 ---------------------------------------------------------------------------
 -- A purchase, watched to its end: M.Watch({ name, link, price, commodity,
--- onDone = function(ok, why) }) after PlaceBid / ConfirmCommoditiesPurchase.
+-- onDone = function(ok, why) }) after PlaceBid / ConfirmCommoditiesPurchase
+-- (a bid, not a buyout, ends when the auction house says it's placed).
 -- It ends bought (the purchase completed), refused (the auction house's
 -- error, or the game's red error text meanwhile) or unanswered (8 seconds of
 -- nothing: it most likely didn't go through).
@@ -285,13 +291,15 @@ end
 function M.Watching() return watching end
 
 local buyEv = CreateFrame("Frame")
-for _, e in ipairs({ "AUCTION_HOUSE_PURCHASE_COMPLETED", "COMMODITY_PURCHASE_SUCCEEDED", "COMMODITY_PURCHASE_FAILED",
+for _, e in ipairs({ "AUCTION_HOUSE_PURCHASE_COMPLETED", "AUCTION_HOUSE_BID_PLACED", "COMMODITY_PURCHASE_SUCCEEDED",
+    "COMMODITY_PURCHASE_FAILED",
     "AUCTION_HOUSE_SHOW_ERROR", "UI_ERROR_MESSAGE", "AUCTION_HOUSE_CLOSED" }) do
     pcall(buyEv.RegisterEvent, buyEv, e)
 end
 buyEv:SetScript("OnEvent", function(_, event, a1, a2)
     if not watching then return end
-    if event == "AUCTION_HOUSE_PURCHASE_COMPLETED" or event == "COMMODITY_PURCHASE_SUCCEEDED" then
+    if event == "AUCTION_HOUSE_PURCHASE_COMPLETED" or event == "COMMODITY_PURCHASE_SUCCEEDED"
+        or event == "AUCTION_HOUSE_BID_PLACED" then
         EndWatch(true)
     elseif event == "COMMODITY_PURCHASE_FAILED" then
         EndWatch(false, "the purchase failed: prices may have changed")

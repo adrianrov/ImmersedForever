@@ -3,6 +3,10 @@
 From 1.0.0 the whole suite (the core and every component) has one version and one release.
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
+## Unreleased
+- **Signet: a Buy tab**, the game's own Buy tab made for the pad (between Consumables and Sell). Search by name (X puts the cursor in the box; on the Steam Deck, Steam + X brings up its keyboard), run one of your last 8 searches or your favorites with A, or browse the game's categories (D-pad right and left open and close one; A shows everything in it). L3 holds the filters: rarity, level range (or your own level in one press), only what you can use, exact name, which category a name is searched in, and the order of the results. A on a result lists every auction of it with its quantity, time left, bid and buyout: A buys one out, X bids (set the bid with the pad; it starts at the least you can bid). For commodities like cloth and herbs, D-pad left and right set how many, the line shows what that many costs at the cheapest prices, and A buys them. Every buyout and bid opens the confirm window first, and B steps back from the listings to the results to the search. Favorite or unfavorite an item from its listings.
+- Signet: L2 / R2 move a page at a time in lists with no groups to jump between.
+
 ## 1.12.1
 - **The gamepad bar's idle fade waits out a fight.** With "Fade the bar when idle" on, the bar now stays at full opacity while you're in combat, and the wait starts when the fight ends. "Never in a fight" on Lens's Gamepad bar page (on by default) turns this off if you'd like it to fade in combat too.
 - Behind the scenes: a duplicate block in the settings code, left by merging two updates, is gone (it made the release checks fail), and a new test builds every settings page.

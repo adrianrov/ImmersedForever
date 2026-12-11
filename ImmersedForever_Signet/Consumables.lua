@@ -138,7 +138,8 @@ local function Items(kind)
     return out, waiting
 end
 
-local function Qty(c) return qtyOf[c.itemID] or (c.commodity and 5 or 1) end
+-- (c.qty: a quantity the caller chose, Buy's)
+local function Qty(c) return c.qty or qtyOf[c.itemID] or (c.commodity and 5 or 1) end
 
 local function ItemRow(c)
     local qty = math.min(Qty(c), c.available or 1)
@@ -220,7 +221,7 @@ local function Done(c, qty)
             local text = ("Bought %s%s. It's in your mailbox."):format(qty > 1 and (qty .. " x ") or "", c.name)
             P.Banner("ok", text)
             IMF.Print(text)
-            T.Scan()
+            if c.onBought then c.onBought() else T.Scan() end
         elseif ok == false then
             P.Banner("fail", ("Couldn't buy %s: %s."):format(c.name, why or "the auction house said no"))
         else
@@ -311,7 +312,7 @@ local function OpenBuy(c)
     local budget = SG.Budget()
     local function lines(total)
         return {
-            { "How many", tostring(qty) .. "   |cffaaaaaa(left / right on the list)|r" },
+            { "How many", tostring(qty) .. "   |cffaaaaaa(" .. (c.qtyHint or "left / right on the list") .. ")|r" },
             { "Each", SG.Money(total and math.floor(total / qty) or c.unit) },
             { "Total", total and SG.Money(total) or "asking the auction house...", { 1, 1, 1 } },
             { "You have", SG.Money(GetMoney() or 0), { 0.7, 0.7, 0.7 } },
@@ -328,7 +329,7 @@ local function OpenBuy(c)
         return P.Confirm(o)
     end
     if c.commodity then
-        quote = { itemID = c.itemID, qty = qty, asked = GetTime(), modal = o }
+        quote = { itemID = c.itemID, qty = qty, asked = GetTime(), modal = o, c = c }
         o.onOK = function()
             local q = quote
             if not (q and q.total) then return end
@@ -370,6 +371,9 @@ local function OpenBuy(c)
     end)
 end
 
+-- (Buy's commodities go through the same window: c.qty, c.onBought)
+T.OpenBuy = OpenBuy
+
 local qev = CreateFrame("Frame")
 pcall(qev.RegisterEvent, qev, "COMMODITY_PRICE_UPDATED")
 pcall(qev.RegisterEvent, qev, "COMMODITY_PRICE_UNAVAILABLE")
@@ -378,14 +382,14 @@ qev:SetScript("OnEvent", function(_, event, a1, a2)
         quote.unit, quote.total = a1, a2
         if quote.modal and quote.modal.update and P.Confirming() == quote.modal and IMF.Number(a2) then quote.modal.update(a2) end
     elseif event == "COMMODITY_PRICE_UNAVAILABLE" and quote then
-        local o = quote.modal
+        local o, c = quote.modal, quote.c
         quote = nil
         if o and P.Confirming() == o then
             P.ConfirmUpdate({ ready = false, okText = false, wait = "That many aren't for sale any more. Searching again." })
         else
             P.Banner("fail", "Not bought: that many aren't for sale at that price any more. Searching again.")
         end
-        T.Scan()
+        if c and c.onBought then c.onBought() else T.Scan() end
     end
 end)
 
