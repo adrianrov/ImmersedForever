@@ -33,7 +33,7 @@ IMF.RegisterDefaults({
         undercut = 1, duration = 3, noPrice = true,
         -- selling: how far under the lowest ("1c", "1s", "1%", "5%", "0"),
         -- the price it starts from, how many, never under a vendor's, more
-        undercutBy = "1%", pricing = "undercut", sellQty = "all", vendorFloor = true, sellOthers = false,
+        undercutBy = "1%", pricing = "undercut", sellQty = "all", vendorFloor = true, sellOthers = true,
         tooltip = true, lastPrices = {},
         chars = {},
     },
@@ -52,6 +52,12 @@ IMF.OnLogin(function()
     local s = _G.ImmersedForeverDB and _G.ImmersedForeverDB.signet
     if not s or s.slots181 then return end
     s.hideEmpty, s.slots181 = false, true
+end)
+-- (1.9.0: Sell lists everything you can sell, once)
+IMF.OnLogin(function()
+    local s = _G.ImmersedForeverDB and _G.ImmersedForeverDB.signet
+    if not s or s.sell19 then return end
+    s.sellOthers, s.sell19 = true, true
 end)
 -- (1.8.0: auctions last the longest by default, once)
 IMF.OnLogin(function()

@@ -256,6 +256,11 @@ local function Buy(c)
     if c.commodity then
         local q = quote
         if not (q and q.itemID == c.itemID and q.total) then
+            -- (no price asked yet, a click: ask it now, the next press buys)
+            if not q then
+                T.HoldStart({ cand = c })
+                return P.Banner("warn", ("Asking the price of %d. Not bought yet: hold %s or click Buy again."):format(qty, hold), 15)
+            end
             T.HoldCancel()
             return P.Banner("warn", ("The auction house hasn't given the price yet. Not bought: hold %s again."):format(hold))
         end
@@ -363,14 +368,15 @@ function T.Status()
 end
 
 function T.Legend()
-    local G = function(k) return IMF.Glyphs.Markup(k, 24) end
+    local H = P.Hint
     local row = P.Focused()
     if row and row.kind == "header" then
-        return ("%s More / fold   %s Budget   %s Search   %s Back"):format(G("PAD1"), G("PAD4"), G("PADRSTICK"), G("PAD2"))
+        return { H({ "PAD1" }, "More / fold", "A"), H({ "PAD4" }, "Budget", "Y"), H({ "PADRSTICK" }, "Search", "R3"),
+            H({ "PAD2" }, "Back", "B") }
     end
-    return ("%s%s How many   %s Hold: Buy   %s Budget   %s%s Kind   %s Search   %s Back"):format(
-        G("PADDLEFT"), G("PADDRIGHT"), G("PAD1"), G("PAD4"), G("PADLTRIGGER"), G("PADRTRIGGER"),
-        G("PADRSTICK"), G("PAD2"))
+    return { H({ "PADDLEFT" }, "Fewer", "left"), H({ "PADDRIGHT" }, "More", "right"), H({ "PAD1" }, "Hold: Buy", "hold"),
+        H({ "PAD4" }, "Budget", "Y"), H({ "PADLTRIGGER" }, "Kind", "groupPrev"), H({ "PADRTRIGGER" }, "Kind", "groupNext"),
+        H({ "PADRSTICK" }, "Search", "R3"), H({ "PAD2" }, "Back", "B") }
 end
 
 P.Tab(T)

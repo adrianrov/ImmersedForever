@@ -75,18 +75,19 @@ end
 -- link, icon, quality, bag, slot (the first stack), count (that stack),
 -- total (all you carry), stack (the most a stack holds), section, each
 -- (what a vendor pays one) }
-local SECTIONS = { "Worth selling here", "No price yet", "Others you could sell" }
+local SECTIONS = { "Worth selling here", "No price yet", "Everything else you can sell" }
 local function Items()
     local byKey, order = {}, {}
     local s = S()
     local verdict = IMF.Use("verdict")
     for _, e in ipairs(verdict and verdict.Bags() or {}) do
         local info = C_Container.GetContainerItemInfo(e.bag, e.slot)
-        local free = info and not info.isBound and (e.quality or 1) >= 1
+        -- (anything the auction house takes: not bound, and the game says so)
+        local free = info and not info.isBound and Sellable(Location(e.bag, e.slot))
         local section
         if e.verdict == "auction" then section = 1
-        elseif free and e.verdict == "vendor" and s.noPrice and not e.ahEach then section = 2
-        elseif free and e.verdict == "vendor" and s.sellOthers then section = 3 end
+        elseif free and s.noPrice and not e.ahEach and not SG.AuctionPrice(e.link) and e.verdict ~= "junk" then section = 2
+        elseif free and s.sellOthers ~= false then section = 3 end
         if section and e.itemID and not e.locked then
             local it = IMF.ItemInfo(e.link)
             -- (gear: each piece its own line; the rest: by item)
@@ -147,10 +148,18 @@ local function Undercut(price)
     return math.max(1, price - cut)
 end
 
--- (what a vendor pays, after the house's cut: the least worth asking)
-local function Floor(it)
+-- The least worth asking, a unit: what a vendor pays plus the deposit's
+-- share, after the house's 5% cut; below it, a vendor pays you more
+local Deposit
+local function MinEach(it, qty)
+    qty = math.max(1, qty or 1)
+    local dep = Deposit and Deposit(it, qty) or 0
+    return math.ceil(((it.each or 0) + (dep or 0) / qty) / CUT)
+end
+T.MinEach = MinEach
+local function Floor(it, qty)
     if S().vendorFloor == false or not it.each or it.each <= 0 then return 0 end
-    return math.ceil(it.each / CUT)
+    return MinEach(it, qty)
 end
 
 -- The lowest listed now: by anyone else, and of all (ours may be lower)
@@ -187,7 +196,7 @@ end
 
 local function ApplyPreset(it, sale, key)
     local prices = PresetPrices(it, sale)
-    local floor = Floor(it)
+    local floor = Floor(it, sale.qty)
     local function set(k)
         sale.preset = k
         sale.floored = prices[k] < floor
@@ -294,7 +303,7 @@ local function Duration()
     return math.max(1, math.min(3, d))
 end
 
-local function Deposit(it, qty)
+Deposit = function(it, qty)
     local loc = Location(it.bag, it.slot)
     local d = Duration()
     local ok, v
@@ -311,7 +320,13 @@ local function Warning(it, sale)
     local usual = SG.AuctionPrice(it.link)
     if sale.searching or not sale.searchedAt then return "Checking what's listed now...", GREY end
     if sale.failed then return "No answer from the auction house: priced from what's known.", AMBER end
-    if sale.floored then return "Raised to what a vendor pays you (after the cut).", AMBER end
+    local least = MinEach(it, Qty(it, sale))
+    if sale.unit and least > 1 and sale.unit < least then
+        return ("Below the least worth it, %s each (a vendor's price plus the deposit and the 5%% cut): a vendor pays more."):format(
+            SG.Money(least)), RED
+    end
+    if sale.floored then return ("Raised to the least worth it, %s each: a vendor's price plus the deposit and the cut."):format(
+        SG.Money(least)), AMBER end
     if others and sale.unit and sale.unit > others * 1.5 then
         return ("Well above the lowest listed (%s): it may not sell."):format(SG.Money(others)), AMBER
     end
@@ -345,7 +360,8 @@ function T.Rows()
                 rows[#rows + 1] = {
                     kind = "item", item = it, icon = it.icon, link = it.link, color = QualityColor(it.quality),
                     text = it.name .. (it.total > 1 and (" |cffaaaaaax" .. it.total .. "|r") or ""),
-                    right = unit and SG.Money(unit) or "?",
+                    right = unit and ((unit < MinEach(it, sale and Qty(it, sale) or it.total) and "|cffff6650" or "")
+                        .. SG.Money(unit) .. "|r") or "?",
                     sub = sale and sale.searchedAt and (Lowest(sale) and ("lowest " .. SG.Money((Lowest(sale)))) or "none listed")
                         or (n == 2 and "no price yet" or nil),
                     hold = true,
@@ -491,7 +507,8 @@ function T.DrawPane(row)
     local c = QualityColor(it.quality)
     W.name:SetText(it.name)
     W.name:SetTextColor(c[1], c[2], c[3])
-    W.have:SetText(("You have %d · a vendor pays %s each"):format(it.total, SG.Money(it.each or 0)))
+    W.have:SetText(("You have %d · a vendor pays %s · least worth it %s each"):format(it.total, SG.Money(it.each or 0),
+        SG.Money(MinEach(it, qty))))
     -- quantity
     local steps = { "one", math.min(it.stack, it.total) > 1 and "a stack" or nil, it.total > 1 and "all" or nil }
     W.qty:SetText(("%d   |cffaaaaaa%s %s|r"):format(qty, Glyph("PAD3", 20),
@@ -689,9 +706,11 @@ function T.Status()
 end
 
 function T.Legend()
-    local G = function(k) return Glyph(k, 24) end
-    return ("%s Set price   %s Hold: Post   %s Quantity   %s Preset   %s%s Duration   %s Tooltip   %s Scan   %s Back"):format(
-        G("PAD1"), G("PAD1"), G("PAD3"), G("PAD4"), G("PADLTRIGGER"), G("PADRTRIGGER"), G("PADBACK"), G("PADRSTICK"), G("PAD2"))
+    local H = P.Hint
+    return { H({ "PAD1" }, "Set price", "A"), H({ "PAD1" }, "Hold: Post", "hold"), H({ "PAD3" }, "Quantity", "X"),
+        H({ "PAD4" }, "Preset", "Y"), H({ "PADDLEFT" }, "-", "left"), H({ "PADDRIGHT" }, "+", "right"),
+        H({ "PADLTRIGGER" }, "Shorter", "groupPrev"), H({ "PADRTRIGGER" }, "Longer", "groupNext"),
+        H({ "PADBACK" }, "Tooltip", "BACK"), H({ "PADRSTICK" }, "Scan", "R3"), H({ "PAD2" }, "Back", "B") }
 end
 
 local ev = CreateFrame("Frame")

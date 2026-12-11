@@ -768,12 +768,17 @@ function T.Status()
 end
 
 function T.Legend()
-    local G = function(k) return IMF.Glyphs.Markup(k, 24) end
+    local H = P.Hint
     local row = P.Focused()
-    local onHeader = row and row.kind == "header"
-    return ("%s %s   %s Hold: Buy   %s Sort   %s Filters   %s Tooltip   %s%s Slot   %s Search   %s Back"):format(
-        G("PAD1"), onHeader and "More / fold" or "Check price", G("PAD1"), G("PAD3"), G("PADLSTICK"),
-        G("PADDRIGHT"), G("PADLTRIGGER"), G("PADRTRIGGER"), G("PADRSTICK"), G("PAD2"))
+    if row and row.kind == "header" then
+        return { H({ "PAD1" }, "More / fold", "A"), H({ "PAD3" }, "Sort", "X"), H({ "PADLSTICK" }, "Filters", "L3"),
+            H({ "PADLTRIGGER" }, "Slot", "groupPrev"), H({ "PADRTRIGGER" }, "Slot", "groupNext"),
+            H({ "PADRSTICK" }, "Search", "R3"), H({ "PAD2" }, "Back", "B") }
+    end
+    return { H({ "PAD1" }, "Check price", "A"), H({ "PAD1" }, "Hold: Buy", "hold"), H({ "PAD3" }, "Sort", "X"),
+        H({ "PADLSTICK" }, "Filters", "L3"), H({ "PADDRIGHT" }, "Tooltip", "right"),
+        H({ "PADLTRIGGER" }, "Slot", "groupPrev"), H({ "PADRTRIGGER" }, "Slot", "groupNext"),
+        H({ "PADRSTICK" }, "Search", "R3"), H({ "PAD2" }, "Back", "B") }
 end
 
 P.Tab(T)

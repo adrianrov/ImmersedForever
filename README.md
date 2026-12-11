@@ -133,6 +133,10 @@ for, R3 to search again, B to close the auction house.
   it, the usual price, your last price), the duration (LT / RT), the deposit and what you get.
   Held A posts, never before the live prices are in. Defaults in the settings.
 - **Buying ends in a banner**: bought, not bought and why, or no answer (check your mail).
+- **The mouse works too**: the hints along the bottom are buttons, tabs and rows are clickable, the
+  wheel scrolls.
+- **Sell lists everything you can sell**, with the least worth asking for each (a vendor's price
+  plus the deposit, after the cut) and a warning under it.
 - **Budget**: gold, silver and copper boxes, filled with what you carry; Y edits it with the pad.
 - **B** leaves Signet for the game's own tab (the window stays open); **View** brings it back.
 - Signet's own searches are small ones; its full price scan (R3 on Sell) is the game's, once every

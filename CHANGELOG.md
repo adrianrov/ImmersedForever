@@ -3,6 +3,11 @@
 From 1.0.0 the whole suite (the core and every component) has one version and one release.
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
+## 1.9.0
+- **Signet works with the mouse too.** The hints along the bottom are buttons now: each does what its pad button does (a click on "Hold: Buy" or "Hold: Post" buys or posts; on Consumables the first click asks the price, the next buys). The tab names, LB and RB are clickable; a click on a row does what A does (right-click on a filter goes back one); the mouse wheel moves through the list; the budget's words open its editor, "For" switches the character, the summary line opens the filters; on Sell the duration chips, the quantity and the preset are clickable. The pad stays the main way; the mouse is there when it's quicker.
+- **Sell lists everything you can sell**: what's worth selling here, what has no price yet, and everything else the auction house takes, in its own section (switched on once).
+- **The least worth it**: every item's sale shows what a vendor pays plus the deposit's share, after the 5% cut. A price under it is shown in red, with a warning that a vendor pays more; with "never under what a vendor pays" on (the default), presets start no lower than it.
+
 ## 1.8.3
 - Signet: **A and held A answer again.** Since 1.8.1, the lookups of items with random stats (hundreds after a search) sat in the same queue as the price check a press asks for, so a press waited behind all of them and seemed to do nothing. What you ask for with a press (a price check, a buy, Sell's lookup, a consumable) now goes ahead of everything waiting.
 - Fewer of those background lookups: only random-stats items that could beat what's worn (an item level near it or better, or a slot you wear nothing in), the most promising first, 120 at most.

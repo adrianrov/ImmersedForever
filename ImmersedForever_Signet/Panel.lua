@@ -88,6 +88,25 @@ tabsLine:SetPoint("TOPRIGHT", -PAD, -8)
 tabsLine:SetHeight(28)
 local tabText = Text(tabsLine, 17, "GameFontNormal")
 tabText:SetPoint("CENTER")
+-- (each part of the tabs line a button: LB, each tab, RB)
+local tabParts = {}
+local function TabPart(i)
+    local b = tabParts[i]
+    if b then return b end
+    b = CreateFrame("Button", nil, tabsLine)
+    b:SetHeight(30)
+    b:RegisterForClicks("LeftButtonUp")
+    b.hl = b:CreateTexture(nil, "HIGHLIGHT")
+    b.hl:SetAllPoints()
+    b.hl:SetColorTexture(1, 1, 1, 0.08)
+    b.text = Text(b, 17, "GameFontNormal")
+    b.text:SetPoint("CENTER")
+    b:SetScript("OnClick", function(self)
+        if self.go then self.go() end
+    end)
+    tabParts[i] = b
+    return b
+end
 
 -- (the chips: the budget, whom it shops for, and what the search keeps)
 local chips = CreateFrame("Frame", nil, frame)
@@ -214,15 +233,16 @@ local function EditAction(action, repeats)
 end
 local function EditLegend()
     local e = edit
-    local G = function(k) return Glyph(k, 22) end
-    local parts = {
-        G("PADDUP") .. G("PADDDOWN") .. " Change", G("PADDLEFT") .. G("PADDRIGHT") .. " Coin",
-        G("PADLSHOULDER") .. G("PADRSHOULDER") .. " By 10", G("PAD1") .. " Set",
+    local H = P.Hint
+    local list = {
+        H({ "PADDUP" }, "More", "up"), H({ "PADDDOWN" }, "Less", "down"),
+        H({ "PADDLEFT" }, "Coin", "left"), H({ "PADDRIGHT" }, "Coin", "right"),
+        H({ "PADRSHOULDER" }, "+10", "tabNext"), H({ "PADLSHOULDER" }, "-10", "tabPrev"), H({ "PAD1" }, "Set", "A"),
     }
-    if e.o.x then parts[#parts + 1] = G("PAD3") .. " " .. e.o.x[1] end
-    if e.o.y then parts[#parts + 1] = G("PAD4") .. " " .. e.o.y[1] end
-    parts[#parts + 1] = G("PAD2") .. " Cancel"
-    return table.concat(parts, "   ")
+    if e.o.x then list[#list + 1] = H({ "PAD3" }, e.o.x[1], "X") end
+    if e.o.y then list[#list + 1] = H({ "PAD4" }, e.o.y[1], "Y") end
+    list[#list + 1] = H({ "PAD2" }, "Cancel", "B")
+    return list
 end
 
 -- (the budget: its boxes, then what it is)
@@ -246,16 +266,30 @@ budgetBoxes.onType = function(v)
     P.Render()
 end
 P.budgetBoxes = budgetBoxes
+-- (the budget's words: a click opens its editor, as Y does)
+local budgetClick = CreateFrame("Button", nil, chips)
+budgetClick:SetPoint("TOPLEFT", budgetText, "TOPLEFT")
+budgetClick:SetPoint("BOTTOMRIGHT", budgetText, "BOTTOMRIGHT")
+budgetClick:SetScript("OnClick", function() if P.Click then P.Click("Y") end end)
 local profileText = Text(chips, 14)
 profileText:SetPoint("TOPLEFT", budgetLabel, "BOTTOMLEFT", 0, -12)
 profileText:SetPoint("RIGHT", -2, 0)
 profileText:SetJustifyH("LEFT")
+-- (a click on who it's for: the next character, as View does)
+local profileClick = CreateFrame("Button", nil, chips)
+profileClick:SetPoint("TOPLEFT", profileText, "TOPLEFT")
+profileClick:SetPoint("BOTTOMRIGHT", profileText, "BOTTOMRIGHT")
+profileClick:SetScript("OnClick", function() if P.Click then P.Click("BACK") end end)
 local summaryText = Text(chips, 13)
 summaryText:SetPoint("TOPLEFT", profileText, "BOTTOMLEFT", 0, -5)
 summaryText:SetPoint("RIGHT", -2, 0)
 summaryText:SetJustifyH("LEFT")
 summaryText:SetWordWrap(false)
 summaryText:SetTextColor(GREY[1], GREY[2], GREY[3])
+local summaryClick = CreateFrame("Button", nil, chips)
+summaryClick:SetPoint("TOPLEFT", summaryText, "TOPLEFT")
+summaryClick:SetPoint("BOTTOMRIGHT", summaryText, "BOTTOMRIGHT")
+summaryClick:SetScript("OnClick", function() if P.Click then P.Click("L3") end end)
 
 local list = NewFrame("Frame", nil, frame, "InsetFrameTemplate")
 -- (a tab's own pane on the right, for what the focused row needs: Sell's
@@ -314,6 +348,12 @@ colHead.line:SetPoint("BOTTOMRIGHT")
 colHead.cells = {}
 colHead:Hide()
 
+-- (the mouse wheel moves through the list)
+list:EnableMouseWheel(true)
+list:SetScript("OnMouseWheel", function(_, delta)
+    if P.Click then P.Click(delta > 0 and "up" or "down") end
+end)
+
 local foot = CreateFrame("Frame", nil, frame)
 foot:SetAllPoints()
 foot:SetFrameLevel(frame:GetFrameLevel() + 5)
@@ -336,6 +376,69 @@ legend:SetJustifyH("LEFT")
 legend:SetWordWrap(true)
 
 ---------------------------------------------------------------------------
+-- The action bar: each pad action also a button for the mouse (the
+-- buttons' glyphs say which pad button does the same). A tab's Legend()
+-- returns { P.Hint({ "PAD1" }, "Check price", "A"), ... }; a click does
+-- what the press does (a buy or a post too: a click is a press)
+---------------------------------------------------------------------------
+function P.Hint(keys, label, action) return { keys = keys, label = label, action = action } end
+local bar = CreateFrame("Frame", nil, foot)
+bar:SetPoint("BOTTOMLEFT", PAD, 6)
+bar:SetPoint("BOTTOMRIGHT", -PAD, 6)
+bar:SetHeight(62)
+local barButtons = {}
+local function BarButton(i)
+    local b = barButtons[i]
+    if b then return b end
+    b = CreateFrame("Button", nil, bar)
+    b:SetHeight(28)
+    b:RegisterForClicks("LeftButtonUp")
+    b.bg = b:CreateTexture(nil, "BACKGROUND")
+    b.bg:SetAllPoints()
+    b.bg:SetColorTexture(1, 1, 1, 0.07)
+    b.hl = b:CreateTexture(nil, "HIGHLIGHT")
+    b.hl:SetAllPoints()
+    b.hl:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.25)
+    b.text = Text(b, 14)
+    b.text:SetPoint("CENTER")
+    b:SetScript("OnClick", function(self)
+        PlaySound(SOUNDKIT and SOUNDKIT.U_CHAT_SCROLL_BUTTON or 1115)
+        if P.Click then P.Click(self.action) end
+    end)
+    barButtons[i] = b
+    return b
+end
+local function DrawBar(entries)
+    for _, b in ipairs(barButtons) do b:Hide() end
+    if type(entries) ~= "table" then
+        legend:SetText(entries or "")
+        legend:Show()
+        return
+    end
+    legend:SetText("")
+    local width = bar:GetWidth()
+    if not width or width <= 0 then width = W - PAD * 2 end
+    local x, y = 0, 0
+    for i, e in ipairs(entries) do
+        local b = BarButton(i)
+        local glyphs = ""
+        for _, k in ipairs(e.keys or {}) do glyphs = glyphs .. Glyph(k, 22) end
+        b.text:SetText(glyphs .. (glyphs ~= "" and " " or "") .. e.label)
+        local w = (b.text:GetStringWidth() or 80)
+        if not IMF.Number(w) or w <= 0 then w = 80 end
+        w = w + 16
+        if x > 0 and x + w > width then x, y = 0, y + 31 end
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", bar, "TOPLEFT", x, -y)
+        b:SetWidth(w)
+        b.action = e.action
+        b:Show()
+        x = x + w + 6
+    end
+end
+P.barButtons = barButtons
+
+---------------------------------------------------------------------------
 -- Rows
 ---------------------------------------------------------------------------
 -- Two layouts: a table (the tab gives Columns(); a row gives cols = {key =
@@ -347,7 +450,7 @@ local function Row(i)
     if r then return r end
     r = CreateFrame("Button", nil, list)
     r:SetHeight(ROW_H)
-    r:RegisterForClicks("AnyUp")
+    r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     r.bg = r:CreateTexture(nil, "BACKGROUND")
     r.bg:SetAllPoints()
     r.bg:SetColorTexture(1, 1, 1, 0)
@@ -420,7 +523,11 @@ local function Row(i)
     r.hold:SetHeight(3)
     r.hold:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.9)
     r.hold:Hide()
-    r:SetScript("OnClick", function(self) P.Focus(self.index); P.Act("A") end)
+    -- (a click: what A does on it; right-click on a filter: back one)
+    r:SetScript("OnClick", function(self, button)
+        P.Focus(self.index, true)
+        if button == "RightButton" then P.Act("left") else P.Act("A") end
+    end)
     r:SetScript("OnEnter", function(self) P.Focus(self.index, true, true) end)
     r:SetScript("OnLeave", function() P.mouseTip = false; P.Tooltip() end)
     pool[i] = r
@@ -618,7 +725,30 @@ function P.Render()
             parts[#parts + 1] = "|cff999999" .. t.name .. "|r"
         end
     end
-    tabText:SetText(Glyph("PADLSHOULDER", 28) .. "   " .. table.concat(parts, "     ") .. "   " .. Glyph("PADRSHOULDER", 28))
+    tabText:SetText("")
+    local pieces = { { Glyph("PADLSHOULDER", 28), function() P.Click("tabPrev") end } }
+    for i, part in ipairs(parts) do pieces[#pieces + 1] = { part, function() P.SetTab(i) end } end
+    pieces[#pieces + 1] = { Glyph("PADRSHOULDER", 28), function() P.Click("tabNext") end }
+    local total, widths = 0, {}
+    for i, piece in ipairs(pieces) do
+        local b = TabPart(i)
+        b.text:SetText(piece[1])
+        local w = b.text:GetStringWidth()
+        if not IMF.Number(w) or w <= 0 then w = 60 end
+        widths[i] = w + 18
+        total = total + widths[i]
+        b.go = piece[2]
+    end
+    local x = -total / 2
+    for i = 1, #pieces do
+        local b = tabParts[i]
+        b:ClearAllPoints()
+        b:SetPoint("LEFT", tabsLine, "CENTER", x, 0)
+        b:SetWidth(widths[i])
+        b:Show()
+        x = x + widths[i]
+    end
+    for i = #pieces + 1, #tabParts do tabParts[i]:Hide() end
     -- chips
     local budget, words = SG.Budget()
     local showBudget = tab.budget ~= false
@@ -833,7 +963,7 @@ function P.Render()
     end
     detail:SetText(d or "")
     status:SetText(state.message or (tab.Status and tab.Status()) or "")
-    legend:SetText(edit and EditLegend() or (tab.Legend and tab.Legend()) or "")
+    DrawBar(edit and EditLegend() or (tab.Legend and tab.Legend()) or "")
     if tab.paneWidth and tab.DrawPane then
         local ok, err = pcall(tab.DrawPane, P.Focused())
         if not ok and IMF.LogError then IMF.LogError("Signet pane", err) end
@@ -1079,6 +1209,17 @@ local function Do(action, repeats)
     else
         P.Act(action)
     end
+end
+
+-- (a mouse click on any of Signet's buttons: what the pad's press does;
+-- "hold" is the held A, a buy or a post)
+function P.Click(action)
+    if not action then return end
+    if action == "hold" then
+        if not edit then P.Act("hold") end
+        return
+    end
+    Do(action)
 end
 
 repeater:SetScript("OnUpdate", function()
