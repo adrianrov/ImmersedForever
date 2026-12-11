@@ -3,6 +3,11 @@
 From 1.0.0 the whole suite (the core and every component) has one version and one release.
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
+## 1.9.1
+- Signet **scans the auction house as it opens** when the last full scan was 15 minutes ago or more (the game's limit), as Auctionator's option does: every listing's price into its book. A setting, on by default.
+- A **Scan auction house** button at the top right of every tab, with the last scan's age and when the next is allowed under it.
+- **Spec buttons** on the "For" line: a button for each talent tree of the character's class, the one scoring lit; a click picks it (Pawn's scale follows). The filters (L3) still have it for the pad.
+
 ## 1.9.0
 - **Signet works with the mouse too.** The hints along the bottom are buttons now: each does what its pad button does (a click on "Hold: Buy" or "Hold: Post" buys or posts; on Consumables the first click asks the price, the next buys). The tab names, LB and RB are clickable; a click on a row does what A does (right-click on a filter goes back one); the mouse wheel moves through the list; the budget's words open its editor, "For" switches the character, the summary line opens the filters; on Sell the duration chips, the quantity and the preset are clickable. The pad stays the main way; the mouse is there when it's quicker.
 - **Sell lists everything you can sell**: what's worth selling here, what has no price yet, and everything else the auction house takes, in its own section (switched on once).

@@ -62,6 +62,8 @@ function SG.Options(root, rootLayout)
         { "5%", "5%" }, { "0", "Nothing (match it)" } }, "Under the lowest anyone else asks; never under your own.")
     Dropdown(cat, "signet", "sellQty", "How many to post", { { "all", "All you carry" }, { "stack", "A stack" }, { "one", "One" } },
         "X in the panel changes it for one sale.")
+    Checkbox(cat, "signet", "autoFullScan", "Scan the auction house when it opens",
+        "Every listing's price, when the last full scan was 15 minutes ago or more (the game's limit).")
     Checkbox(cat, "signet", "vendorFloor", "Never under what a vendor pays", "After the auction house's 5% cut.")
     Checkbox(cat, "signet", "noPrice", "List what has no price yet", "Items no price source has seen.")
     Checkbox(cat, "signet", "sellOthers", "List everything else you could sell", "Items a vendor would take too.")

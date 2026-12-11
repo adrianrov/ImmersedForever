@@ -88,6 +88,49 @@ tabsLine:SetPoint("TOPRIGHT", -PAD, -8)
 tabsLine:SetHeight(28)
 local tabText = Text(tabsLine, 17, "GameFontNormal")
 tabText:SetPoint("CENTER")
+-- (the full scan: a button on the right, its age on the left, on every tab)
+local scanButton = CreateFrame("Button", nil, tabsLine)
+scanButton:SetSize(150, 24)
+scanButton:SetPoint("RIGHT", tabsLine, "RIGHT", 0, 0)
+scanButton:RegisterForClicks("LeftButtonUp")
+scanButton.edge = scanButton:CreateTexture(nil, "BACKGROUND")
+scanButton.edge:SetAllPoints()
+scanButton.edge:SetColorTexture(0.75, 0.15, 0.1, 1)
+scanButton.fill = scanButton:CreateTexture(nil, "BORDER")
+scanButton.fill:SetPoint("TOPLEFT", 1, -1)
+scanButton.fill:SetPoint("BOTTOMRIGHT", -1, 1)
+scanButton.fill:SetColorTexture(0.42, 0.06, 0.04, 1)
+scanButton.hl = scanButton:CreateTexture(nil, "HIGHLIGHT")
+scanButton.hl:SetAllPoints()
+scanButton.hl:SetColorTexture(1, 0.8, 0.4, 0.2)
+scanButton.text = Text(scanButton, 13)
+scanButton.text:SetPoint("CENTER")
+scanButton.text:SetText("Scan auction house")
+scanButton:SetScript("OnClick", function()
+    local ok, why = SG.Market.FullScan()
+    if P.Banner then P.Banner(ok and "info" or "warn", ok and "Reading every listing's price..." or why) end
+end)
+local scanText = Text(tabsLine, 12)
+scanText:SetPoint("TOPRIGHT", scanButton, "BOTTOMRIGHT", 0, -4)
+scanText:SetJustifyH("RIGHT")
+scanText:SetTextColor(0.7, 0.7, 0.7)
+local function Ago(sec)
+    if sec < 60 then return "just now" end
+    if sec < 3600 then return math.floor(sec / 60) .. " min ago" end
+    if sec < 86400 then return math.floor(sec / 3600) .. " h ago" end
+    return math.floor(sec / 86400) .. " days ago"
+end
+local function ScanLine()
+    local full = SG.Market.full
+    if full and full.state == "reading" then return ("Reading prices %d%%"):format(math.floor(full.done / math.max(1, full.total) * 100)) end
+    if full and full.state == "asking" then return "Scanning..." end
+    local _, last = IMF.Prices.Count()
+    local own = IMF.DB("signet").lastFullScan
+    last = math.max(last or 0, own or 0)
+    if last == 0 then return "No full scan yet" end
+    local wait = SG.Market.FullScanWait()
+    return ("Last scan %s%s"):format(Ago(time() - last), wait > 0 and (" · next in " .. math.ceil(wait / 60) .. " min") or "")
+end
 -- (each part of the tabs line a button: LB, each tab, RB)
 local tabParts = {}
 local function TabPart(i)
@@ -273,8 +316,64 @@ budgetClick:SetPoint("BOTTOMRIGHT", budgetText, "BOTTOMRIGHT")
 budgetClick:SetScript("OnClick", function() if P.Click then P.Click("Y") end end)
 local profileText = Text(chips, 14)
 profileText:SetPoint("TOPLEFT", budgetLabel, "BOTTOMLEFT", 0, -12)
-profileText:SetPoint("RIGHT", -2, 0)
 profileText:SetJustifyH("LEFT")
+profileText:SetWordWrap(false)
+-- (the talent trees: a button each, the one scoring lit; a click picks it)
+local specButtons = {}
+local function SpecButton(i)
+    local b = specButtons[i]
+    if b then return b end
+    b = CreateFrame("Button", nil, chips)
+    b:SetHeight(22)
+    b:RegisterForClicks("LeftButtonUp")
+    b.edge = b:CreateTexture(nil, "BACKGROUND")
+    b.edge:SetAllPoints()
+    b.fill = b:CreateTexture(nil, "BORDER")
+    b.fill:SetPoint("TOPLEFT", 1, -1)
+    b.fill:SetPoint("BOTTOMRIGHT", -1, 1)
+    b.hl = b:CreateTexture(nil, "HIGHLIGHT")
+    b.hl:SetAllPoints()
+    b.hl:SetColorTexture(1, 0.8, 0.4, 0.2)
+    b.text = Text(b, 12)
+    b.text:SetPoint("CENTER")
+    b:SetScript("OnClick", function(self)
+        local pr = SG.Profile()
+        local s = IMF.DB("signet")
+        s.trees = s.trees or {}
+        s.trees[pr.key] = self.tree
+        PlaySound(SOUNDKIT and SOUNDKIT.U_CHAT_SCROLL_BUTTON or 1115)
+        P.Render()
+    end)
+    specButtons[i] = b
+    return b
+end
+local function DrawSpecs(pr)
+    local trees = SG.TREES[pr.profile.class or ""]
+    local cur = pr.profile.tree
+    local prev = profileText
+    for i, b in ipairs(specButtons) do b:Hide() end
+    if not trees then return end
+    for i, name in ipairs(trees) do
+        local b = SpecButton(i)
+        b.tree = i
+        b.text:SetText(name)
+        local w = b.text:GetStringWidth()
+        b:SetWidth((IMF.Number(w) and w > 0 and w or 70) + 18)
+        b:ClearAllPoints()
+        b:SetPoint("LEFT", prev, "RIGHT", i == 1 and 12 or 4, 0)
+        if i == cur then
+            b.edge:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 1)
+            b.fill:SetColorTexture(0.45, 0.08, 0.05, 1)
+            b.text:SetTextColor(1, 0.95, 0.8)
+        else
+            b.edge:SetColorTexture(0.45, 0.4, 0.3, 1)
+            b.fill:SetColorTexture(0.12, 0.08, 0.06, 1)
+            b.text:SetTextColor(0.75, 0.75, 0.75)
+        end
+        b:Show()
+        prev = b
+    end
+end
 -- (a click on who it's for: the next character, as View does)
 local profileClick = CreateFrame("Button", nil, chips)
 profileClick:SetPoint("TOPLEFT", profileText, "TOPLEFT")
@@ -306,7 +405,7 @@ local function PlaceList(tab)
     local above = noChips and tabsLine or chips
     local w = tab and tab.paneWidth
     list:ClearAllPoints()
-    list:SetPoint("TOPLEFT", above, "BOTTOMLEFT", -4, noChips and -8 or -4)
+    list:SetPoint("TOPLEFT", above, "BOTTOMLEFT", -4, noChips and -22 or -4)
     list:SetPoint("BOTTOM", frame, "BOTTOM", 0, 112)
     if w then
         list:SetPoint("RIGHT", frame, "RIGHT", -(PAD + w + 8), 0)
@@ -726,6 +825,9 @@ function P.Render()
         end
     end
     tabText:SetText("")
+    scanText:SetText(ScanLine())
+    local busy = SG.Market.full and SG.Market.full.state ~= "idle"
+    scanButton:SetAlpha((busy or SG.Market.FullScanWait() > 0) and 0.55 or 1)
     local pieces = { { Glyph("PADLSHOULDER", 28), function() P.Click("tabPrev") end } }
     for i, part in ipairs(parts) do pieces[#pieces + 1] = { part, function() P.SetTab(i) end } end
     pieces[#pieces + 1] = { Glyph("PADRSHOULDER", 28), function() P.Click("tabNext") end }
@@ -774,11 +876,12 @@ function P.Render()
             end
             scored = " · Pawn: " .. label
         end
-        profileText:SetText(("For: %s%s   %s Who   %s Tree, scale"):format(pr.label, scored, Glyph("PADBACK", 24),
-            Glyph("PADLSTICK", 24)))
+        profileText:SetText(("For: %s%s   %s"):format(pr.label:gsub(" %(.*%)$", ""), scored, Glyph("PADBACK", 24)))
+        DrawSpecs(pr)
         profileText:Show()
     else
         profileText:Hide()
+        for _, b in ipairs(specButtons) do b:Hide() end
     end
     summaryText:SetText(tab.Summary and tab.Summary() or "")
     PlaceList(tab)
@@ -1520,6 +1623,17 @@ SG.Market.Listen(function(event)
             if not s.enabled then return end
             if Tabbed() then MakeTab() elseif tabButton then tabButton:Hide() end
             if s.openWithAH then P.Open() end
+        end)
+        -- (a full scan as the window opens, when the last was 15 minutes
+        -- ago or more: a setting, on by default, as Auctionator's)
+        C_Timer.After(1.5, function()
+            local s = IMF.DB("signet")
+            if s.enabled and s.autoFullScan ~= false and SG.Market.IsOpen() and SG.Market.FullScanWait() == 0 then
+                local ok = SG.Market.FullScan(function(n)
+                    if P.Banner and frame:IsShown() then P.Banner("ok", ("Prices read: %d listings."):format(n)) end
+                end)
+                if ok and frame:IsShown() then P.Render() end
+            end
         end)
         C_Timer.After(0.2, Opener)
     elseif event == "AUCTION_HOUSE_CLOSED" then

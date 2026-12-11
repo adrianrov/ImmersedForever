@@ -34,7 +34,7 @@ IMF.RegisterDefaults({
         -- selling: how far under the lowest ("1c", "1s", "1%", "5%", "0"),
         -- the price it starts from, how many, never under a vendor's, more
         undercutBy = "1%", pricing = "undercut", sellQty = "all", vendorFloor = true, sellOthers = true,
-        tooltip = true, lastPrices = {},
+        tooltip = true, lastPrices = {}, autoFullScan = true,
         chars = {},
     },
 })

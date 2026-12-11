@@ -176,6 +176,7 @@ local function Rescore(key)
     sc.results = out
     sc.waiting = waiting
     sc.scale = p.pawn or ""
+    sc.tree = p.tree or 0
 end
 
 function T.Scan()
@@ -549,7 +550,7 @@ function T.Rows()
     end
     -- (scored with another scale than now: Pawn's pick changed, Pawn came
     -- or went)
-    if sc.scale ~= nil and sc.scale ~= (p.pawn or "") then Rescore(key) end
+    if sc.scale ~= nil and (sc.scale ~= (p.pawn or "") or sc.tree ~= (p.tree or 0)) then Rescore(key) end
     local budget = SG.Budget()
     local groups = Groups(sc.results, budget)
     local rows = {}
