@@ -11,11 +11,11 @@
 -- scans have seen), your last price for the item, or three times what a
 -- vendor pays when nothing's known; never under what a vendor pays (after
 -- the cut), a setting. Nothing posts before the live prices are in.
--- The pad: up / down the item, left / right the price (held: faster), A the
--- price in the boxes, A held posts (released when the bar's full: the game
--- wants a press for it), X the quantity, Y the preset, LT / RT the duration,
--- R3 a full scan of every price (one each 15 minutes), B back to the game's
--- tabs.
+-- The pad (Signet's one layout): up / down the item, LT / RT a page, left /
+-- right the price (held: faster), X the price in the boxes, Y the preset, A
+-- Post... (the confirm window: left / right the quantity, LT / RT the
+-- duration, A posts), View the tooltip, R3 a full scan of every price (one
+-- each 15 minutes), B back to the game's tabs.
 -- (ideas from Improved Forever's sell window, MIT: presets, your last price,
 -- the vendor floor, the search on landing; our own code)
 local IMF = ImmersedForever
@@ -23,7 +23,7 @@ local SG = IMF.Signet
 local M, P = SG.Market, SG.Panel
 local T = { name = "Sell", chips = false, budget = false, paneWidth = 380,
     tipKey = "sellTooltip", tipDefault = false, noCompare = true,
-    keys = { left = true, right = true, groupPrev = true, groupNext = true } }
+    keys = { left = true, right = true } }
 SG.Sell = T
 
 local CUT = 0.95
@@ -403,7 +403,6 @@ function T.Rows()
                         .. SG.Money(unit) .. "|r") or "?",
                     sub = sale and sale.searchedAt and (Lowest(sale) and ("lowest " .. SG.Money((Lowest(sale)))) or "none listed")
                         or (n == 2 and "no price yet" or nil),
-                    hold = true,
                 }
             end
         end
@@ -567,8 +566,8 @@ function T.DrawPane(row)
         SG.Money(it.each or 0), SG.Money(MinEach(it, qty)), WhyHere(it)))
     -- quantity
     local steps = { "one", math.min(it.stack, it.total) > 1 and "a stack" or nil, it.total > 1 and "all" or nil }
-    W.qty:SetText(("%d   |cffaaaaaa%s %s|r"):format(qty, Glyph("PAD3", 20),
-        it.total > 1 and "One / a stack / all" or ""))
+    W.qty:SetText(("%d   |cffaaaaaa%s|r"):format(qty,
+        it.total > 1 and ("one / a stack / all in " .. Glyph("PAD1", 18) .. " Post") or ""))
     -- price
     W.price:Show()
     if not (P.editing() and P.editing().boxes == W.price) then W.price:Set(sale.unit or 0) end
@@ -641,7 +640,7 @@ function T.DrawPane(row)
 end
 
 ---------------------------------------------------------------------------
--- Posting (held A: the release is the press the game wants)
+-- Posting (A, then A in the confirm window: a press, as the game wants)
 ---------------------------------------------------------------------------
 local posting
 local Post
@@ -649,7 +648,7 @@ Post = function(it)
     local sale = Sale(it)
     if not sale.searchedAt and not sale.touched then
         Search(it)
-        return P.Banner("warn", "Checking what's listed now first. Hold " .. Glyph("PAD1", 20) .. " again once it's in.")
+        return P.Banner("warn", "Checking what's listed now first. Press " .. Glyph("PAD1", 20) .. " again once it's in.")
     end
     if not sale.unit then return P.Banner("fail", "Not posted: it has no price yet. Set one first.") end
     local loc = Location(it.bag, it.slot)
@@ -698,6 +697,17 @@ local function PostLines(it, sale)
     if others then table.insert(lines, 3, { "Lowest listed", SG.Money(others), { 0.75, 0.75, 0.75 } }) end
     return lines
 end
+-- (the quantity's steps: one, a stack, all)
+local function QtyStep(it, sale, dir)
+    local steps = { 1 }
+    for _, n in ipairs({ math.min(it.stack, it.total), it.total }) do
+        if n > steps[#steps] then steps[#steps + 1] = n end
+    end
+    local at = 1
+    for i, n in ipairs(steps) do if n <= Qty(it, sale) then at = i end end
+    sale.qty = steps[math.max(1, math.min(#steps, at + dir))]
+end
+
 local function OpenPost(it)
     local sale = Sale(it)
     local function show(o)
@@ -706,8 +716,19 @@ local function OpenPost(it)
         o.ready = sale.unit ~= nil and (sale.searchedAt ~= nil or sale.touched)
         return o
     end
-    local o = show({ icon = it.icon, name = it.name, color = QualityColor(it.quality), okText = "Post",
-        wait = "Checking what's listed now...", onOK = function() Post(it) end })
+    local o
+    -- (the window's own keys: left / right the quantity, LT / RT the duration)
+    local function changed() sale.confirm = nil; P.ConfirmUpdate(show(o)); P.Render() end
+    local keys = {
+        left = function() QtyStep(it, sale, -1); changed() end,
+        right = function() QtyStep(it, sale, 1); changed() end,
+        groupPrev = function() S().duration = math.max(1, Duration() - 1); changed() end,
+        groupNext = function() S().duration = math.min(3, Duration() + 1); changed() end,
+    }
+    o = show({ icon = it.icon, name = it.name, color = QualityColor(it.quality), okText = "Post",
+        wait = "Checking what's listed now...", onOK = function() Post(it) end, keys = keys,
+        hint = ("%s%s quantity   %s%s duration"):format(Glyph("PADDLEFT", 18), Glyph("PADDRIGHT", 18),
+            Glyph("PADLTRIGGER", 18), Glyph("PADRTRIGGER", 18)) })
     P.Confirm(o)
     if not sale.searchedAt and not sale.touched then
         sale.waiting = function() if P.Confirming() == o then P.ConfirmUpdate(show(o)) end end
@@ -752,23 +773,15 @@ function T.Act(row, action, repeats)
         end)
         return P.Banner(ok and "info" or "warn", ok and "Reading every listing's price..." or why)
     end
-    -- (View: the item's tooltip, on and off; off by default here)
-    if action == "BACK" then return P.ToggleTip() end
     local it = row and row.item
-    if action == "groupPrev" or action == "groupNext" then
-        s.duration = math.max(1, math.min(3, Duration() + (action == "groupPrev" and -1 or 1)))
-        PlaySound(SOUNDKIT and SOUNDKIT.U_CHAT_SCROLL_BUTTON or 1115)
-        if it then Sale(it).confirm = nil end
-        return
-    end
     if not it then return end
     local sale = Sale(it)
-    if action == "A" then
+    if action == "X" then
         -- (the price in the boxes, with the pad or the keyboard)
         P.EditMoney(W.price, sale.unit or 0, {
             done = function(v) sale.unit, sale.touched, sale.confirm = math.max(1, v), true, nil end,
         })
-    elseif action == "hold" then
+    elseif action == "A" or action == "hold" then
         OpenPost(it)
     elseif action == "left" or action == "right" then
         if not sale.unit then return end
@@ -776,15 +789,6 @@ function T.Act(row, action, repeats)
         local step = Step(sale.unit) * mult
         sale.unit = Round(math.max(1, sale.unit + (action == "right" and step or -step)))
         sale.touched, sale.confirm = true, nil
-    elseif action == "X" then
-        local steps = { 1 }
-        for _, n in ipairs({ math.min(it.stack, it.total), it.total }) do
-            if n > steps[#steps] then steps[#steps + 1] = n end
-        end
-        local at = 1
-        for i, n in ipairs(steps) do if n <= Qty(it, sale) then at = i end end
-        sale.qty = steps[at % #steps + 1]
-        sale.confirm = nil
     elseif action == "Y" then
         local prices = PresetPrices(it, sale)
         local have = {}
@@ -819,9 +823,9 @@ end
 
 function T.Legend()
     local H = P.Hint
-    return { H({ "PAD1" }, "Set price", "A"), H({ "PAD1" }, "Hold: Post...", "hold"), H({ "PAD3" }, "Quantity", "X"),
-        H({ "PAD4" }, "Preset", "Y"), H({ "PADDLEFT" }, "-", "left"), H({ "PADDRIGHT" }, "+", "right"),
-        H({ "PADLTRIGGER" }, "Shorter", "groupPrev"), H({ "PADRTRIGGER" }, "Longer", "groupNext"),
+    return { H({ "PAD1" }, "Post...", "A"), H({ "PAD3" }, "Set price", "X"), H({ "PAD4" }, "Preset", "Y"),
+        H({ "PADDLEFT" }, "-", "left"), H({ "PADDRIGHT" }, "+", "right"),
+        H({ "PADLTRIGGER" }, "Page", "groupPrev"), H({ "PADRTRIGGER" }, "Page", "groupNext"),
         H({ "PADBACK" }, "Tooltip", "BACK"), H({ "PADRSTICK" }, "Scan", "R3"), H({ "PAD2" }, "Back", "B") }
 end
 
