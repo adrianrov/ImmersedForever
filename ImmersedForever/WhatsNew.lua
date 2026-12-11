@@ -18,6 +18,8 @@ N.entries = {
             "Any setting not at its default has a dot beside it, and so does its page in the list on the left. The tip under the list says what the default is." },
         { "X puts the picked setting back to its default",
             "One press, one setting. With the mouse, click the dot; on a keyboard, Delete or Backspace." },
+        { "Banners when food or an elixir runs out (Lens)",
+            "A small one a minute before Well Fed, an elixir or a flask runs out, a full one when it has, with how many more are in your bags. On Lens's Banners page." },
         { "This page, after each update",
             "What changed, opened once the first time you log in after an update. Turn it off at the top of this page; /imf new opens it any time." },
     } },

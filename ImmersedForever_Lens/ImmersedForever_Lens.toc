@@ -13,6 +13,7 @@ Geo.lua
 Gem.lua
 QuestArrow.lua
 Banners.lua
+Upkeep.lua
 Timers.lua
 Compass.lua
 CastBar.lua
