@@ -11,6 +11,11 @@ local Page = O.Page or function(root, name) return Settings.RegisterVerticalLayo
 
 function IMF.Lens.Options(root, rootLayout)
     Header(rootLayout, "Lens, the HUD: turn pieces on and off here; each has its own page below.")
+    -- (the game's window has this button on the page it shares with the core's)
+    if O.Button then
+        O.Button(root, rootLayout, "Move the pieces on screen", "Edit layout", O.EditLayout(),
+            "Every piece as a box: drag with the touchpad, or pick with L1 / R1 and nudge with the D-pad. Also /imf unlock.", true)
+    end
     Checkbox(root, "arrow", "enabled", "Quest arrow", "The gem pointing the way to your focused quest.")
     Checkbox(root, "tracker", "enabled", "Spell tracker", "The game's Cooldown Manager in our look, with alerts.")
     Checkbox(root, "notices", "enabled", "Buff and debuff notices", "A card left of your character for each one you gain.")
@@ -60,7 +65,7 @@ function IMF.Lens.Options(root, rootLayout)
     Checkbox(cat, "tracker", "bars", "Tracked bars")
     Slider(cat, "tracker", "size", "Diamond size", 18, 48, 1)
     Slider(cat, "tracker", "barWidth", "Bar width", 120, 360, 10)
-    Checkbox(cat, "tracker", "dock", "Over the gamepad bar", "Off: placed on its own (/imf unlock, or the sliders).")
+    Checkbox(cat, "tracker", "dock", "Over the gamepad bar", "Off: placed on its own (Edit layout, or the sliders).")
     Slider(cat, "tracker", "dockGap", "Space over the bar", 0, 80, 1)
     Position(cat, layout, "tracker")
     Header(layout, "Alerts, right of your character")
@@ -283,7 +288,7 @@ function IMF.Lens.Options(root, rootLayout)
     Header(layout, "Flair")
     Checkbox(cat, "player", "showPet", "Your pet")
     Dropdown(cat, "player", "petAt", "Your pet goes", { { "corner", "The bottom-left corner" },
-        { "side", "Beside you, on your health line" }, { "below", "Under you" }, { "free", "Where you drag it (Unlock)" } },
+        { "side", "Beside you, on your health line" }, { "below", "Under you" }, { "free", "Where you put it (Edit layout)" } },
         "Nothing of yours moves when it's summoned, wherever it goes.")
     Slider(cat, "player", "petScale", "Your pet's size", 0.6, 2.5, 0.1, "Everything in it, larger or smaller.", 1)
     Slider(cat, "player", "petWidth", "Your pet's width", 140, 420, 10, "Its bars' length.")
@@ -303,7 +308,7 @@ function IMF.Lens.Options(root, rootLayout)
     -- Gamepad bar
     cat, layout = Page(root, "Gamepad bar")
     Checkbox(cat, "bar", "dock", "Dock over the player frame",
-        "Sits centred right over your frame and follows it. Dragging it with /imf unlock undocks it.")
+        "Sits centred right over your frame and follows it. Moving it in Edit layout undocks it.")
     Slider(cat, "bar", "dockGap", "Space over the frame", -40, 60, 1)
     Checkbox(cat, "bar", "hideGame", "Hide the game's gamepad bar", "Ours only shows: the game's still does every press.")
     Header(layout, "Look")

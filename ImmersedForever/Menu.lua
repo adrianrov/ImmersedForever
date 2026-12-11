@@ -118,8 +118,8 @@ end
 -- Change an item: dir -1 / 1 (left / right), 0 (A)
 local function Change(item, dir)
     if item.kind == "button" then
-        if dir == 0 then
-            local ok, err = pcall(item.action)
+        if dir == 0 and item.run then
+            local ok, err = pcall(item.run)
             if not ok then IMF.Print(tostring(err)) end
             PlaySound(SOUNDKIT and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or 856)
         end
@@ -391,12 +391,13 @@ Render = function()
                     local ok, status = pcall(item.status or function() return "" end)
                     status = ok and status or ""
                     r.value:ClearAllPoints()
-                    r.value:SetPoint("RIGHT", r, "RIGHT", -12, 0)
+                    r.value:SetPoint("RIGHT", r, "RIGHT", -16, 0)
                     r.value:SetJustifyH("RIGHT")
                     r.value:SetText(((status ~= "" and ("|cffbbbbbb" .. status .. "|r   ")) or "")
-                        .. IMF.Glyphs.Markup("PAD1", GlyphSize()) .. " " .. (item.button or ""))
+                        .. IMF.Glyphs.Markup("PAD1", GlyphSize()) .. " " .. (item.text or ""))
                 end
-                if item.kind ~= "dropdown" then r.value:SetTextColor(1, 0.82, 0) end
+                if item.kind == "button" then r.value:SetTextColor(ar, ag, ab)
+                elseif item.kind ~= "dropdown" then r.value:SetTextColor(1, 0.82, 0) end
             end
             r:Show()
         else

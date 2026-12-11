@@ -200,17 +200,17 @@ local GROUPS = {
 function D.Page(root)
     local cat, layout = O.Page(root, "Steam Deck")
     O.Header(layout, "The game's own settings for the Deck. A change made here can be put back.")
-    O.Button(layout, "Set up for the Deck", "Set up",
+    O.Button(cat, layout, "Set up for the Deck", "Set up",
         function() D.Apply() end,
         "Changes what differs from the picks below (UI size Readable, controller on, soft targeting Always, auto loot), and says which. Camera speeds stay yours.",
-        function()
+        nil, function()
             local n = #D.Pending()
             return n == 0 and "All set" or (n == 1 and "1 to change" or (n .. " to change"))
         end)
-    O.Button(layout, "Put back the game's settings", "Put back",
+    O.Button(cat, layout, "Put back the game's settings", "Put back",
         function() D.Undo() end,
         "Every setting changed on this page goes back to what it was before the first change here.",
-        function()
+        nil, function()
             local n = D.Saved()
             return n == 0 and "Nothing changed" or (n == 1 and "1 saved" or (n .. " saved"))
         end)

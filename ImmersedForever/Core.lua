@@ -318,11 +318,11 @@ function IMF.Guard(label)
 end
 
 ---------------------------------------------------------------------------
--- Movers: every piece sits at (x, y) from the screen's centre. /imf unlock
--- shows a handle on each to drag with the touchpad; the settings' sliders
--- move them with the controller.
+-- Movers: every piece sits at (x, y) from the screen's centre. The layout
+-- editor (Layout.lua: /imf unlock, the settings' Edit layout) shows a box on
+-- each to drag with the touchpad or nudge with the pad; the settings'
+-- sliders move them too.
 ---------------------------------------------------------------------------
-IMF.movers = {}
 
 function IMF.Place(frame, section)
     local s = IMF.DB(section)
@@ -333,51 +333,7 @@ function IMF.Place(frame, section)
     frame:SetPoint("CENTER", UIParent, "CENTER", (s.x or 0) / scale, (s.y or 0) / scale)
 end
 
-function IMF.Movable(frame, section, label)
-    local h = CreateFrame("Frame", nil, UIParent)
-    h:SetFrameStrata("DIALOG")
-    h:SetAllPoints(frame)
-    h:EnableMouse(true)
-    h:SetMovable(true)
-    h:RegisterForDrag("LeftButton")
-    h:Hide()
-    local bg = h:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints()
-    bg:SetColorTexture(0.2, 0.6, 1, 0.25)
-    local text = IMF.Text(h, IMF.FONT_PLAIN, 12, "OUTLINE")
-    text:SetPoint("CENTER")
-    text:SetText(label)
-    h:SetScript("OnDragStart", function()
-        frame:SetMovable(true)
-        frame:SetClampedToScreen(true)
-        frame:StartMoving()
-    end)
-    h:SetScript("OnDragStop", function()
-        frame:StopMovingOrSizing()
-        local s = IMF.DB(section)
-        local scale = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
-        local cx, cy = frame:GetCenter()
-        local ux, uy = UIParent:GetCenter()
-        s.x = math.floor((cx * scale - ux) + 0.5)
-        s.y = math.floor((cy * scale - uy) + 0.5)
-        if s.dock then s.dock = false end   -- (dragged: it stays where you put it)
-        IMF.Place(frame, section)
-    end)
-    IMF.movers[#IMF.movers + 1] = { handle = h, frame = frame, section = section }
-end
-
-IMF.unlocked = false
-function IMF.SetUnlocked(on)
-    if on and IMF.InCombat() then
-        IMF.Print("Can't unlock in combat.")
-        return
-    end
-    IMF.unlocked = on and true or false
-    for _, m in ipairs(IMF.movers) do m.handle:SetShown(IMF.unlocked) end
-    IMF.ApplyAll()
-    IMF.Print(IMF.unlocked and "Unlocked: drag the blue boxes with the touchpad, then /imf lock."
-        or "Locked.")
-end
+-- IMF.Movable, IMF.SetUnlocked and the editor itself: Layout.lua
 
 ---------------------------------------------------------------------------
 -- /imf
@@ -458,7 +414,7 @@ SlashCmdList.IMMERSEDFOREVER = function(msg)
     else
         if IMF.Options and IMF.Options.Open and IMF.Options.Open() then return end
         IMF.Print("Settings: Options > AddOns > Immersed Forever.")
-        IMF.Print("/imf unlock | lock - move the pieces with the touchpad")
+        IMF.Print("/imf unlock | lock - the layout editor: move the pieces with the touchpad or the pad")
         IMF.Print("/imf reset <" .. Sections() .. " | all>")
         IMF.Print("/imf color <setting> <rrggbb> - any colour you like")
         IMF.Print("/imf components - what's installed, with versions")
