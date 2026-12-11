@@ -204,9 +204,11 @@ function O.Build()
     Dropdown(scat, "services", "prices", "Auction prices", IMF.ProviderChoices("prices"))
     Dropdown(scat, "tooltipPrices", "show", "Prices in item tooltips", { { "auto", "When Auctionator isn't loaded" },
         { "on", "Always" }, { "off", "Never" } }, "What a vendor pays, and the lowest auction price Signet has seen, for one and for the stack.")
-    Dropdown(scat, "tooltipPrices", "crafting", "Crafting cost and profit in tooltips", { { "mine", "For my professions" },
-        { "all", "For every profession" }, { "off", "Never" } },
-        "What an item costs to make from its reagents' auction prices, what it sells for, and the profit after the auction house's 5% cut. On recipes too.")
+    Checkbox(scat, "tooltipPrices", "window", "Crafting cost and profit in the profession window",
+        "Under the picked recipe's reagents: the profit after the auction house's 5% cut, what it costs to make (each reagent at its auction price or what a merchant asks, the cheaper) and what it sells for. The mouse over it lists each reagent.")
+    Dropdown(scat, "tooltipPrices", "crafting", "Crafting cost and profit in item tooltips too", { { "off", "Never" },
+        { "mine", "For my professions" }, { "all", "For every profession" } },
+        "The same sums on a crafted item's tooltip, and on a recipe's for what it teaches.")
     Dropdown(scat, "services", "verdict", "What's junk, what's worth selling", IMF.ProviderChoices("verdict"))
     Header(slayout, "Game data: the game's recipe tables, built in. QuestieDB, when installed, adds quests and where items come from. /imf report for a text to share when something's wrong.")
     -- (each component's tab: its switches on the main game page and its own

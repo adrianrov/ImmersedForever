@@ -389,7 +389,7 @@ IMF.Provide("verdict", "basic", {
 -- chosen source), for one and for the stack under the mouse. "auto" (the
 -- default): only while Auctionator, which shows its own, isn't loaded
 ---------------------------------------------------------------------------
-IMF.RegisterDefaults({ tooltipPrices = { show = "auto", crafting = "mine" } })
+IMF.RegisterDefaults({ tooltipPrices = { show = "auto", crafting = "off", window = true } })
 
 local function Ago(sec)
     if sec < 3600 then return math.max(1, math.floor(sec / 60)) .. " min ago" end
@@ -443,98 +443,13 @@ local function PriceLines(tooltip)
 end
 IMF.PriceLines = PriceLines
 
----------------------------------------------------------------------------
--- Crafting in tooltips: what an item costs to make (its reagents at their
--- usual or lowest auction price, shared over how many the recipe makes), what
--- it sells for, and the profit after the auction house's 5% cut. Also on a
--- recipe, for what it teaches. IMF.Crafting(itemID) -> the sums, or nil.
--- Setting tooltipPrices.crafting: "mine" (my professions' items), "all", "off".
----------------------------------------------------------------------------
-local function LinkOf(id)
-    local ok, _, link = pcall(GetItemInfo, id)
-    return ok and link or nil
-end
-local function AuctionEach(id)
-    local each = Prices.Usual(id) or Prices.Get(id)
-    if each then return each end
-    local from = IMF.Use("prices")
-    local link = LinkOf(id)
-    if link and from and from.key ~= "own" and from.key ~= "vendor" then
-        local ok, v = pcall(from.Auction, link)
-        if ok and IMF.Number(v) and v > 0 then return v end
-    end
-    return nil
-end
-function IMF.Crafting(itemID)
-    local data = IMF.Data and IMF.Data.Recipes
-    local index = IMF.Game and IMF.Game.RecipeIndex and IMF.Game.RecipeIndex()
-    local spell = index and index.makes[itemID]
-    local row = spell and data.recipes[spell]
-    if not row then return nil end
-    local cost, missing, reagents = 0, 0, 0
-    for i = 5, #row, 2 do
-        reagents = reagents + 1
-        local each = AuctionEach(row[i])
-        if each then cost = cost + each * (row[i + 1] or 1) else missing = missing + 1 end
-    end
-    local made = math.max(1, row[3] or 1)
-    local out = { line = row[1], made = made, missing = missing, reagents = reagents }
-    if missing < reagents then out.cost = math.floor(cost / made + 0.5) end
-    out.sells = AuctionEach(itemID)
-    if out.cost and out.sells and missing == 0 then out.profit = math.floor(out.sells * 0.95) - out.cost end
-    return out
-end
-
-local function CraftLines(tooltip)
-    local mode = IMF.DB("tooltipPrices").crafting
-    if mode == false or mode == "off" or IMF.InCombat() then return end
-    if tooltip ~= GameTooltip and tooltip ~= _G.ItemRefTooltip then return end
-    local ok, _, link = pcall(tooltip.GetItem, tooltip)
-    if not ok or type(link) ~= "string" or IMF.Secret(link) then return end
-    local id = Prices.Parse(link)
-    if not id then return end
-    local index = IMF.Game and IMF.Game.RecipeIndex and IMF.Game.RecipeIndex()
-    if not index then return end
-    -- (a recipe: what it teaches)
-    local taught, product = index.teaches[id], id
-    local recipes = IMF.Data.Recipes.recipes
-    if taught and recipes[taught] and recipes[taught][2] ~= 0 then product = recipes[taught][2] end
-    local c = IMF.Crafting(product)
-    if not c or not (c.cost or c.sells) then return end
-    if mode ~= "all" then
-        local mine = IMF.Game.Professions and IMF.Game.Professions() or {}
-        if not mine[c.line] then return end
-    end
-    local title = IMF.Game.SkillName(c.line) or "Crafting"
-    if product ~= id then
-        local name = GetItemInfo(product)
-        title = title .. (name and (": " .. name) or "")
-    end
-    tooltip:AddLine(title .. (c.made > 1 and ("  |cffaaaaaa(makes " .. c.made .. ")|r") or ""), 0.55, 0.8, 1)
-    if c.cost then
-        tooltip:AddDoubleLine("Costs to make", IMF.Money(c.cost) .. (c.missing > 0 and " |cffaaaaaa+ ?|r" or ""),
-            1, 0.82, 0, 1, 1, 1)
-    else
-        tooltip:AddDoubleLine("Costs to make", "|cffaaaaaanot known yet|r", 1, 0.82, 0, 1, 1, 1)
-    end
-    if c.sells then tooltip:AddDoubleLine("Sells for", IMF.Money(c.sells), 1, 0.82, 0, 1, 1, 1) end
-    if c.profit then
-        local up = c.profit >= 0
-        tooltip:AddDoubleLine("Profit", (up and "+" or "-") .. IMF.Money(math.abs(c.profit)),
-            1, 0.82, 0, up and 0.35 or 1, up and 1 or 0.35, up and 0.45 or 0.35)
-    elseif c.missing > 0 then
-        tooltip:AddLine(("%d of %d reagents not priced yet"):format(c.missing, c.reagents), 0.6, 0.6, 0.6)
-    end
-    tooltip:Show()
-end
-IMF.CraftLines = CraftLines
 
 IMF.OnLogin(function()
     local proc = _G.TooltipDataProcessor
     local kind = Enum and Enum.TooltipDataType and Enum.TooltipDataType.Item
     if proc and proc.AddTooltipPostCall and kind then
-        proc.AddTooltipPostCall(kind, function(tooltip) pcall(PriceLines, tooltip); pcall(CraftLines, tooltip) end)
+        proc.AddTooltipPostCall(kind, function(tooltip) pcall(PriceLines, tooltip); if IMF.CraftLines then pcall(IMF.CraftLines, tooltip) end end)
     elseif GameTooltip and GameTooltip.HookScript then
-        GameTooltip:HookScript("OnTooltipSetItem", function(tooltip) pcall(PriceLines, tooltip); pcall(CraftLines, tooltip) end)
+        GameTooltip:HookScript("OnTooltipSetItem", function(tooltip) pcall(PriceLines, tooltip); if IMF.CraftLines then pcall(IMF.CraftLines, tooltip) end end)
     end
 end)

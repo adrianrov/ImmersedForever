@@ -2,7 +2,7 @@
 ## Title: Immersed Forever: Satchel
 ## Notes: Additions to the game's own bags, built for the controller: upgrade arrows (from Pawn or its own scoring), smart junk you can mark from the pad, quest items protected, clean-up on a stick press, junk sold and gear repaired at merchants, and a helper that picks what to throw away when your bags fill up.
 ## Author: adrianrov
-## Version: 1.11.0
+## Version: 1.11.1
 ## Dependencies: ImmersedForever
 ## OptionalDeps: ImmersedForever_Lens, Pawn, Auctionator
 ## SavedVariablesPerCharacter: ImmersedForeverSatchelChar

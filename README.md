@@ -143,8 +143,9 @@ for, R3 to search again, B to close the auction house.
   plus the deposit, after the cut) and a warning under it.
 - **Price history**: each day's lowest and market price for 30 days; the **usual price** is the
   middle one of the last 14 days. Sell shows it with a bar a day.
-- **In item tooltips** (the core): vendor and auction prices, the usual price, and for crafted
-  items what they **cost to make**, what they sell for and the **profit** after the 5% cut.
+- **In item tooltips** (the core): vendor and auction prices and the usual price.
+- **In the profession window** (the core): on the picked recipe, what it **costs to make**, what
+  it sells for and the **profit** after the 5% cut (in item tooltips too, if you want).
 - **Budget**: gold, silver and copper boxes, filled with what you carry; Y edits it with the pad.
 - **B** leaves Signet for the game's own tab (the window stays open); **View** brings it back.
 - Signet's own searches are small ones; its full price scan (R3 on Sell) is the game's, once every

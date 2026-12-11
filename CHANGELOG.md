@@ -3,6 +3,11 @@
 From 1.0.0 the whole suite (the core and every component) has one version and one release.
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
+## 1.11.1
+- **Crafting cost and profit moved to the profession window**, where Auctionator shows them: on the recipe you pick, a box under its reagents with the profit after the auction house's 5% cut (green or red), what it costs to make and what it sells for; the mouse over it lists each reagent with its price and where it's from. A setting on the core's Sources page.
+- Reagents a merchant sells (thread, vials, flux...) are priced at what the merchant asks, remembered at every merchant you visit, when that's cheaper than the auction house.
+- In item tooltips the crafting lines are now off by default (switched off once for everyone); the Sources page can still show them for your professions or every one.
+
 ## 1.11.0
 - **Crafting cost and profit in item tooltips**, as Auctionator shows them: what an item costs to make (its reagents at their usual or lowest auction price, shared over how many the recipe makes), what it sells for, and the profit after the auction house's 5% cut, green or red. On recipes too, for what they teach. When some reagents have no price yet, the cost is marked "+ ?" and the tooltip says how many. By default for your own professions; the core's Sources page can show every profession, or none.
 - **Price history and a usual price.** Each full scan keeps the day's lowest price and market price (the average of the cheapest quarter of what's listed) for every item, for 30 days; any search updates the day's lowest. The **usual price** is the middle one of the last 14 days, so one silly listing can't move it. Tooltips show "Usually" once there are two days of it; Sell's "usual price" preset and its warnings use it, and the sale pane shows it with a bar for each of the last 14 days' lowest price.
