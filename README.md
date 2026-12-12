@@ -107,13 +107,13 @@ the pad, each button meaning the same thing on every tab:
 | D-pad up / down | Move |
 | L2 / R2 | The previous / next group (slot, kind, category), else a page |
 | D-pad left / right | The row's number: how many (Consumables, Buy), the price (Sell); on Upgrades' overview, the slot's option |
-| A | Open or fold a row, or **Buy... / Post...**: the confirm window, where A does it |
+| A | Open or fold a row, or **Buy... / Post... / Cancel...**: the confirm window, where A does it |
 | B | Back one step (an editor, the filters, an item's listings), then out of Signet |
 | X | Type or set an exact value: a name or a bid (Buy), the price (Sell); Sort on Upgrades |
 | Y | Money: the budget (Upgrades, Consumables, Buy), the price preset (Sell) |
 | View | The item's tooltip, on and off |
 | L3 | Filters and options (on Upgrades, whom it shops for too) |
-| R3 | Search again (on Sell, a full price scan) |
+| R3 | Search again (on Sell, a full price scan; on Auctions, look at your auctions again) |
 
 - **Prices of its own**: every search adds the lowest buyouts it sees to Immersed Forever's own price
   book, and R3 on Sell reads every listing's price (one full scan every 15 minutes). Auctionator's
@@ -159,6 +159,13 @@ the pad, each button meaning the same thing on every tab:
   it, the usual price, your last price), the duration, the deposit and what you get. A opens
   Post...: left / right the quantity (one, a stack, all), L2 / R2 the duration, A posts, never
   before the live prices are in. Defaults in the settings.
+- **Auctions**: your own auctions, after Sell. Each listed item is looked up as the auction house
+  opens, and the ones someone else now sells for less come first, under **Undercut**, with by how
+  much; a banner says how many there are. A on a listed one opens **Cancel...** (A cancels; the
+  deposit isn't returned). What sold shows under **Sold**; what expired or you cancelled shows
+  under **Came back**, and once it's out of the mailbox and in your bags, A opens Sell's Post window
+  for it at a fresh price. R3 looks again; L3 has the order, the check as it opens, and Clear
+  "Came back".
 - **Buying ends in a banner**: bought, not bought and why, or no answer (check your mail).
 - **The mouse works too**: the hints along the bottom are buttons, tabs and rows are clickable, the
   wheel scrolls.
@@ -202,8 +209,7 @@ the pad, each button meaning the same thing on every tab:
 
 ## Roadmap
 
-- Signet: your own auctions (undercut warnings, hold to cancel, relist expired), and crafting
-  profit in a list of its own.
+- Signet: crafting profit in a list of its own.
 
 ## Avoid doubles
 

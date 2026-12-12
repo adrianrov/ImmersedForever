@@ -12,6 +12,8 @@ IMF.WhatsNew = N
 
 N.entries = {
     { version = "Unreleased", notes = {
+        { "Signet: an Auctions tab, your own auctions",
+            "Undercut ones first, with by how much, and a banner when the auction house opens. A cancels one (confirm first). What expired or you cancelled comes back: once it's in your bags, A relists it at a fresh price." },
         { "Profiles: shared settings, or a character's own",
             "Every character uses Shared until you give it its own (the Profiles page, first tab): a copy of the settings in use that only it changes. Pick which one a character uses there too." },
         { "Share your settings: Export and Import",
