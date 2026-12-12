@@ -11,7 +11,7 @@ local N = {}
 IMF.WhatsNew = N
 
 N.entries = {
-    { version = "Unreleased", notes = {
+    { version = "1.14.0", notes = {
         { "Sextant: the minimap made for the Deck (new component)",
             "The game's own minimap, square and bigger in the bottom-right corner: the zone over it, the clock and coordinates on it in large text, tracking, calendar, mail and the queue in a column beside it. Its settings: the Sextant tab." },
         { "Zoom the minimap from the pad",
