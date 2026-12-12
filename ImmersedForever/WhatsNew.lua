@@ -12,6 +12,10 @@ IMF.WhatsNew = N
 
 N.entries = {
     { version = "Unreleased", notes = {
+        { "Sextant: the minimap made for the Deck (new component)",
+            "The game's own minimap, square and bigger in the bottom-right corner: the zone over it, the clock and coordinates on it in large text, tracking, calendar, mail and the queue in a column beside it. Its settings: the Sextant tab." },
+        { "Zoom the minimap from the pad",
+            "Bind \"Zoom the minimap in / out\" (Keybindings > AddOns > Immersed Forever: Sextant). It zooms back out by itself after 10 seconds. + and - on the map for the touchpad; /imf sextant shows or hides it." },
         { "Profiles: shared settings, or a character's own",
             "Every character uses Shared until you give it its own (the Profiles page, first tab): a copy of the settings in use that only it changes. Pick which one a character uses there too." },
         { "Share your settings: Export and Import",
