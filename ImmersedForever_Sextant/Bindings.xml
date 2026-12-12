@@ -1,0 +1,11 @@
+<Bindings>
+    <Binding name="IMMERSEDFOREVER_SEXTANT_ZOOMIN" header="IMMERSEDFOREVER_SEXTANT" category="ADDONS">
+        if ImmersedForever and ImmersedForever.Sextant then ImmersedForever.Sextant.Zoom(1) end
+    </Binding>
+    <Binding name="IMMERSEDFOREVER_SEXTANT_ZOOMOUT" category="ADDONS">
+        if ImmersedForever and ImmersedForever.Sextant then ImmersedForever.Sextant.Zoom(-1) end
+    </Binding>
+    <Binding name="IMMERSEDFOREVER_SEXTANT_TOGGLE" category="ADDONS">
+        if ImmersedForever and ImmersedForever.Sextant then ImmersedForever.Sextant.Toggle() end
+    </Binding>
+</Bindings>

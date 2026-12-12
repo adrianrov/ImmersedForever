@@ -12,6 +12,10 @@ IMF.WhatsNew = N
 
 N.entries = {
     { version = "Unreleased", notes = {
+        { "Sextant: the minimap made for the Deck (new component)",
+            "The game's own minimap, square and bigger in the bottom-right corner: the zone over it, the clock and coordinates on it in large text, tracking, calendar, mail and the queue in a column beside it. Its settings: the Sextant tab." },
+        { "Zoom the minimap from the pad",
+            "Bind \"Zoom the minimap in / out\" (Keybindings > AddOns > Immersed Forever: Sextant). It zooms back out by itself after 10 seconds. + and - on the map for the touchpad; /imf sextant shows or hides it." },
         { "Signet: an Auctions tab, your own auctions",
             "Undercut ones first, with by how much, and a banner when the auction house opens. A cancels one (confirm first). What expired or you cancelled comes back: once it's in your bags, A relists it at a fresh price." },
         { "Profiles: shared settings, or a character's own",

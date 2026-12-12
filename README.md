@@ -9,6 +9,7 @@ Like [Improved Forever](https://github.com/markgravity/ImprovedForever), it's a 
 | **Immersed Forever** (core) | `ImmersedForever` | Settings window, button glyphs (PlayStation / Xbox / Switch / automatic), movers, gear scoring, game data (the game's recipes; quests from QuestieDB when installed), sources (which installed addon answers what), `/imf report`. Required; shows nothing by itself. |
 | **Immersed Forever: Lens** | `ImmersedForever_Lens` | The HUD: quest arrow, compass, cast bar, nameplates, target frame, player and pet frame, gamepad action bar, sidebar. Inspired by (and partly adapted from) Improved Forever: Immersion. |
 | **Immersed Forever: Satchel** | `ImmersedForever_Satchel` | Additions to the game's own bags: upgrade arrows (from Pawn or its own scoring), clean-up on a stick press, junk sold and gear repaired at merchants, and a helper that picks what to throw away when the bags fill up. |
+| **Immersed Forever: Sextant** | `ImmersedForever_Sextant` | The game's minimap made for the Deck: square and bigger in the bottom-right corner, the zone over it, the clock and your coordinates on it in large text, tracking, calendar, mail and the queue in a column beside it, zoom from the pad and an auto zoom-out. Steps aside for SexyMap, ElvUI and other minimap addons. |
 | **Immersed Forever: Signet** | `ImmersedForever_Signet` | The auction house with the controller, a tab of the game's own window: search and buy anything (buyout or bid), gear upgrades within your budget (Top pick and Best deal in each slot) for you, an alt or a friend's character, and selling what's worth more there, priced from Auctionator's scans. Works alone; Satchel makes its selling smarter. |
 
 Lens also has banners and notices (zone, level up, quest progress, skill ups, gear needing repair, bags almost full, food and elixirs running out), timer bars (breath, fatigue) and bubbles on the player frame under water. Parts of Lens are adapted from Improved Forever (MIT, markgravity).
@@ -183,6 +184,28 @@ the pad, each button meaning the same thing on every tab:
 - Signet's own searches are small ones; its full price scan (R3 on Sell) is the game's, once every
   15 minutes. Another addon's query in the middle of Signet's is waited out.
 
+## Sextant: what's in it
+
+The game's own minimap, moved and restyled (never redrawn), so the dots, quest areas, tracking
+and other addons' minimap buttons all keep working.
+
+- **Bottom-right corner**, square or round, bigger than the game's (Map size, 140 to 320), with a
+  border in a colour you pick. A box in Edit layout like every other piece.
+- **The zone** over it in a title bar, in the game's PvP colours; click it for the world map.
+- **The clock** (yours or the realm's, 12 or 24 hours) and **your coordinates** on the map in large
+  text; click the clock for the game's clock and stopwatch. **+ and -** for the touchpad.
+- **The game's buttons in a column** beside the map (left or right): tracking, the calendar, new mail
+  and the queue, each only when the game shows it.
+- **Zoom from the pad**: bind "Zoom the minimap in / out" (Keybindings > AddOns > Immersed Forever:
+  Sextant); the game's own Minimap Zoom bindings and the mouse wheel work too. It zooms back out
+  after 10 seconds (a setting; 0 stays in). "Show / hide the minimap" (also `/imf sextant`) gives you
+  the corner back for a while.
+- **Off** (or with SexyMap, ElvUI's minimap, Leatrix Plus's minimap, Basic Minimap or Minimap
+  Forever Style running) the game's minimap goes back exactly where it was.
+- With Lens, the sidebar starts above the map.
+- `/imf sextant probe` lists what the game's minimap has (for a bug report), `/imf sextant reset`
+  puts it back in the corner.
+
 ## The core: shared by every component
 
 - **Gear scoring** (its own settings page): how much better an item is than what a character
@@ -249,6 +272,7 @@ both use that press.
 - Lens: `/imf sidebar` (collapse / expand), `/imf test` (a test cast), `/imf arrow` (what the arrow
   points at and why), `/imf tooltip` (what showed the last buff tooltip).
 - Signet: `/imf signet` (show or hide its panel at the auction house).
+- Sextant: `/imf sextant` (show or hide the minimap), `/imf sextant probe`, `/imf sextant reset`.
 - Satchel: `/imf satchel full` (what it would throw away), `/imf satchel sort`, `/imf satchel source`
   (where the arrows come from and why).
 

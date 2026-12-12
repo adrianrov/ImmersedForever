@@ -17,6 +17,9 @@ globals = {
     "ImmersedForever", "ImmersedForeverDB",
     "SlashCmdList", "SLASH_IMMERSEDFOREVER1", "SLASH_IMMERSEDFOREVER2",
     "BINDING_HEADER_IMMERSEDFOREVER", "BINDING_NAME_IMMERSEDFOREVER_TOGGLESIDEBAR",
+    "BINDING_HEADER_IMMERSEDFOREVER_SEXTANT", "BINDING_NAME_IMMERSEDFOREVER_SEXTANT_ZOOMIN",
+    "BINDING_NAME_IMMERSEDFOREVER_SEXTANT_ZOOMOUT", "BINDING_NAME_IMMERSEDFOREVER_SEXTANT_TOGGLE",
+    "GetMinimapShape",   -- (Sextant: LibDBIcon and the like ask it the map's shape)
 }
 
 -- What they read: the game's API and other addons'. A name the game doesn't
@@ -71,6 +74,8 @@ read_globals = {
     "UnitPowerType", "UnitRace", "UnitSelectionColor", "UnitThreatSituation", "UnitXP",
     "UnitXPMax", "UnregisterUnitWatch", "date", "hooksecurefunc", "issecretvalue", "time",
     "tinsert", "wipe",
+    -- (Sextant: the game's minimap)
+    "Minimap", "GetGameTime", "GetMinimapZoneText", "ToggleWorldMap",
 }
 
 files["tests/"] = { std = "+busted", globals = { "_G" }, allow_defined_top = true, read_globals = {} }

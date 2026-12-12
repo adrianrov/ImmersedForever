@@ -541,12 +541,30 @@ end
 anchor:SetScript("OnUpdate", function(_, elapsed) guard(Tick, elapsed) end)
 tab:SetScript("OnClick", function() S.Toggle() end)
 
--- The default place: the screen's bottom right corner, over the chat's height
-local function DefaultPlace(s)
+-- The default place: the screen's bottom right corner, over the chat's
+-- height; over Sextant's minimap when it sits in that corner
+local function DefaultSpot()
     local w, h = UIParent:GetWidth(), UIParent:GetHeight()
-    s.x = math.floor(w / 2 - 40 - anchor:GetWidth() / 2)
-    s.y = math.floor(-h / 2 + 200)
+    local top = IMF.Sextant and IMF.Sextant.Top and IMF.Sextant.Top() or 0
+    return math.floor(w / 2 - 40 - anchor:GetWidth() / 2), math.floor(-h / 2 + math.max(200, top + 30))
+end
+local function DefaultPlace(s)
+    s.x, s.y = DefaultSpot()
     s.placed = true
+end
+
+-- Sextant's minimap arrived: a sidebar still where it started (the corner,
+-- 200 up) moves up over the map; one you moved stays put
+function S.MakeRoom()
+    local s = IMF.DB("sidebar")
+    if not s.placed then return end
+    local w, h = UIParent:GetWidth(), UIParent:GetHeight()
+    local oldX, oldY = math.floor(w / 2 - 40 - anchor:GetWidth() / 2), math.floor(-h / 2 + 200)
+    local x, y = DefaultSpot()
+    if s.x == oldX and s.y == oldY and (x ~= s.x or y ~= s.y) then
+        s.x, s.y = x, y
+        S.Apply()
+    end
 end
 
 function S.Apply()
