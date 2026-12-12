@@ -1,0 +1,15 @@
+## Interface: 16001, 16002, 16003, 16100, 16101, 16200
+## Title: Immersed Forever: Quill
+## Notes: The game's chat, made for the Steam Deck: placed and sized with the layout editor, bigger text, fading out when nothing is said, short channel names, alerts for whispers and your name, quick replies and scrolling from the pad.
+## Author: adrianrov
+## Version: 1.14.0
+## Dependencies: ImmersedForever
+## OptionalDeps: ImmersedForever_Lens
+## X-License: MIT
+## X-Website: https://github.com/adrianrov/ImmersedForever
+## X-AddonProvider: github
+
+Quill.lua
+Alerts.lua
+Reply.lua
+QuillOptions.lua

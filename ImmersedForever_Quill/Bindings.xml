@@ -1,0 +1,14 @@
+<Bindings>
+    <Binding name="IMMERSEDFOREVER_QUILL_REPLY" header="IMMERSEDFOREVER_QUILL" category="ADDONS">
+        if ImmersedForever and ImmersedForever.Quill and ImmersedForever.Quill.Reply then ImmersedForever.Quill.Reply.Toggle() end
+    </Binding>
+    <Binding name="IMMERSEDFOREVER_QUILL_SCROLLUP" category="ADDONS">
+        if ImmersedForever and ImmersedForever.Quill then ImmersedForever.Quill.Scroll(1) end
+    </Binding>
+    <Binding name="IMMERSEDFOREVER_QUILL_SCROLLDOWN" category="ADDONS">
+        if ImmersedForever and ImmersedForever.Quill then ImmersedForever.Quill.Scroll(-1) end
+    </Binding>
+    <Binding name="IMMERSEDFOREVER_QUILL_BOTTOM" category="ADDONS">
+        if ImmersedForever and ImmersedForever.Quill then ImmersedForever.Quill.Scroll("bottom") end
+    </Binding>
+</Bindings>

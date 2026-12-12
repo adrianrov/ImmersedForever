@@ -20,6 +20,9 @@ globals = {
     "BINDING_HEADER_IMMERSEDFOREVER_SEXTANT", "BINDING_NAME_IMMERSEDFOREVER_SEXTANT_ZOOMIN",
     "BINDING_NAME_IMMERSEDFOREVER_SEXTANT_ZOOMOUT", "BINDING_NAME_IMMERSEDFOREVER_SEXTANT_TOGGLE",
     "GetMinimapShape",   -- (Sextant: LibDBIcon and the like ask it the map's shape)
+    "BINDING_HEADER_IMMERSEDFOREVER_QUILL", "BINDING_NAME_IMMERSEDFOREVER_QUILL_REPLY",
+    "BINDING_NAME_IMMERSEDFOREVER_QUILL_SCROLLUP", "BINDING_NAME_IMMERSEDFOREVER_QUILL_SCROLLDOWN",
+    "BINDING_NAME_IMMERSEDFOREVER_QUILL_BOTTOM",
 }
 
 -- What they read: the game's API and other addons'. A name the game doesn't
@@ -76,6 +79,9 @@ read_globals = {
     "tinsert", "wipe",
     -- (Sextant: the game's minimap)
     "Minimap", "GetGameTime", "GetMinimapZoneText", "ToggleWorldMap",
+    -- (Quill: the game's chat)
+    "ChatFrame_AddMessageEventFilter", "C_ChatInfo", "GetCurrentKeyBoardFocus", "MouseIsOver", "C_GamePad",
+    "IsInGroup", "IsInRaid", "IsInGuild", "ClearOverrideBindings",
 }
 
 files["tests/"] = { std = "+busted", globals = { "_G" }, allow_defined_top = true, read_globals = {} }

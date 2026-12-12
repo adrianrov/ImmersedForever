@@ -8,6 +8,7 @@ Like [Improved Forever](https://github.com/markgravity/ImprovedForever), it's a 
 |---|---|---|
 | **Immersed Forever** (core) | `ImmersedForever` | Settings window, button glyphs (PlayStation / Xbox / Switch / automatic), movers, gear scoring, game data (the game's recipes; quests from QuestieDB when installed), sources (which installed addon answers what), `/imf report`. Required; shows nothing by itself. |
 | **Immersed Forever: Lens** | `ImmersedForever_Lens` | The HUD: quest arrow, compass, cast bar, nameplates, target frame, player and pet frame, gamepad action bar, sidebar. Inspired by (and partly adapted from) Improved Forever: Immersion. |
+| **Immersed Forever: Quill** | `ImmersedForever_Quill` | The game's chat made for the Deck: placed and sized in the bottom-left corner, bigger text, fading when nothing is said, short channel names, alerts for whispers and your name, quick replies and scrolling from the pad. Steps aside for Prat, Chatter, Glass and ElvUI's chat. |
 | **Immersed Forever: Satchel** | `ImmersedForever_Satchel` | Additions to the game's own bags: upgrade arrows (from Pawn or its own scoring), clean-up on a stick press, junk sold and gear repaired at merchants, and a helper that picks what to throw away when the bags fill up. |
 | **Immersed Forever: Sextant** | `ImmersedForever_Sextant` | The game's minimap made for the Deck: square and bigger in the bottom-right corner, the zone over it, the clock and your coordinates on it in large text, tracking, calendar, mail and the queue in a column beside it, zoom from the pad and an auto zoom-out. Steps aside for SexyMap, ElvUI and other minimap addons. |
 | **Immersed Forever: Signet** | `ImmersedForever_Signet` | The auction house with the controller, a tab of the game's own window: search and buy anything (buyout or bid), gear upgrades within your budget (Top pick and Best deal in each slot) for you, an alt or a friend's character, selling what's worth more there, priced from Auctionator's scans, and your own auctions (undercuts, cancel, relist what came back). Works alone; Satchel makes its selling smarter. |
@@ -206,6 +207,31 @@ and other addons' minimap buttons all keep working.
 - `/imf sextant probe` lists what the game's minimap has (for a bug report), `/imf sextant reset`
   puts it back in the corner.
 
+## Quill: what's in it
+
+The game's own chat window, moved and restyled (never redrawn), so every channel, link, tab and
+other addon keeps working. Typing stays with the Steam keyboard (Steam + X) or a keyboard addon
+such as FlickChat or Improved Forever's chat.
+
+- **Bottom-left corner**, width and height in its settings, a box in Edit layout. Bigger text for
+  every tab, the background you pick, the side buttons put away.
+- **Fades when quiet**: after 15 seconds with no new line, down to the alpha you pick; a new line,
+  a whisper, the typing line or the mouse brings it back. "Never in a fight" keeps it up.
+- **Short channel names** (`[2. Trade]` or `[2]`), names in class colours, timestamps.
+- **Alerts**: a whisper or your name (or words you list) gets a sound, a buzz of the pad and a
+  Lens banner.
+- **Quick replies**: bind "Quick replies" (Keybindings > AddOns > Immersed Forever: Quill) or
+  `/imf quill`. Up / down a line, LT / RT the channel, A sends, Y types your own, B closes. Your
+  lines: `/imf quill phrase add <text>`, `phrase remove <n>`, `phrase list` (up to 10).
+- **Scroll from the pad**: "Scroll the chat up / down" and "Chat: back to the newest line"; a chat
+  left scrolled up goes back down after 30 seconds (a setting).
+- **IM chat style**: on the controller, Forever shows the typing line only with it; Quill says so
+  and has a button for it.
+- **Off** (or with Prat, Chatter, Glass, Chattynator, BasicChatMods or ElvUI's chat running) the
+  chat window goes back exactly where it was.
+- `/imf quill probe` lists what the game's chat has (for a bug report), `/imf quill reset` puts it
+  back in the corner.
+
 ## The core: shared by every component
 
 - **Gear scoring** (its own settings page): how much better an item is than what a character
@@ -273,6 +299,7 @@ both use that press.
   points at and why), `/imf tooltip` (what showed the last buff tooltip).
 - Signet: `/imf signet` (show or hide its panel at the auction house).
 - Sextant: `/imf sextant` (show or hide the minimap), `/imf sextant probe`, `/imf sextant reset`.
+- Quill: `/imf quill` (quick replies), `/imf quill phrase add <text>`, `/imf quill im`, `/imf quill probe`, `/imf quill reset`.
 - Satchel: `/imf satchel full` (what it would throw away), `/imf satchel sort`, `/imf satchel source`
   (where the arrows come from and why).
 
