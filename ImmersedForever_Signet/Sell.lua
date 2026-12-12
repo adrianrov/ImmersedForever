@@ -98,7 +98,7 @@ local function Items()
             if not row then
                 row = { id = e.itemID, key = key, name = e.name, link = e.link, icon = e.icon, quality = e.quality,
                     bag = e.bag, slot = e.slot, count = e.count, total = 0, section = section, each = e.each,
-                    ahEach = e.ahEach, stack = stackable and it.stack or 1, verdict = e.verdict, mark = e.mark, why = e.why }
+                    ahEach = e.ahEach, stack = stackable and it.stack or 1, verdict = e.verdict, keptBy = e.keptBy, mark = e.mark, why = e.why }
                 byKey[key] = row
                 order[#order + 1] = row
             end
@@ -174,12 +174,21 @@ function T.Worth(price, each, deposit, minGain)
     local more = price * CUT - (deposit or 0) - (each or 0)
     return more >= math.max(1, minGain or 0), more
 end
-WorthHere = function(it)
-    if it.verdict == "keep" or it.mark == "junk" then return false end
-    local price = IMF.Prices.Usual(it.link) or SG.AuctionPrice(it.link) or it.ahEach
-    local dep = Deposit and Deposit(it, 1) or 0
-    return (T.Worth(price, it.each or 0, dep, S().sellMinGain or 100))
+-- (kept only by its kind, a reagent or a key say, still sells here; kept
+-- for a quest, a profession or by you doesn't. The gain is for all you
+-- carry: six paws 40 copper better each beat a vendor by 2 silver.)
+local function Kept(it)
+    return it.verdict == "keep" and it.keptBy ~= "kind"
 end
+WorthHere = function(it)
+    if Kept(it) or it.mark == "junk" then return false end
+    local price = IMF.Prices.Usual(it.link) or SG.AuctionPrice(it.link) or it.ahEach
+    if not (IMF.Number(price) and price > 0) then return false end
+    local n = math.max(1, it.total or it.count or 1)
+    local dep = Deposit and (Deposit(it, n) or (Deposit(it, 1) or 0) * n) or 0
+    return (T.Worth(price * n, (it.each or 0) * n, dep, S().sellMinGain or 100))
+end
+T.WorthHere = function(it) return WorthHere(it) end
 -- (why an item is in its section, in words, for the pane)
 local function WhyHere(it)
     if it.section == 2 then return "No price known for it yet." end
@@ -187,11 +196,11 @@ local function WhyHere(it)
         if it.verdict == "auction" then return "Worth selling here: " .. (it.why or "worth more than at a vendor") .. "." end
         return "Worth selling here: it usually goes for more than a vendor pays."
     end
-    if it.verdict == "keep" then return "Under everything else: " .. (it.why or "kept") .. "." end
+    if Kept(it) then return "Under everything else: " .. (it.why or "kept") .. "." end
     if it.mark == "junk" then return "Under everything else: marked as junk by you." end
     local price = IMF.Prices.Usual(it.link) or SG.AuctionPrice(it.link) or it.ahEach
     if not price then return "Under everything else: no price known for it." end
-    return "Under everything else: it usually goes for about what a vendor pays."
+    return "Under everything else: all you carry usually goes for about what a vendor pays."
 end
 local function Floor(it, qty)
     if S().vendorFloor == false or not it.each or it.each <= 0 then return 0 end
