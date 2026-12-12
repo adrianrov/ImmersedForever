@@ -155,6 +155,48 @@ function L.Restore(snap)
 end
 
 ---------------------------------------------------------------------------
+-- Starting layouts (first-run setup): every piece back where it starts, for
+-- the Deck's own 16:10 screen, or stretched sideways for a wider one (a
+-- docked monitor or TV at 16:9 or wider), so each piece keeps its distance
+-- from the screen's sides. The settings in use are kept first (Undo on the
+-- Profiles page).
+---------------------------------------------------------------------------
+L.DECK_ASPECT = 1280 / 800
+
+-- How much wider than the Deck's this screen is (1 on the Deck, never less)
+function L.Stretch(w, h)
+    if w == nil and UIParent then
+        local okW, vw = pcall(UIParent.GetWidth, UIParent)
+        local okH, vh = pcall(UIParent.GetHeight, UIParent)
+        w, h = okW and vw, okH and vh
+    end
+    if not (IMF.Number(w) and IMF.Number(h)) or h <= 0 or w <= 0 then return 1 end
+    return math.max(1, (w / h) / L.DECK_ASPECT)
+end
+
+-- kind: "deck" or "monitor"; stretch: for tests (else this screen's)
+function L.Starting(kind, stretch)
+    if IMF.InCombat() then IMF.Print("the layout changes out of a fight.") return false end
+    if IMF.Profiles and IMF.Profiles.Backup then IMF.Profiles.Backup("Starting layout") end
+    stretch = kind == "monitor" and (stretch or L.Stretch()) or 1
+    local done = {}
+    for _, m in ipairs(IMF.movers) do
+        local s, d = IMF.DB(m.section), IMF.DEFAULTS[m.section]
+        if type(s) == "table" and type(d) == "table" and not done[m.section] then
+            done[m.section] = true
+            for _, k in ipairs(FIELDS) do s[k] = d[k] end
+            -- (a piece that works out its own first place does it again: Sextant)
+            if d.placed ~= nil then s.placed = d.placed end
+            if type(s.x) == "number" then s.x = math.floor(s.x * stretch + 0.5) end
+            pcall(IMF.Place, m.frame, m.section)
+        end
+    end
+    IMF.ApplyAll()
+    if Refresh then Refresh() end
+    return true, stretch
+end
+
+---------------------------------------------------------------------------
 -- The boxes: one over each piece, to drag; the picked one lit, with its place
 ---------------------------------------------------------------------------
 local function Accent() return IMF.Color(IMF.DB("menu") and IMF.DB("menu").accent, "gold") end

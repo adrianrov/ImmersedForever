@@ -11,6 +11,16 @@ local N = {}
 IMF.WhatsNew = N
 
 N.entries = {
+    { version = "Unreleased", notes = {
+        { "Get started: set everything up in one pass",
+            "A new page (the second one, or /imf setup): which components are on, the button art, Set up for the Deck and a starting layout for the Deck's screen or a docked monitor. It opens by itself on a new install." },
+        { "A quick menu on View + Start",
+            "Hide the interface, Edit layout, show or hide the minimap, camera speed, switch profile, report a problem, every setting. D-pad and A; B closes. L3 + R3 instead, or off: the Settings window page. /imf quick too." },
+        { "Profiles that switch by themselves",
+            "On the Profiles page: a profile for the Deck's screen, one for a docked screen, and one for each spec. A spec rule beats a screen rule; it switches after a fight, never in one." },
+        { "Report a problem from the pad",
+            "A Report button on the General page and in the quick menu. The report now has your profile, the screen and Sextant's probe, so nothing needs typing." },
+    } },
     { version = "1.14.0", notes = {
         { "Sextant: the minimap made for the Deck (new component)",
             "The game's own minimap, square and bigger in the bottom-right corner: the zone over it, the clock and coordinates on it in large text, tracking, calendar, mail and the queue in a column beside it. Its settings: the Sextant tab." },

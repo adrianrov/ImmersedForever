@@ -388,7 +388,16 @@ function O.Build()
         "Which button art every component draws. Automatic follows the game, which can read a DualSense on the Deck as Xbox.")
     Button(root, rootLayout, "Move the pieces on screen", "Edit layout", EditLayout(),
         "Every piece as a box: drag with the touchpad, or pick with L1 / R1 and nudge with the D-pad. Also /imf unlock.")
+    Button(root, rootLayout, "Report a problem", "Report", function()
+        if IMF.Menu and IMF.Menu.Close then IMF.Menu.Close() end
+        if IMF.ShowReport then IMF.ShowReport() end
+    end, "A text to share when something's wrong: what was blocked or broke, every version, the Sextant probe. It's selected to copy, and saved in your SavedVariables folder. Also /imf report.")
     Header(rootLayout, "/imf color: any colour. Profiles, export and import: the Profiles page.")
+    -- (the first-run setup: components, glyphs, the Deck, a starting layout)
+    if IMF.Setup and IMF.Setup.Page then
+        local ok, err = pcall(IMF.Setup.Page, root)
+        if not ok then IMF.Print("Get started page: " .. tostring(err)) end
+    end
     -- (the Steam Deck: the game's own settings for the Deck's screen and pad)
     if IMF.Deck and IMF.Deck.Page then
         local ok, err = pcall(IMF.Deck.Page, root)
@@ -419,6 +428,9 @@ function O.Build()
     Checkbox(wcat, "menu", "whatsNew", "Show what's new after an update",
         "The first time you log in after an update, once out of a fight, this window opens on the What's new page. /imf new opens it any time.")
     Slider(wcat, "menu", "scale", "Window size", 0.7, 1.5, 0.05, nil, 2)
+    Header(wlayout, "The quick menu: hide the interface, Edit layout, the minimap, camera speed, profile, report.")
+    Dropdown(wcat, "quick", "combo", "Quick menu on", IMF.Quick and IMF.Quick.COMBOS or { { "off", "Off" } },
+        "Press both buttons together, out of a fight. Each also does its own job (Start's game menu is closed again). /imf quick opens it too.")
     -- (gear scoring: shared by Satchel's arrows and Signet's searches)
     local gcat, glayout = O.Page(root, "Gear scoring")
     Header(glayout, "How every component scores gear: Satchel's arrows, Signet's upgrades.")
