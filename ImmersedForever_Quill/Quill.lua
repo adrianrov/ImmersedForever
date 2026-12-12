@@ -551,7 +551,8 @@ local function Lookup(path)
     return v
 end
 
-function Q.Probe()
+function Q.Probe(say)
+    say = say or IMF.Print
     local have, missing = {}, {}
     for _, name in ipairs(PROBE_NAMES) do
         local f = _G[name]
@@ -567,17 +568,20 @@ function Q.Probe()
     for _, name in ipairs(PROBE_API) do
         if type(Lookup(name)) == "function" then api[#api + 1] = name else noApi[#noApi + 1] = name end
     end
-    IMF.Print("Quill probe. Frames: " .. table.concat(have, ", "))
-    IMF.Print("Not there: " .. table.concat(missing, ", "))
-    IMF.Print("API: " .. table.concat(api, ", "))
-    IMF.Print("No API: " .. table.concat(noApi, ", "))
+    say("Quill probe. Frames: " .. table.concat(have, ", "))
+    say("Not there: " .. table.concat(missing, ", "))
+    say("API: " .. table.concat(api, ", "))
+    say("No API: " .. table.concat(noApi, ", "))
     local f = _G.ChatFrame1
     local managed = f and (f.isManagedFrame or f.system) and "yes" or "no"
-    IMF.Print(("Chat style %s, on the pad %s, Edit Mode owns the chat %s, windows %d, placed by Quill %s")
+    say(("Chat style %s, on the pad %s, Edit Mode owns the chat %s, windows %d, placed by Quill %s")
         :format(tostring(Q.ChatStyle()), tostring(IMF.OnController()), managed, #Q.Frames(), tostring(taken)))
-    if Q.rivalNow then IMF.Print("Another chat addon: " .. Q.rivalNow) end
+    if Q.rivalNow then say("Another chat addon: " .. Q.rivalNow) end
     return have, missing, api, noApi
 end
+
+-- The probe in /imf report too
+if IMF.ReportPart then IMF.ReportPart("Quill probe", function(say) Q.Probe(say) end) end
 
 IMF.Command("quill", function(rest)
     local word, more = (rest or ""):match("^(%S*)%s*(.-)$")

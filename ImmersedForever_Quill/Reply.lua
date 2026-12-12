@@ -297,3 +297,9 @@ end
 -- (a fight: closed at once, the pad given back while the game still lets us)
 frame:RegisterEvent("PLAYER_REGEN_DISABLED")
 frame:SetScript("OnEvent", function() R.Close() end)
+
+-- A row in the core's quick menu (L3 + R3): opens once the menu has given the pad back
+if IMF.QuickAction then
+    IMF.QuickAction({ key = "quickreply", order = 35, label = "Quick replies", close = true,
+        run = function() C_Timer.After(0, R.Open) end })
+end

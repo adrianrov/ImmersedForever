@@ -16,9 +16,10 @@ ignore = {
 globals = {
     "ImmersedForever", "ImmersedForeverDB",
     "SlashCmdList", "SLASH_IMMERSEDFOREVER1", "SLASH_IMMERSEDFOREVER2",
-    "BINDING_HEADER_IMMERSEDFOREVER", "BINDING_NAME_IMMERSEDFOREVER_TOGGLESIDEBAR",
+    "BINDING_HEADER_IMMERSEDFOREVER", "BINDING_NAME_IMMERSEDFOREVER_TOGGLESIDEBAR", "BINDING_NAME_IMMERSEDFOREVER_QUICKMENU",
     "BINDING_HEADER_IMMERSEDFOREVER_SEXTANT", "BINDING_NAME_IMMERSEDFOREVER_SEXTANT_ZOOMIN",
     "BINDING_NAME_IMMERSEDFOREVER_SEXTANT_ZOOMOUT", "BINDING_NAME_IMMERSEDFOREVER_SEXTANT_TOGGLE",
+    "BINDING_NAME_IMMERSEDFOREVER_SEXTANT_RAIL",
     "GetMinimapShape",   -- (Sextant: LibDBIcon and the like ask it the map's shape)
     "BINDING_HEADER_IMMERSEDFOREVER_QUILL", "BINDING_NAME_IMMERSEDFOREVER_QUILL_REPLY",
     "BINDING_NAME_IMMERSEDFOREVER_QUILL_SCROLLUP", "BINDING_NAME_IMMERSEDFOREVER_QUILL_SCROLLDOWN",
@@ -61,7 +62,7 @@ read_globals = {
     "PanelTemplates_TabResize", "PawnGetAllScalesEx", "PawnGetItemData",
     "PawnGetSingleValueFromItem", "PawnIsInitialized", "PawnRegisterThirdPartyBag",
     "PawnShouldItemLinkHaveUpgradeArrow", "PawnUnregisterThirdPartyBag", "PlaySound",
-    "RAID_CLASS_COLORS", "RegisterStateDriver", "RegisterUnitWatch", "RepairAllItems", "SOUNDKIT",
+    "RAID_CLASS_COLORS", "RegisterStateDriver", "ReloadUI", "RegisterUnitWatch", "RepairAllItems", "SOUNDKIT",
     "STANDARD_TEXT_FONT", "SetOverrideBindingClick", "SetPortraitTexture",
     "SetRaidTargetIconTexture", "SetUnitCursorTexture", "Settings", "TakeInboxItem",
     "TakeInboxMoney", "TaxiNodeGetType", "TaxiNodeName", "TaxiNodePosition", "UIErrorsFrame",
@@ -78,7 +79,7 @@ read_globals = {
     "UnitXPMax", "UnregisterUnitWatch", "date", "hooksecurefunc", "issecretvalue", "time",
     "tinsert", "wipe",
     -- (Sextant: the game's minimap)
-    "Minimap", "GetGameTime", "GetMinimapZoneText", "ToggleWorldMap",
+    "Minimap", "GetGameTime", "GetMinimapZoneText", "ToggleWorldMap", "HasNewMail", "GetLatestThreeSenders",
     -- (Quill: the game's chat)
     "ChatFrame_AddMessageEventFilter", "C_ChatInfo", "GetCurrentKeyBoardFocus", "MouseIsOver", "C_GamePad",
     "IsInGroup", "IsInRaid", "IsInGuild", "ClearOverrideBindings",
