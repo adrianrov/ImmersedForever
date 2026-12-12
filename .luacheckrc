@@ -58,7 +58,7 @@ read_globals = {
     "PanelTemplates_TabResize", "PawnGetAllScalesEx", "PawnGetItemData",
     "PawnGetSingleValueFromItem", "PawnIsInitialized", "PawnRegisterThirdPartyBag",
     "PawnShouldItemLinkHaveUpgradeArrow", "PawnUnregisterThirdPartyBag", "PlaySound",
-    "RAID_CLASS_COLORS", "RegisterStateDriver", "RegisterUnitWatch", "RepairAllItems", "SOUNDKIT",
+    "RAID_CLASS_COLORS", "RegisterStateDriver", "ReloadUI", "RegisterUnitWatch", "RepairAllItems", "SOUNDKIT",
     "STANDARD_TEXT_FONT", "SetOverrideBindingClick", "SetPortraitTexture",
     "SetRaidTargetIconTexture", "SetUnitCursorTexture", "Settings", "TakeInboxItem",
     "TakeInboxMoney", "TaxiNodeGetType", "TaxiNodeName", "TaxiNodePosition", "UIErrorsFrame",

@@ -51,8 +51,17 @@ ev:SetScript("OnEvent", function(_, event, addon, func)
 end)
 
 ---------------------------------------------------------------------------
--- The text
+-- The text. Components add parts of their own: IMF.ReportPart(title, fn),
+-- fn(say) calling say(line) for each line (Sextant's probe)
 ---------------------------------------------------------------------------
+IMF.reportParts = {}
+function IMF.ReportPart(title, fn)
+    for _, p in ipairs(IMF.reportParts) do
+        if p.title == title then p.fn = fn return end
+    end
+    IMF.reportParts[#IMF.reportParts + 1] = { title = title, fn = fn }
+end
+
 function IMF.ReportText()
     local lines = {}
     local function add(s) lines[#lines + 1] = s end
@@ -71,6 +80,21 @@ function IMF.ReportText()
     add("Sources: " .. table.concat(svc, ", "))
     add("Game data: recipes " .. (IMF.Data and IMF.Data.Recipes and IMF.Data.Recipes.build or "missing") ..
         ", QuestieDB " .. (IMF.Game and IMF.Game.HasQuestie() and "yes" or "no"))
+    local profile = IMF.Profiles and IMF.Profiles.Current and IMF.Profiles.Current()
+    local w, h
+    if GetPhysicalScreenSize then
+        local ok, a, b = pcall(GetPhysicalScreenSize)
+        if ok then w, h = a, b end
+    end
+    add(("Profile: %s, screen %s x %s%s"):format(tostring(profile or "?"), tostring(w or "?"), tostring(h or "?"),
+        (IMF.Deck and IMF.Deck.OnDeckScreen and IMF.Deck.OnDeckScreen()) and " (the Deck's)" or ""))
+    -- what the components add
+    for _, p in ipairs(IMF.reportParts) do
+        add("")
+        add(p.title .. ":")
+        local ok, err = pcall(p.fn, function(line) add("  " .. tostring(line)) end)
+        if not ok then add("  (couldn't: " .. tostring(err) .. ")") end
+    end
     -- the log
     local log = Log() or {}
     add("")

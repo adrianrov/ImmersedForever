@@ -218,6 +218,9 @@ and other addons' minimap buttons all keep working.
   junk and what's worth selling) is answered by whichever addon is installed, Automatic picking
   the best: Auctionator or vendor prices; Satchel's verdict or the core's simple one. Every
   component stands on its own, and alternatives are a setting.
+- **Get started** (its own settings page, or `/imf setup`; opens by itself on a new install): which
+  components are on, the button art, Set up for the Deck and a starting layout (the Deck's screen or a
+  docked monitor), in one pass.
 - **Steam Deck page** (its own settings page, or `/imf deck`): the game's settings that matter on
   the Deck in one place (UI size, the controller, soft targeting, auto loot, camera speeds). **Set up
   for the Deck** changes what differs from its picks and says which; **Put back** restores the game's
@@ -225,9 +228,13 @@ and other addons' minimap buttons all keep working.
 - **Profiles** (its own settings page, or `/imf profile`): every character uses the Shared settings
   until you give it its own (a copy of what you use now). **Export** makes a line of text with every
   setting you changed, positions included, to share; **Import** takes one (paste with Ctrl+V). Your
-  settings are kept before an import or a reset, and **Undo** puts them back.
-- **/imf report**: a text to share when something goes wrong: actions the game blocked, errors our
-  components caught, versions, the other addons loaded. Shown to copy, and saved in
+  settings are kept before an import or a reset, and **Undo** puts them back. **Switch by themselves**:
+  a profile for the Deck's screen, one for a docked screen, and one per spec (a spec beats a screen).
+- **Quick menu** (View + Start, or L3 + R3, or `/imf quick`): hide the interface, Edit layout, show or
+  hide the minimap, camera speed, switch profile, the report, every setting.
+- **/imf report** (or Report on the General page, or the quick menu): a text to share when something
+  goes wrong: actions the game blocked, errors our components caught, versions, the profile and
+  screen, Sextant's probe, the other addons loaded. Shown to copy, and saved in
   `ImmersedForever.lua` in your SavedVariables folder.
 
 ## Roadmap
@@ -268,6 +275,7 @@ both use that press.
 - `/imf profile [own | shared | <name>]`: the settings this character uses; `/imf export`, `/imf import`.
 - `/imf components`: what's installed, with versions.
 - `/imf new`: what's new in this update.
+- `/imf setup`: Get started, the first-run setup. `/imf quick`: the quick menu.
 - `/imf deck`: the Steam Deck page (`/imf deck apply` sets it up, `/imf deck undo` puts it back).
 - Lens: `/imf sidebar` (collapse / expand), `/imf test` (a test cast), `/imf arrow` (what the arrow
   points at and why), `/imf tooltip` (what showed the last buff tooltip).
@@ -278,7 +286,7 @@ both use that press.
 
 ## Reporting a problem
 
-Type `/imf report` and share what it shows (or the `report` part of `ImmersedForever.lua` in your
+Type `/imf report` (or press Report on the settings' General page, or in the quick menu) and share what it shows (or the `report` part of `ImmersedForever.lua` in your
 SavedVariables folder). For a Lua error, **BugGrabber + BugSack** give the whole error too. A
 screenshot (Steam + R1) helps when something looks wrong.
 
