@@ -3,6 +3,14 @@
 From 1.0.0 the whole suite (the core and every component) has one version and one release.
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
+## Unreleased
+- **Sextant, redesigned in Immersed Forever's look.** The zone sits on a band over the map in Morpheus, with a gold rule along the map's top edge and a diamond on it, as the banners have; the map has a thin gold edge with diamonds at its foot. The clock (bigger, 24 by default) and your coordinates (17) moved to a row **under** the map, so they never cover it or each other; on a narrow map the coordinates go under the clock. A sun or a moon beside the clock says whether it's day or night in the game, in place of the game's own day / night button.
+- **Sextant: a rail of diamond tiles** beside the map, drawn like the gamepad bar's tiles so they stay sharp: **tracking** (shows what you track; opens a Tracking list to turn each one on or off), the **calendar** (a red pip for invitations), **mail** (only when you have new mail, who from in its tooltip), the **queue** (only while you're queued; A its status, X its menu) and **add-ons**. The game's own minimap buttons, which looked blurry made bigger, are put away.
+- **Sextant: every add-on's minimap button in one tray.** The add-ons tile shows how many there are and opens a list of them by name: A opens one (its left click), X its options (its right click), B closes. Their round buttons no longer sit round the map, and the game's add-on counter is gone too.
+- **Sextant on the pad:** bind "Pick on the minimap's rail" (Keybindings > AddOns > Immersed Forever: Sextant). Up / down pick a tile, A opens it, X right-clicks, left / right zoom, B steps back and then lets go. A list opened with the touchpad works with the pad too. Not in a fight: one starting closes it.
+- Fixed (Sextant): the game's day / night button and other pieces of its minimap stayed behind in the top-right corner. Everything the game had round its minimap is now put away, and comes back when Sextant is off.
+- Sextant's settings: Tile size, Rail side, the Add-ons tile, List text size, Day or night beside the clock, and fonts for the zone and clock and for the coordinates. Text sizes still at the old defaults move up to the new ones; sizes you picked stay.
+
 ## 1.14.1
 - Fixed: Signet's Sell tab put items worth posting under "Everything else you can sell" when they were kept from a vendor only by their kind (reagents and the like, such as Small Furry Paw), and when each one beat a vendor by less than "Worth selling here when it beats a vendor by" though all you carry beat it by more. That setting now counts everything you carry (six paws 41 copper better each are 2 silver better), and only what's kept for a quest, a profession, an upgrade or by you stays out of "Worth selling here".
 

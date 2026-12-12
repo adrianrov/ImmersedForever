@@ -8,4 +8,7 @@
     <Binding name="IMMERSEDFOREVER_SEXTANT_TOGGLE" category="ADDONS">
         if ImmersedForever and ImmersedForever.Sextant then ImmersedForever.Sextant.Toggle() end
     </Binding>
+    <Binding name="IMMERSEDFOREVER_SEXTANT_RAIL" category="ADDONS">
+        if ImmersedForever and ImmersedForever.Sextant and ImmersedForever.Sextant.Pad then ImmersedForever.Sextant.Pad.Toggle() end
+    </Binding>
 </Bindings>

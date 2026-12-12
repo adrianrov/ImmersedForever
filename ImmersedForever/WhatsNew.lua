@@ -11,6 +11,14 @@ local N = {}
 IMF.WhatsNew = N
 
 N.entries = {
+    { version = "Unreleased", notes = {
+        { "Sextant, redesigned: the zone on a band, the clock under the map",
+            "The zone over the map with a gold rule and a diamond, like the banners. The clock and coordinates, bigger, in a row under the map, never on it; a sun or moon for day or night." },
+        { "Sextant: a rail of diamond tiles",
+            "Tracking (a list to turn each on or off), the calendar, mail and the queue (only when there's something), and add-ons. Bind \"Pick on the minimap's rail\" to use it on the pad: up / down, A, X, B." },
+        { "Sextant: every add-on's minimap button in one tray",
+            "The add-ons tile lists them by name: A opens one, X its options. No more round buttons round the map." },
+    } },
     { version = "1.14.1", notes = {
         { "Signet Sell: more under \"Worth selling here\"",
             "Reagents and the like (Small Furry Paw, say) were left under Everything else. And the least gain now counts everything you carry, not one: six paws 41 copper better each beat a vendor by 2 silver." },
