@@ -56,21 +56,34 @@ T.test("Sextant: the zone's colour by its PvP status", function()
     T.eq(d[1], 1, "no status: the game's gold")
 end)
 
-T.test("Sextant: it starts in the bottom-right corner, column and all", function()
+T.test("Sextant: it starts in the bottom-right corner, rail and all", function()
     Screen(1280, 800, function()
-        local s = { size = 200, zone = true, buttons = true, buttonSize = 28, scale = 1 }
+        local s = { size = 200, zone = true, clock = true, coords = true, buttons = true, buttonSize = 34, scale = 1 }
         local w, h = X.Size(s)
-        T.eq(w, 200 + 4 + 6 + 28, "map, border, gap, column")
-        T.eq(h, 200 + 4 + 24, "map, border, the zone's bar")
+        local rail = X.RailWidth(s)
+        T.eq(rail, 48, "a tile turned is as wide as its diagonal")
+        T.eq(w, 200 + 4 + 10 + rail, "map, edge, gap, rail")
+        T.eq(h, 200 + 4 + 34 + 34, "map, edge, the zone's band, the clock's row")
         X.DefaultPlace(s)
         T.ok(s.placed, "placed")
         T.eq(s.x + w / 2, 640 - 8, "its right edge 8 in from the screen's")
         T.eq(s.y - h / 2, -400 + 8, "its foot 8 up from the screen's")
-        s.buttons, s.zone = false, false
+        s.buttons, s.zone, s.clock, s.coords = false, false, false, false
         w, h = X.Size(s)
-        T.eq(w, 204, "no column")
-        T.eq(h, 204, "no bar")
+        T.eq(w, 204, "no rail")
+        T.eq(h, 204, "no band, no row")
     end)
+end)
+
+T.test("Sextant: the clock's row takes two lines only when it must", function()
+    T.ok(X.FootFits(100, 80, 260, 26), "side by side on a wide map")
+    T.ok(not X.FootFits(100, 80, 200, 26), "the coordinates under the clock on a narrow one")
+    T.ok(X.FootFits(100, 0, 140, 0), "the clock alone fits")
+end)
+
+T.test("Sextant: day or night by the realm's hour", function()
+    T.ok(X.IsDay(6) and X.IsDay(12) and X.IsDay(17), "day from 6 to 18")
+    T.ok(not X.IsDay(18) and not X.IsDay(23) and not X.IsDay(0) and not X.IsDay(5), "night otherwise")
 end)
 
 T.test("Sextant: zoom stays within the game's levels", function()
@@ -133,13 +146,160 @@ T.test("Sextant: steps aside for another minimap addon", function()
     T.ok(X.Taken(), "taken once it's gone")
 end)
 
-T.test("Sextant: the column keeps the game's order", function()
-    local roles = {}
-    for _, b in ipairs(X.Buttons()) do roles[#roles + 1] = b.role end
-    T.eq(roles[1], "tracking", "tracking first")
-    T.eq(roles[2], "calendar", "then the calendar")
-    T.eq(roles[3], "mail", "then mail")
-    T.eq(roles[4], "queue", "then the queue")
+-- (the game's pieces the rail reads, set for a test, then put back)
+local function With(globals, fn)
+    local old = {}
+    for k, v in pairs(globals) do old[k] = rawget(_G, k) rawset(_G, k, v) end
+    local ok, err = pcall(fn)
+    for k in pairs(globals) do rawset(_G, k, old[k]) end
+    if not ok then error(err, 0) end
+end
+local HIDDEN = { IsShown = function() return false end }
+local function Quiet(extra)
+    local g = { QueueStatusButton = HIDDEN, QueueStatusMinimapButton = HIDDEN, MiniMapLFGFrame = HIDDEN,
+        MiniMapBattlefieldFrame = HIDDEN, HasNewMail = function() return false end,
+        LibStub = false, AddonCompartmentFrame = false,
+        C_Minimap = {
+            GetNumTrackingTypes = function() return 2 end,
+            GetTrackingInfo = function(i)
+                if i == 1 then return { name = "Find Herbs", texture = "herb", active = true, type = "spell" } end
+                return "Town services", "town", false, "other"
+            end,
+            SetTracking = function(i, on) rawset(_G, "trackingSet", { i, on }) end,
+        } }
+    for k, v in pairs(extra or {}) do g[k] = v end
+    return g
+end
+
+local function Keys()
+    local keys = {}
+    for _, t in ipairs(X.Rail.Visible()) do keys[#keys + 1] = t.def.key end
+    return table.concat(keys, ",")
+end
+
+T.test("Sextant: tracking from the game, new API or old", function()
+    With(Quiet(), function()
+        local list = X.Tracking.List()
+        T.eq(#list, 2, "both choices")
+        T.eq(list[1].name, "Find Herbs", "a table (new clients)")
+        T.ok(list[1].active, "on")
+        T.eq(list[2].name, "Town services", "values (old clients)")
+        T.ok(not list[2].active, "off")
+        T.eq(X.Tracking.Icon(), "herb", "the tile shows what you track")
+    end)
+end)
+
+T.test("Sextant: the rail shows what's there, mail and queue only when they are", function()
+    With(Quiet(), function()
+        X.Rail.Update(true)
+        T.eq(Keys(), "tracking,calendar", "tracking and the calendar")
+    end)
+    With(Quiet({ HasNewMail = function() return true end, QueueStatusButton = { IsShown = function() return true end } }), function()
+        X.Rail.Update(true)
+        T.eq(Keys(), "tracking,calendar,mail,queue", "mail and the queue when they're waiting")
+    end)
+end)
+
+-- A LibDBIcon with two buttons, and the game's compartment with one of
+-- them again and one of its own
+local function FakeLDB()
+    local function Button(name, label)
+        local b = CreateFrame("Button", "LibDBIcon10_" .. name)
+        b.dataObject = { label = label, icon = "icon-" .. name }
+        return b
+    end
+    local buttons = { Questie = Button("Questie", "Questie"), Spoken = Button("Spoken", "Spoken Audio") }
+    local lib = {
+        GetButtonList = function() return { "Spoken", "Questie" } end,
+        GetMinimapButton = function(_, name) return buttons[name] end,
+        RegisterCallback = function() end,
+    }
+    return function(_, name) if name == "LibDBIcon-1.0" then return lib end end, buttons
+end
+
+T.test("Sextant: every add-on's minimap button in one tray", function()
+    local stub, buttons = FakeLDB()
+    local comp = { registeredAddons = { { text = "Questie", func = function() end }, { text = "Bagnon", icon = "bag", func = function() end } } }
+    With(Quiet({ LibStub = setmetatable({}, { __call = stub }), AddonCompartmentFrame = comp }), function()
+        local list = X.Addons.List()
+        local labels = {}
+        for _, a in ipairs(list) do labels[#labels + 1] = a.label .. ":" .. a.kind end
+        T.eq(table.concat(labels, ","), "Bagnon:compartment,Questie:LibDBIcon,Spoken Audio:LibDBIcon",
+            "sorted, each once (Questie isn't listed twice)")
+        X.Addons.Gather()
+        T.ok(X.Saved(buttons.Questie), "its button is off the map, kept to go back")
+        X.Rail.Update(true)
+        T.eq(Keys(), "tracking,calendar,addons", "the add-ons tile")
+        -- (clicking one from the tray: its own OnClick, the mouse button passed on)
+        local got
+        buttons.Spoken:SetScript("OnClick", function(_, which) got = which end)
+        X.Addons.Use(list[3], "RightButton")
+        T.eq(got, "RightButton", "X is its right click")
+        X.Addons.Back()
+    end)
+end)
+
+T.test("Sextant: loose minimap buttons by their names", function()
+    local function B(name, kind)
+        local b = CreateFrame(kind or "Button", name)
+        rawset(b, "GetObjectType", function() return kind or "Button" end)
+        return b
+    end
+    T.ok(X.Addons.LooksLoose(B("AtlasLootMinimapButton")), "an add-on's own button")
+    T.ok(not X.Addons.LooksLoose(B("LibDBIcon10_Questie")), "LibDBIcon's: listed through LibDBIcon")
+    T.ok(not X.Addons.LooksLoose(B("SomeMinimapPin", "Frame")), "a pin isn't a button")
+    T.ok(not X.Addons.LooksLoose(B("QuestieFramePool")), "not by its name")
+end)
+
+T.test("Sextant: the rail and its lists on the pad", function()
+    With(Quiet(), function()
+        X.Rail.Update(true)
+        local P, L = X.Pad, X.Lists
+        rawset(X.holder, "IsShown", function() return true end)
+        P.Toggle()
+        T.eq(P.mode, "rail", "picking on the rail")
+        T.eq(X.Rail.focus, 1, "the first tile")
+        P.Press("DOWN")
+        T.eq(X.Rail.focus, 2, "down: the next")
+        P.Press("DOWN")
+        T.eq(X.Rail.focus, 1, "round to the first again")
+        P.Press("A")
+        T.eq(L.kind, "tracking", "A on tracking opens its list")
+        P.Press("DOWN")
+        T.eq(L.pick, 2, "down the list")
+        P.Press("A")
+        T.eq(rawget(_G, "trackingSet")[1], 2, "A turns that one")
+        T.eq(rawget(_G, "trackingSet")[2], true, "on")
+        P.Press("B")
+        T.ok(not L.IsOpen(), "B closes the list")
+        T.eq(P.mode, "rail", "back on the rail")
+        P.Press("B")
+        T.eq(P.mode, nil, "B again lets go")
+        T.eq(X.Rail.focus, nil, "nothing lit")
+        -- (a list opened by a click: B closes it and lets go)
+        L.Open("tracking")
+        T.eq(P.mode, "list", "the pad works it too")
+        P.Press("B")
+        T.eq(P.mode, nil, "let go")
+        rawset(X.holder, "IsShown", function() return false end)
+        rawset(_G, "trackingSet", nil)
+    end)
+end)
+
+T.test("Sextant: the redesign makes the words bigger, sizes you chose stay", function()
+    local s = _G.ImmersedForeverDB.sextant
+    local keep = {}
+    for k, v in pairs(s) do keep[k] = v end
+    s.v2, s.zoneSize, s.clockSize, s.coordsSize, s.buttonSize, s.font = nil, 15, 18, 13, 28, "friz"
+    for _, fn in ipairs(IMF.loginSteps) do pcall(fn) end
+    T.eq(s.zoneSize, 20, "the old default moves up")
+    T.eq(s.clockSize, 18, "one you set stays")
+    T.eq(s.coordsSize, 17, "coordinates")
+    T.eq(s.buttonSize, 34, "tiles")
+    T.eq(s.font, "morpheus", "Morpheus")
+    T.ok(s.v2, "once")
+    for k in pairs(s) do s[k] = nil end
+    for k, v in pairs(keep) do s[k] = v end
 end)
 
 T.test("Sextant: a box in the layout editor, a section in profiles", function()
