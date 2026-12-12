@@ -24,6 +24,8 @@ N.entries = {
             "Export makes a line of text with every setting you changed, the pieces' positions included. Import takes one someone shared (paste with Ctrl+V). On the Profiles page, or /imf export and /imf import." },
         { "Undo an import or a reset",
             "Your settings are kept before an import, a reset, a delete or an undo (the last five). Undo on the Profiles page puts the last one back." },
+        { "Signet Sell: more under \"Worth selling here\"",
+            "Reagents and the like (Small Furry Paw, say) were left under Everything else. And the least gain now counts everything you carry, not one: six paws 41 copper better each beat a vendor by 2 silver." },
     } },
     { version = "1.13.0", notes = {
         { "Search every setting: Y in the settings window",

@@ -67,7 +67,7 @@ function SG.Options(root, rootLayout)
     Checkbox(cat, "signet", "vendorFloor", "Never under what a vendor pays", "After the auction house's 5% cut.")
     Dropdown(cat, "signet", "sellMinGain", "Worth selling here when it beats a vendor by",
         { { 1, "Anything" }, { 100, "1 silver" }, { 500, "5 silver" }, { 1000, "10 silver" }, { 5000, "50 silver" } },
-        "Its usual price, after the 5% cut and the deposit, against what a vendor pays. Less goes under \"Everything else\".")
+        "All you carry at its usual price, after the 5% cut and the deposit, against what a vendor pays for it. Less goes under \"Everything else\".")
     Checkbox(cat, "signet", "noPrice", "List what has no price yet", "Items no price source has seen.")
     Checkbox(cat, "signet", "sellOthers", "List everything else you could sell", "Items a vendor would take too.")
 end

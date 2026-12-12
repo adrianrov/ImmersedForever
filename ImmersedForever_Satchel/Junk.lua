@@ -100,7 +100,8 @@ local function Verdict(e, it, info, ignoreMarks)
         end
     end
     if not tool and S.Upgrades.IsUpgrade(e.bag, e.slot, e.link) then return "keep", "an upgrade" end
-    if KEEP_CLASS[it.classID] then return "keep", "kept by its kind" end
+    -- (by its kind only: kept from a vendor, still fine to post at the auction house)
+    if KEEP_CLASS[it.classID] then return "keep", "kept by its kind", "kind" end
     if e.ahEach and not info.isBound then
         local ah, vendor = e.ahEach * e.count * AH_CUT, e.value
         if ah >= vendor * (s.auctionRatio or 2) and ah - vendor >= (s.auctionMin or 20) * 100 then
@@ -144,7 +145,7 @@ function J.Judge(bag, slot)
     e.value = e.each * e.count
     e.ahEach = J.AuctionEach(link)
     e.mark = J.MarkOf(e.itemID)
-    e.verdict, e.why = Verdict(e, it, info)
+    e.verdict, e.why, e.keptBy = Verdict(e, it, info)
     e.auto = e.mark and (Verdict(e, it, info, true)) or e.verdict
     cache[key] = e
     return e

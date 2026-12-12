@@ -26,3 +26,18 @@ end)
 T.test("Sell's settings default to 1 silver", function()
     T.eq(_G.ImmersedForeverDB.signet.sellMinGain, 100, "sellMinGain")
 end)
+
+T.test("a stack's gain counts, not one's (Small Furry Paw x6)", function()
+    -- a vendor pays 92c each; it usually goes for 1s 40c: 41c better each, 2s for six
+    local paw = { link = "item:5878", each = 92, ahEach = 140, count = 6, total = 6, verdict = "keep", keptBy = "kind" }
+    T.ok(Sell.WorthHere(paw), "six are worth selling here")
+    paw.total, paw.count = 1, 1
+    T.eq(Sell.WorthHere(paw), false, "one alone is under 1 silver more")
+end)
+
+T.test("kept only by its kind still sells here; kept for a reason doesn't", function()
+    local it = { link = "item:1", each = 100, ahEach = 1000, count = 1, total = 1, verdict = "keep", keptBy = "kind" }
+    T.ok(Sell.WorthHere(it), "by its kind")
+    it.keptBy = nil
+    T.eq(Sell.WorthHere(it), false, "a quest's, a profession's or yours")
+end)
