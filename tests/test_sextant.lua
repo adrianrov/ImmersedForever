@@ -286,20 +286,59 @@ T.test("Sextant: the rail and its lists on the pad", function()
     end)
 end)
 
-T.test("Sextant: the redesign makes the words bigger, sizes you chose stay", function()
+-- (the step that runs once at login, run again by hand)
+local function Login(s)
+    s.v3 = nil
+    for _, fn in ipairs(IMF.loginSteps) do pcall(fn) end
+end
+
+T.test("Sextant: after the redesign, old default sizes move up, ones you chose stay", function()
     local s = _G.ImmersedForeverDB.sextant
     local keep = {}
     for k, v in pairs(s) do keep[k] = v end
-    s.v2, s.zoneSize, s.clockSize, s.coordsSize, s.buttonSize, s.font = nil, 15, 18, 13, 28, "friz"
-    for _, fn in ipairs(IMF.loginSteps) do pcall(fn) end
+    -- (as 1.15.0 left it: its "done" mark came with the defaults, so nothing moved)
+    s.v2, s.zoneSize, s.clockSize, s.coordsSize, s.buttonSize, s.font = true, 15, 18, 13, 28, "friz"
+    Login(s)
     T.eq(s.zoneSize, 20, "the old default moves up")
     T.eq(s.clockSize, 18, "one you set stays")
     T.eq(s.coordsSize, 17, "coordinates")
     T.eq(s.buttonSize, 34, "tiles")
     T.eq(s.font, "morpheus", "Morpheus")
-    T.ok(s.v2, "once")
+    T.ok(s.v3, "once")
+    T.eq(s.v2, nil, "the old mark gone")
+    T.eq(IMF.DEFAULTS.sextant.v3, nil, "the mark isn't a default (or it would never run)")
     for k in pairs(s) do s[k] = nil end
     for k, v in pairs(keep) do s[k] = v end
+end)
+
+T.test("Sextant: a map still where the old one started goes back to the corner", function()
+    Screen(1280, 800, function()
+        local s = _G.ImmersedForeverDB.sextant
+        local keep = {}
+        for k, v in pairs(s) do keep[k] = v end
+        s.placed, s.size, s.buttons, s.zone, s.scale, s.buttonSize = true, 220, true, true, 1, 28
+        s.x, s.y = X.OldPlace(s, 1280, 800, 28)
+        Login(s)
+        T.ok(not s.placed, "placed again, in the corner, at its new size")
+        s.placed, s.x, s.y = true, -300, 100
+        Login(s)
+        T.ok(s.placed, "one you moved stays where you put it")
+        for k in pairs(s) do s[k] = nil end
+        for k, v in pairs(keep) do s[k] = v end
+    end)
+end)
+
+T.test("Sextant: the tiles' icons fill them, a thin edge round", function()
+    local side = 34
+    local face = side - 3
+    local icon = X.Rail.IconSize(side)
+    T.ok(icon >= face * 0.9, "the icon as big as the tile's face")
+    -- (what shows: the icon's square, its corners cut by the diamond mask)
+    local half, reach = icon / 2, icon * X.MASK_REACH / 2
+    local cut = math.max(0, 2 * half - reach)
+    local shown = icon * icon - 2 * cut * cut
+    T.ok(shown >= 0.7 * face * face, "most of the face is picture, not black")
+    T.ok(reach <= face * math.sqrt(2) / 2 + 0.5, "never past the face's edge")
 end)
 
 T.test("Sextant: a box in the layout editor, a section in profiles", function()

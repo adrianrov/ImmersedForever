@@ -32,7 +32,6 @@ IMF.RegisterDefaults({
         -- the rail of tiles (its old name: the column of the game's buttons)
         buttons = true, buttonSide = "left", buttonSize = 34,
         tray = true, listSize = 17,
-        v2 = true,
     },
 })
 IMF.ColorSettings({ "sextant.border" })
@@ -179,7 +178,10 @@ function X.Diamond(parent, side, layer)
     return d
 end
 
--- An icon cut to a diamond (the gamepad bar's mask), else trimmed square
+-- An icon cut to a diamond as the gamepad bar's are: the square icon under
+-- a diamond mask half as big again, so only its corners go and most of the
+-- picture shows (a mask the icon's own size left a small diamond of it)
+local MASK_REACH = 1.45
 function X.Masked(parent, texture, size, layer)
     local t = parent:CreateTexture(nil, layer or "ARTWORK", nil, 2)
     t:SetSize(size, size)
@@ -188,11 +190,20 @@ function X.Masked(parent, texture, size, layer)
     pcall(function()
         local mask = parent:CreateMaskTexture()
         mask:SetAtlas(DIAMOND_MASK)
-        mask:SetAllPoints(t)
+        mask:SetPoint("CENTER", t, "CENTER")
+        mask:SetSize(size * MASK_REACH, size * MASK_REACH)
         t:AddMaskTexture(mask)
+        t.mask = mask
     end)
     return t
 end
+
+-- A masked icon resized, its mask with it
+function X.SizeMasked(t, size)
+    t:SetSize(size, size)
+    if t.mask then t.mask:SetSize(size * MASK_REACH, size * MASK_REACH) end
+end
+X.MASK_REACH = MASK_REACH
 
 -- A gold rule fading at both ends (the banners' rule)
 local function Rule(parent)
@@ -775,17 +786,36 @@ function X.Taken() return taken end
 
 IMF.Movable(holder, "sextant", "Minimap")
 
--- (the redesign: bigger words; your old default sizes move up with it)
+-- (once, after the redesign: text sizes still at the old defaults move up
+-- to the new ones; a map still where the old one started, which the
+-- redesign made taller, goes back to the corner so it fits on the screen.
+-- 1.15.0 marked this done in its defaults, so it never ran: v3 now)
+function X.OldPlace(s, uw, uh, buttonSize)
+    local size = math.max(120, math.min(400, s.size or 220))
+    local w = size + 4 + (s.buttons and (6 + buttonSize) or 0)
+    local h = size + 4 + (s.zone and 24 or 0)
+    local scale = s.scale or 1
+    return math.floor(uw / 2 - w * scale / 2 - 8), math.floor(-uh / 2 + h * scale / 2 + 8)
+end
+
 IMF.OnLogin(function()
     local db = _G.ImmersedForeverDB
     local s = db and db.sextant
-    if type(s) ~= "table" or s.v2 then return end
+    if type(s) ~= "table" or s.v3 then return end
     if s.zoneSize == 15 then s.zoneSize = 20 end
     if s.clockSize == 16 then s.clockSize = 24 end
     if s.coordsSize == 13 then s.coordsSize = 17 end
     if s.buttonSize == 28 then s.buttonSize = 34 end
     if s.font == "friz" then s.font = "morpheus" end
-    s.v2 = true
+    if s.placed then
+        local uw, uh = Num(UIParent:GetWidth(), 1280), Num(UIParent:GetHeight(), 800)
+        for _, size in ipairs({ 28, s.buttonSize or 34 }) do
+            local x, y = X.OldPlace(s, uw, uh, size)
+            if s.x == x and s.y == y then s.placed = false end
+        end
+    end
+    s.v2 = nil
+    s.v3 = true
 end)
 
 ---------------------------------------------------------------------------

@@ -11,6 +11,12 @@ local N = {}
 IMF.WhatsNew = N
 
 N.entries = {
+    { version = "1.15.1", notes = {
+        { "Sextant: the rail's tiles show their pictures",
+            "The icons fill each tile, only their corners trimmed, inside a thin gold edge instead of a thick black one. The lists' icons show more too." },
+        { "Sextant: back in the corner if it ran off the screen",
+            "A map still where 1.14 put it goes back to the bottom-right corner once, at its new size. One you moved stays put. Text sizes still at 1.14's defaults move up too." },
+    } },
     { version = "1.15.0", notes = {
         { "Quill: the chat made for the Deck (new component)",
             "The game's own chat in the bottom-left corner, bigger text, short channel names, class-coloured names. It fades when nothing is said and comes back with the next line. Its settings: the Quill tab; move it in Edit layout." },
