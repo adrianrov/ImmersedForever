@@ -11,7 +11,7 @@ local N = {}
 IMF.WhatsNew = N
 
 N.entries = {
-    { version = "Unreleased", notes = {
+    { version = "1.15.0", notes = {
         { "Quill: the chat made for the Deck (new component)",
             "The game's own chat in the bottom-left corner, bigger text, short channel names, class-coloured names. It fades when nothing is said and comes back with the next line. Its settings: the Quill tab; move it in Edit layout." },
         { "Quick replies from the pad",
