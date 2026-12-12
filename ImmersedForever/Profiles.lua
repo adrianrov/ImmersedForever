@@ -196,6 +196,80 @@ function P.OnLogin()
 end
 
 ---------------------------------------------------------------------------
+-- Profiles that switch by themselves: this character's rules, a profile for
+-- each spec and for each screen (the Deck's own, or another: docked). A spec
+-- rule beats a screen rule. Checked at login, when the spec or the screen
+-- changes, and after a fight (never in one).
+---------------------------------------------------------------------------
+function P.Rules()
+    local db = DB()
+    if type(db.profileAuto) ~= "table" then db.profileAuto = {} end
+    local key = P.CharKey()
+    if type(db.profileAuto[key]) ~= "table" then db.profileAuto[key] = {} end
+    return db.profileAuto[key]
+end
+
+-- The active spec: its number, and how many there are
+function P.Spec()
+    if GetSpecialization then
+        local ok, i = pcall(GetSpecialization)
+        if ok and IMF.Number(i) and i > 0 then
+            local okN, n = pcall(_G.GetNumSpecializations or function() return 0 end)
+            return i, math.max(i, okN and IMF.Number(n) and n or 2)
+        end
+    end
+    if GetActiveTalentGroup then
+        local ok, i = pcall(GetActiveTalentGroup)
+        if ok and IMF.Number(i) and i > 0 then return i, 2 end
+    end
+    return nil, 2
+end
+
+-- A spec's name, where the game says it
+function P.SpecName(i)
+    if GetSpecializationInfo then
+        local ok, _, name = pcall(GetSpecializationInfo, i)
+        if ok and type(name) == "string" and name ~= "" and not IMF.Secret(name) then return name end
+    end
+    return "Spec " .. i
+end
+
+function P.Screen()
+    return (IMF.Deck and IMF.Deck.OnDeckScreen and IMF.Deck.OnDeckScreen()) and "deck" or "monitor"
+end
+
+-- The profile the rules want now, if any (one that no longer exists: none)
+function P.Wanted(spec, screen)
+    local r = P.Rules()
+    if spec == nil then spec = P.Spec() end
+    screen = screen or P.Screen()
+    local want = (spec and r["spec" .. spec]) or r[screen]
+    if type(want) == "string" and want ~= "" and P.Exists(want) then return want end
+    return nil
+end
+
+P.followPending = false
+function P.Follow()
+    local want = P.Wanted()
+    if not want or want == P.Current() then P.followPending = false return false end
+    if IMF.InCombat() then P.followPending = true return false end
+    P.followPending = false
+    return P.Use(want)
+end
+
+local follow = CreateFrame("Frame")
+for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ACTIVE_TALENT_GROUP_CHANGED", "PLAYER_SPECIALIZATION_CHANGED",
+    "DISPLAY_SIZE_CHANGED", "PLAYER_REGEN_ENABLED" }) do
+    pcall(follow.RegisterEvent, follow, e)
+end
+follow:SetScript("OnEvent", function(_, event, unit)
+    if event == "PLAYER_SPECIALIZATION_CHANGED" and unit and unit ~= "player" then return end
+    if event == "PLAYER_REGEN_ENABLED" and not P.followPending then return end
+    local ok, err = pcall(P.Follow)
+    if not ok then IMF.Print("profiles: " .. tostring(err)) end
+end)
+
+---------------------------------------------------------------------------
 -- Backups: the settings in use, kept before something replaces them
 ---------------------------------------------------------------------------
 function P.Backup(why)
@@ -646,6 +720,27 @@ function P.Page(root)
     O.Button(cat, layout, "Delete the profile in use", "Delete", function() P.Delete() end,
         "Its characters go back to Shared. Undo below puts its settings back. The Shared profile can't be deleted.",
         nil, function() return P.Current() == P.SHARED and "Shared stays" or P.Current() end)
+    O.Header(layout, "Switch by themselves (this character; a spec beats a screen)")
+    local function RuleChoices()
+        local list = { { "", "No rule" } }
+        for _, n in ipairs(P.List()) do list[#list + 1] = { n, n } end
+        return list
+    end
+    local function Rule(key, label, tip)
+        O.Bound(cat, { kind = "dropdown", key = "profileAuto_" .. key, label = label, tip = tip,
+            choices = RuleChoices,
+            get = function() return P.Rules()[key] or "" end,
+            set = function(v)
+                P.Rules()[key] = (v ~= "" and v) or nil
+                P.Follow()
+            end })
+    end
+    Rule("deck", "On the Deck's screen", "This profile whenever the game runs on the Deck's own 1280 x 800 screen.")
+    Rule("monitor", "Docked (another screen)", "This profile on any other screen: a monitor or TV the Deck is docked to, or a PC.")
+    local _, specs = P.Spec()
+    for i = 1, math.min(specs or 2, 4) do
+        Rule("spec" .. i, "With " .. P.SpecName(i), "This profile while this spec is active (it beats a screen rule). A rule wins over a profile picked by hand at the next check.")
+    end
     O.Header(layout, "Share")
     O.Button(cat, layout, "Export the settings in use", "Export", function() P.OpenExport() end,
         "A line of text with every setting you changed, positions included, to share or keep. Also /imf export.")

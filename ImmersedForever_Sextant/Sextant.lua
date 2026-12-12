@@ -822,7 +822,9 @@ local function ParentName(f)
     return Named(sv and sv.parent or (f.GetParent and f:GetParent()))
 end
 
-function X.Probe()
+-- say(line): where the lines go (chat, else the report: /imf report has it)
+function X.Probe(say)
+    say = say or IMF.Print
     local have, missing = {}, {}
     for _, name in ipairs(PROBE_NAMES) do
         local f = Find(name)
@@ -841,22 +843,22 @@ function X.Probe()
         end
         if type(v) == "function" then api[#api + 1] = name else noApi[#noApi + 1] = name end
     end
-    IMF.Print("Sextant probe. Frames: " .. table.concat(have, ", "))
-    IMF.Print("Not there: " .. table.concat(missing, ", "))
-    IMF.Print("API: " .. table.concat(api, ", "))
-    IMF.Print("No API: " .. table.concat(noApi, ", "))
+    say("Sextant probe. Frames: " .. table.concat(have, ", "))
+    say("Not there: " .. table.concat(missing, ", "))
+    say("API: " .. table.concat(api, ", "))
+    say("No API: " .. table.concat(noApi, ", "))
     local kids = {}
     for f, sv in pairs(saved) do
         if Named(sv.parent) == "MinimapCluster" then kids[#kids + 1] = Named(f) end
     end
-    IMF.Print("Put away from MinimapCluster: " .. (#kids > 0 and table.concat(kids, ", ") or "nothing"))
+    say("Put away from MinimapCluster: " .. (#kids > 0 and table.concat(kids, ", ") or "nothing"))
     if X.Addons and X.Addons.List then
         local names = {}
         for _, a in ipairs(X.Addons.List()) do names[#names + 1] = a.label .. " (" .. a.kind .. ")" end
-        IMF.Print("Add-ons in the tray: " .. (#names > 0 and table.concat(names, ", ") or "none"))
+        say("Add-ons in the tray: " .. (#names > 0 and table.concat(names, ", ") or "none"))
     end
     local rival = X.Rival()
-    if rival then IMF.Print("Another minimap addon: " .. rival) end
+    if rival then say("Another minimap addon: " .. rival) end
     return have, missing, api, noApi
 end
 
@@ -870,6 +872,15 @@ IMF.Command("sextant", function(rest)
         X.Toggle()
     end
 end, "/imf sextant [probe | reset] - show / hide the minimap; probe: what the game's minimap has; reset: back to the corner")
+
+-- The probe in /imf report, and Show / hide in the quick menu
+if IMF.ReportPart then IMF.ReportPart("Sextant probe", function(say) X.Probe(say) end) end
+if IMF.QuickAction then
+    IMF.QuickAction({ key = "minimap", order = 30, label = "Minimap",
+        shown = function() return X.Taken() and true or false end,
+        state = function() return hiddenByYou and "Hidden" or "Shown" end,
+        run = function() X.Toggle() end })
+end
 
 BINDING_HEADER_IMMERSEDFOREVER_SEXTANT = "Immersed Forever: Sextant"
 BINDING_NAME_IMMERSEDFOREVER_SEXTANT_ZOOMIN = "Zoom the minimap in"

@@ -16,7 +16,7 @@ ignore = {
 globals = {
     "ImmersedForever", "ImmersedForeverDB",
     "SlashCmdList", "SLASH_IMMERSEDFOREVER1", "SLASH_IMMERSEDFOREVER2",
-    "BINDING_HEADER_IMMERSEDFOREVER", "BINDING_NAME_IMMERSEDFOREVER_TOGGLESIDEBAR",
+    "BINDING_HEADER_IMMERSEDFOREVER", "BINDING_NAME_IMMERSEDFOREVER_TOGGLESIDEBAR", "BINDING_NAME_IMMERSEDFOREVER_QUICKMENU",
     "BINDING_HEADER_IMMERSEDFOREVER_SEXTANT", "BINDING_NAME_IMMERSEDFOREVER_SEXTANT_ZOOMIN",
     "BINDING_NAME_IMMERSEDFOREVER_SEXTANT_ZOOMOUT", "BINDING_NAME_IMMERSEDFOREVER_SEXTANT_TOGGLE",
     "BINDING_NAME_IMMERSEDFOREVER_SEXTANT_RAIL",
@@ -59,7 +59,7 @@ read_globals = {
     "PanelTemplates_TabResize", "PawnGetAllScalesEx", "PawnGetItemData",
     "PawnGetSingleValueFromItem", "PawnIsInitialized", "PawnRegisterThirdPartyBag",
     "PawnShouldItemLinkHaveUpgradeArrow", "PawnUnregisterThirdPartyBag", "PlaySound",
-    "RAID_CLASS_COLORS", "RegisterStateDriver", "RegisterUnitWatch", "RepairAllItems", "SOUNDKIT",
+    "RAID_CLASS_COLORS", "RegisterStateDriver", "ReloadUI", "RegisterUnitWatch", "RepairAllItems", "SOUNDKIT",
     "STANDARD_TEXT_FONT", "SetOverrideBindingClick", "SetPortraitTexture",
     "SetRaidTargetIconTexture", "SetUnitCursorTexture", "Settings", "TakeInboxItem",
     "TakeInboxMoney", "TaxiNodeGetType", "TaxiNodeName", "TaxiNodePosition", "UIErrorsFrame",

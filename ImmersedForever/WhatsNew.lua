@@ -12,6 +12,14 @@ IMF.WhatsNew = N
 
 N.entries = {
     { version = "Unreleased", notes = {
+        { "Get started: set everything up in one pass",
+            "A new page (the second one, or /imf setup): which components are on, the button art, Set up for the Deck and a starting layout for the Deck's screen or a docked monitor. It opens by itself on a new install." },
+        { "A quick menu on L3 + R3",
+            "Hide the interface, Edit layout, show or hide the minimap, camera speed, switch profile, report a problem, every setting. D-pad and A; B closes. Or bind \"Open the quick menu\" (Keybindings > AddOns > Immersed Forever) to a combo like L1 + View. /imf quick too." },
+        { "Profiles that switch by themselves",
+            "On the Profiles page: a profile for the Deck's screen, one for a docked screen, and one for each spec. A spec rule beats a screen rule; it switches after a fight, never in one." },
+        { "Report a problem from the pad",
+            "A Report button on the General page and in the quick menu. The report now has your profile, the screen and Sextant's probe, so nothing needs typing." },
         { "Sextant, redesigned: the zone on a band, the clock under the map",
             "The zone over the map with a gold rule and a diamond, like the banners. The clock and coordinates, bigger, in a row under the map, never on it; a sun or moon for day or night." },
         { "Sextant: a rail of diamond tiles",
