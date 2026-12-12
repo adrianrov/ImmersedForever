@@ -2,7 +2,7 @@
 ## Title: Immersed Forever: Lens
 ## Notes: The HUD for Immersed Forever, built for the controller: a quest arrow, a compass with your quests and party, a cast bar, nameplates that turn detailed in combat, a target frame, a player and pet frame, a centred gamepad action bar, and a sidebar with your quests and the world tooltip.
 ## Author: adrianrov
-## Version: 1.14.0
+## Version: 1.14.1
 ## Dependencies: ImmersedForever
 ## X-License: MIT
 ## X-Website: https://github.com/adrianrov/ImmersedForever

@@ -2,7 +2,7 @@
 ## Title: Immersed Forever
 ## Notes: The core of Immersed Forever, a modular, controller-first UI for WoW Forever: settings, button glyphs, movers, gear scoring, game data (recipes; quests from QuestieDB when installed), /imf report. Add components (Lens, Satchel, Signet) for what you want.
 ## Author: adrianrov
-## Version: 1.14.0
+## Version: 1.14.1
 ## SavedVariables: ImmersedForeverDB
 ## X-License: MIT
 ## X-Website: https://github.com/adrianrov/ImmersedForever
