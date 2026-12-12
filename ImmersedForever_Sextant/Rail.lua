@@ -16,6 +16,14 @@ local GOLD = X.GOLD
 local R = {}
 X.Rail = R
 
+local EDGE = 1.5     -- the tile's gold edge
+
+-- The icon: a square as big as the tile's face, its corners cut by the
+-- diamond mask (X.Masked), so most of the picture shows
+function R.IconSize(side)
+    return math.floor((side - EDGE * 2) * 0.94 + 0.5)
+end
+
 local ICONS = {
     tracking = "Interface\\Icons\\INV_Misc_Spyglass_03",
     calendar = "Interface\\Icons\\INV_Misc_Note_02",
@@ -117,7 +125,13 @@ local function Tile(def)
     local t = CreateFrame("Button", nil, X.holder)
     t.def = def
     t:RegisterForClicks("AnyUp")
-    t.face = t:CreateTexture(nil, "BACKGROUND")
+    -- (a thin gold edge: the gold diamond a little bigger behind the face)
+    t.edge = t:CreateTexture(nil, "BACKGROUND", nil, 0)
+    t.edge:SetTexture(IMF.WHITE)
+    t.edge:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 1)
+    t.edge:SetPoint("CENTER")
+    t.edge:SetRotation(math.pi / 4)
+    t.face = t:CreateTexture(nil, "BACKGROUND", nil, 1)
     t.face:SetTexture(IMF.WHITE)
     t.face:SetVertexColor(0.04, 0.035, 0.03, 0.92)
     t.face:SetPoint("CENTER")
@@ -131,14 +145,6 @@ local function Tile(def)
     t.lit:SetPoint("CENTER")
     t.lit:SetRotation(math.pi / 4)
     t.lit:SetAlpha(0)
-    t.edge = t:CreateTexture(nil, "OVERLAY")
-    local ok, set = pcall(t.edge.SetAtlas, t.edge, "gamepad-actionbar-squareslot-border-normal")
-    if not ok or set == false then
-        t.edge:SetTexture(IMF.WHITE)
-        t.edge:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 0.6)
-    end
-    t.edge:SetPoint("CENTER")
-    t.edge:SetRotation(math.pi / 4)
     -- (focus: a gold glow round it)
     t.glow = t:CreateTexture(nil, "BACKGROUND", nil, -1)
     t.glow:SetTexture(IMF.WHITE)
@@ -203,11 +209,11 @@ function R.Layout(onLeft)
     end
     for i, t in ipairs(visible) do
         t:SetSize(width, width)
-        t.face:SetSize(side, side)
+        t.edge:SetSize(side, side)
+        t.face:SetSize(side - EDGE * 2, side - EDGE * 2)
         t.lit:SetSize(side * 0.86, side * 0.86)
-        t.edge:SetSize(side * 1.08, side * 1.08)
         t.glow:SetSize(side * 1.3, side * 1.3)
-        t.icon:SetSize(width * 0.6, width * 0.6)
+        X.SizeMasked(t.icon, R.IconSize(side))
         t:ClearAllPoints()
         local y = -(i - 1) * (width + 4) - 2
         if left then t:SetPoint("TOPRIGHT", X.box, "TOPLEFT", -10, y)
