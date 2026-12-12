@@ -1,14 +1,15 @@
 -- Immersed Forever: Sextant. The game's own minimap, made for the Steam
--- Deck: square (or round) and bigger, in the bottom-right corner, the zone
--- over it in a title bar, the clock and your coordinates on it in large
--- text, its buttons (tracking, calendar, mail, the queue) in a column beside
--- it, zoom from the pad (or the touchpad's + and -) and an auto zoom-out.
+-- Deck, in Immersed Forever's look: square (or round) and bigger in the
+-- bottom-right corner, the zone over it on a band with a gold rule and a
+-- diamond (as Lens's banners have), the day or night, the clock and your
+-- coordinates in a row under it, and a rail of diamond tiles beside it
+-- (Rail.lua): tracking, the calendar, mail, the queue and every add-on's
+-- minimap button gathered in one tray (Addons.lua, Lists.lua).
 --
 -- It moves the game's Minimap rather than drawing one, so the dots, quest
--- areas, tracking and other addons' minimap buttons all keep working. What
--- it takes (the map, the buttons) and what it puts away (the ring, the old
--- zoom buttons, the zone text, the game's clock) is remembered, and turning
--- it off puts every piece back where the game had it.
+-- areas and tracking keep working. What it takes (the map, add-on buttons)
+-- and what it puts away (everything else the game had round the map) is
+-- remembered, and turning it off puts every piece back where it was.
 --
 -- Forever's minimap mixes Classic and retail pieces: every name is looked
 -- for, never assumed (/imf sextant probe says which exist). Put-away pieces
@@ -17,35 +18,43 @@
 local IMF = ImmersedForever
 
 local X = IMF.Component({ key = "sextant", title = "Sextant", addon = "ImmersedForever_Sextant",
-    notes = "The minimap for the Deck: square, bigger, the zone, clock and coordinates in large text, zoom on the pad." })
+    notes = "The minimap for the Deck: square, bigger, the zone, clock and coordinates in large text, a rail of tiles, zoom on the pad." })
 IMF.Sextant = X
 
 IMF.RegisterDefaults({
     sextant = {
         enabled = true, x = 0, y = 0, placed = false, scale = 1.0,
         shape = "square", size = 220, border = "gold",
-        zone = true, zoneSize = 15, font = "friz",
-        clock = true, clockMode = "local", clock24 = false, clockSize = 16,
-        coords = true, coordsDecimals = 1, coordsSize = 13,
+        zone = true, zoneSize = 20, font = "morpheus",
+        clock = true, clockMode = "local", clock24 = false, clockSize = 24, dayNight = true,
+        coords = true, coordsDecimals = 1, coordsSize = 17, textFont = "friz",
         zoomButtons = true, wheel = true, autoZoomOut = 10,
-        buttons = true, buttonSide = "left", buttonSize = 28,
+        -- the rail of tiles (its old name: the column of the game's buttons)
+        buttons = true, buttonSide = "left", buttonSize = 34,
+        tray = true, listSize = 17,
+        v2 = true,
     },
 })
 IMF.ColorSettings({ "sextant.border" })
 
 local M = IMF.Module("SextantMap")
 
-local BAR = 24          -- the zone's title bar
-local EDGE = 2          -- the border round the map
-local GAP = 6           -- between the map and the button column
+local HEAD = 34         -- the zone's band
+local FOOT = 34         -- the clock's row (two rows when it's narrow)
+local EDGE = 2          -- the gold edge round the map
+local GAP = 10          -- between the map and the rail
 local MARGIN = 8        -- from the screen's edges, where it starts
 local SQUARE_MASK = "Interface\\BUTTONS\\WHITE8X8"
 local ROUND_MASK = "Textures\\MinimapMask"
+local DIAMOND_MASK = "progress-bar-diamond-pip-mask"
+local GOLD = { 1, 0.82, 0.45 }
+X.GOLD = GOLD
 
 local function Num(v, default)
     if IMF.Number(v) then return v end
     return default
 end
+X.Num = Num
 
 -- A global by its path ("MinimapCluster.Tracking"), or nil
 local function Find(path)
@@ -58,6 +67,9 @@ local function Find(path)
     if type(v) == "table" and v ~= _G then return v end
 end
 X.Find = Find
+
+local function S() return IMF.DB("sextant") end
+X.S = S
 
 ---------------------------------------------------------------------------
 -- Another minimap addon: Sextant steps aside rather than fight it
@@ -81,7 +93,7 @@ function X.Rival()
 end
 
 ---------------------------------------------------------------------------
--- Words on the map: the clock, the coordinates, the zone's colour
+-- Words: the clock, the coordinates, the zone's colour, day or night
 ---------------------------------------------------------------------------
 -- "8:45 AM", or "20:45"
 function X.FormatTime(h, m, h24)
@@ -100,6 +112,11 @@ function X.Now(mode)
     end
     local t = date("*t")
     return t.hour, t.min
+end
+
+-- Day or night in the game's world (the realm's hour: what the sky shows)
+function X.IsDay(h)
+    return h >= 6 and h < 18
 end
 
 -- "45.2, 61.8" from 0..1 map coordinates; nil where there are none
@@ -129,91 +146,191 @@ function X.ZoneColor(pvp)
     return ZONE_COLORS[pvp] or ZONE_DEFAULT
 end
 
+-- The clock's row: one line when the clock and the coordinates fit side by
+-- side with room between, else the coordinates go under the clock
+function X.FootFits(clockW, coordsW, width, icon)
+    return (icon or 0) + clockW + 16 + coordsW + 12 <= width
+end
+
 ---------------------------------------------------------------------------
--- Our frames: the holder (what the layout editor moves), the title bar, the
--- map's border, the band at its foot and the button column
+-- Drawing helpers: a diamond like the gamepad bar's tiles
+---------------------------------------------------------------------------
+-- A diamond of side `side` (rotated square): a dark face and a gold edge
+function X.Diamond(parent, side, layer)
+    local d = {}
+    d.edge = parent:CreateTexture(nil, layer or "ARTWORK")
+    d.edge:SetTexture(IMF.WHITE)
+    d.edge:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 1)
+    d.edge:SetSize(side, side)
+    d.edge:SetRotation(math.pi / 4)
+    d.face = parent:CreateTexture(nil, layer or "ARTWORK", nil, 1)
+    d.face:SetTexture(IMF.WHITE)
+    d.face:SetVertexColor(0.07, 0.06, 0.04, 1)
+    d.face:SetSize(side - 3, side - 3)
+    d.face:SetRotation(math.pi / 4)
+    function d:SetPoint(...)
+        self.edge:ClearAllPoints()
+        self.edge:SetPoint(...)
+        self.face:ClearAllPoints()
+        self.face:SetPoint("CENTER", self.edge, "CENTER")
+    end
+    function d:SetShown(on) self.edge:SetShown(on) self.face:SetShown(on) end
+    function d:SetSide(n) self.edge:SetSize(n, n) self.face:SetSize(n - 3, n - 3) end
+    return d
+end
+
+-- An icon cut to a diamond (the gamepad bar's mask), else trimmed square
+function X.Masked(parent, texture, size, layer)
+    local t = parent:CreateTexture(nil, layer or "ARTWORK", nil, 2)
+    t:SetSize(size, size)
+    t:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    if texture then t:SetTexture(texture) end
+    pcall(function()
+        local mask = parent:CreateMaskTexture()
+        mask:SetAtlas(DIAMOND_MASK)
+        mask:SetAllPoints(t)
+        t:AddMaskTexture(mask)
+    end)
+    return t
+end
+
+-- A gold rule fading at both ends (the banners' rule)
+local function Rule(parent)
+    local r = {}
+    for i = 1, 3 do
+        r[i] = parent:CreateTexture(nil, "BORDER")
+        r[i]:SetTexture(IMF.WHITE)
+        r[i]:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 1)
+        r[i]:SetHeight(1.5)
+    end
+    pcall(function()
+        r[1]:SetGradient("HORIZONTAL", CreateColor(GOLD[1], GOLD[2], GOLD[3], 0), CreateColor(GOLD[1], GOLD[2], GOLD[3], 1))
+        r[3]:SetGradient("HORIZONTAL", CreateColor(GOLD[1], GOLD[2], GOLD[3], 1), CreateColor(GOLD[1], GOLD[2], GOLD[3], 0))
+    end)
+    function r:Place(left, right, y, fade)
+        self[1]:ClearAllPoints() self[2]:ClearAllPoints() self[3]:ClearAllPoints()
+        self[1]:SetPoint("TOPLEFT", left, "TOPLEFT", -fade, y)
+        self[1]:SetWidth(fade)
+        self[2]:SetPoint("TOPLEFT", self[1], "TOPRIGHT")
+        self[2]:SetPoint("TOPRIGHT", right, "TOPRIGHT", 0, y)
+        self[3]:SetPoint("TOPLEFT", self[2], "TOPRIGHT")
+        self[3]:SetWidth(fade)
+    end
+    function r:SetColor(cr, cg, cb)
+        for i = 1, 3 do self[i]:SetVertexColor(cr, cg, cb, 1) end
+    end
+    return r
+end
+
+---------------------------------------------------------------------------
+-- Our frames: the holder (what the layout editor moves), the zone's band,
+-- the map's edge, the clock's row; the rail is Rail.lua's
 ---------------------------------------------------------------------------
 local holder = CreateFrame("Frame", "ImmersedForeverSextant", UIParent)
 holder:SetFrameStrata("LOW")
-holder:SetSize(250, 260)
+holder:SetSize(270, 300)
 holder:Hide()
 X.holder = holder
 
 local hider = CreateFrame("Frame", nil, UIParent)
 hider:Hide()
+X.hider = hider
 
-local box = CreateFrame("Frame", nil, holder)          -- the map and its border
-local bar = CreateFrame("Button", nil, holder)         -- the zone
-local column = CreateFrame("Frame", nil, holder)       -- the game's buttons
-X.box, X.bar, X.column = box, bar, column
+local box = CreateFrame("Frame", nil, holder)          -- the map and its edge
+local head = CreateFrame("Button", nil, holder)        -- the zone
+local foot = CreateFrame("Frame", nil, holder)         -- day / night, clock, coordinates
+X.box, X.head, X.foot = box, head, foot
 
-local function Solid(parent, layer, r, g, b, a)
-    local t = parent:CreateTexture(nil, layer)
-    t:SetTexture(IMF.WHITE)
-    t:SetVertexColor(r, g, b, a)
-    return t
-end
-
-box.bg = Solid(box, "BACKGROUND", 0, 0, 0, 0.85)
-box.bg:SetAllPoints()
+box.shade = box:CreateTexture(nil, "BACKGROUND")
+box.shade:SetTexture(IMF.WHITE)
+box.shade:SetVertexColor(0, 0, 0, 0.6)
+box.shade:SetPoint("TOPLEFT", -2, 2)
+box.shade:SetPoint("BOTTOMRIGHT", 2, -2)
 box.edges = {}
-for i = 1, 4 do box.edges[i] = Solid(box, "BORDER", 1, 0.82, 0.45, 1) end
+for i = 1, 4 do
+    local e = box:CreateTexture(nil, "BORDER")
+    e:SetTexture(IMF.WHITE)
+    e:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 1)
+    box.edges[i] = e
+end
 box.edges[1]:SetPoint("TOPLEFT") box.edges[1]:SetPoint("TOPRIGHT") box.edges[1]:SetHeight(EDGE)
 box.edges[2]:SetPoint("BOTTOMLEFT") box.edges[2]:SetPoint("BOTTOMRIGHT") box.edges[2]:SetHeight(EDGE)
 box.edges[3]:SetPoint("TOPLEFT") box.edges[3]:SetPoint("BOTTOMLEFT") box.edges[3]:SetWidth(EDGE)
 box.edges[4]:SetPoint("TOPRIGHT") box.edges[4]:SetPoint("BOTTOMRIGHT") box.edges[4]:SetWidth(EDGE)
 
-bar.bg = Solid(bar, "BACKGROUND", 0, 0, 0, 0.8)
-bar.bg:SetAllPoints()
-bar.rule = Solid(bar, "BORDER", 1, 0.82, 0.45, 1)
-bar.rule:SetPoint("TOPLEFT")
-bar.rule:SetPoint("TOPRIGHT")
-bar.rule:SetHeight(EDGE)
-bar.text = IMF.Text(bar, IMF.FONT_PLAIN, 15, "OUTLINE")
-bar.text:SetPoint("LEFT", 6, 0)
-bar.text:SetPoint("RIGHT", -6, 0)
-bar:RegisterForClicks("AnyUp")
-bar:SetScript("OnClick", function()
+-- (the map's corners at its foot, and the diamond on the rule over it: drawn
+-- over the map)
+local over = CreateFrame("Frame", nil, box)
+X.over = over
+local corners = { X.Diamond(over, 9, "OVERLAY"), X.Diamond(over, 9, "OVERLAY") }
+corners[1]:SetPoint("CENTER", box, "BOTTOMLEFT", 0, 0)
+corners[2]:SetPoint("CENTER", box, "BOTTOMRIGHT", 0, 0)
+for _, c in ipairs(corners) do c.face:SetVertexColor(GOLD[1], GOLD[2], GOLD[3], 1) end
+local gem = X.Diamond(over, 13, "OVERLAY")
+gem:SetPoint("CENTER", box, "TOP", 0, -EDGE / 2)
+
+-- The zone: a band fading at its ends, the name in Morpheus, a gold rule
+-- along the map's top edge (Lens's banners)
+head.band = IMF.Band(head)
+head.band:SetAllPoints()
+head.text = IMF.Text(head, IMF.FONT, 20, "OUTLINE")
+head.text:SetPoint("LEFT", 8, 1)
+head.text:SetPoint("RIGHT", -8, 1)
+head.rule = Rule(head)
+head:RegisterForClicks("AnyUp")
+head:SetScript("OnClick", function()
     if ToggleWorldMap then ToggleWorldMap() end
 end)
 
--- (the band at the map's foot: dark, fading upward, over the map)
-local foot = CreateFrame("Frame", nil, box)
-foot:SetHeight(30)
-foot.bg = Solid(foot, "BACKGROUND", 0, 0, 0, 0.7)
-foot.bg:SetAllPoints()
-pcall(function() foot.bg:SetGradient("VERTICAL", CreateColor(0, 0, 0, 0.75), CreateColor(0, 0, 0, 0)) end)
-foot.coords = IMF.Text(foot, IMF.FONT_PLAIN, 13, "OUTLINE")
-foot.coords:SetPoint("BOTTOMLEFT", 6, 5)
-X.foot = foot
+-- The clock's row: below the map, never on it
+foot.band = IMF.Band(foot)
+foot.band:SetAllPoints()
+foot.sky = foot:CreateTexture(nil, "ARTWORK")
+foot.sky:SetSize(20, 20)
+foot.sky:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+pcall(function()
+    local mask = foot:CreateMaskTexture()
+    mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
+    mask:SetAllPoints(foot.sky)
+    foot.sky:AddMaskTexture(mask)
+end)
+foot.coords = IMF.Text(foot, IMF.FONT_PLAIN, 17, "OUTLINE")
+X.SKY = { day = "Interface\\Icons\\Spell_Holy_SearingLight", night = "Interface\\Icons\\Spell_Nature_MoonGlow" }
 
 -- The clock: a button, so a click (or the touchpad) opens the game's clock
 local clock = CreateFrame("Button", nil, foot)
-clock:SetSize(110, 24)
-clock:SetPoint("BOTTOM", 0, 2)
-clock.text = IMF.Text(clock, IMF.FONT_PLAIN, 16, "OUTLINE")
-clock.text:SetPoint("CENTER")
+clock:SetSize(120, 28)
+clock.text = IMF.Text(clock, IMF.FONT, 24, "OUTLINE")
+clock.text:SetPoint("LEFT")
 clock:RegisterForClicks("AnyUp")
 clock:SetScript("OnClick", function()
-    local b = Find("TimeManagerClockButton")
-    if b and b.Click then b:Click() elseif _G.ToggleTimeManager then _G.ToggleTimeManager() end
+    if _G.ToggleTimeManager then _G.ToggleTimeManager()
+    else
+        local b = Find("TimeManagerClockButton")
+        if b and b.Click then b:Click() end
+    end
 end)
 X.clock = clock
 
--- + and -, for the touchpad (the pad zooms with the bindings)
+-- + and -, for the touchpad, in the map's bottom-right corner
 local function ZoomButton(label, dir)
-    local b = CreateFrame("Button", nil, foot)
-    b:SetSize(24, 22)
+    local b = CreateFrame("Button", nil, over)
+    b:SetSize(24, 24)
+    b.bg = b:CreateTexture(nil, "BACKGROUND")
+    b.bg:SetTexture(IMF.WHITE)
+    b.bg:SetVertexColor(0, 0, 0, 0.6)
+    b.bg:SetAllPoints()
     b.text = IMF.Text(b, IMF.FONT_PLAIN, 20, "OUTLINE")
-    b.text:SetPoint("CENTER")
+    b.text:SetPoint("CENTER", 0, 1)
     b.text:SetText(label)
+    b.text:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
     b:RegisterForClicks("AnyUp")
     b:SetScript("OnClick", function() X.Zoom(dir) end)
     return b
 end
 local zoomIn, zoomOut = ZoomButton("+", 1), ZoomButton("-", -1)
-zoomOut:SetPoint("BOTTOMRIGHT", -4, 2)
-zoomIn:SetPoint("BOTTOM", zoomOut, "TOP", 0, -2)
+zoomOut:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -8, 8)
+zoomIn:SetPoint("BOTTOM", zoomOut, "TOP", 0, 3)
 X.zoomIn, X.zoomOut = zoomIn, zoomOut
 
 ---------------------------------------------------------------------------
@@ -237,6 +354,8 @@ local function Save(f)
     saved[f] = s
     order[#order + 1] = f
 end
+X.Save = Save
+function X.Saved(f) return saved[f] end
 
 local function Restore(f)
     local s = saved[f]
@@ -255,7 +374,7 @@ local function Restore(f)
     placing = false
 end
 
--- (a piece the game moves back while we hold it: put where we want it again)
+-- (the map moved back by the game while we hold it: put it back again)
 local hooked = {}
 local Relayout
 local function Guard(f)
@@ -273,60 +392,48 @@ local function PutAway(f)
     if f.SetParent then f:SetParent(hider) end
     if f.EnableMouse then f:EnableMouse(false) end
 end
+X.PutAway = PutAway
 
--- What we put away: the ring and its art, the old zoom buttons, the zone
--- text, the game's clock (ours opens it), the world map button
+-- What we put away by name: the ring and its art, the old zoom buttons, the
+-- zone text, the game's clock (ours opens it), the world map button, and
+-- the game's own buttons (the rail does their work): tracking, the
+-- calendar (the day / night button), mail, the queue, the add-on counter
 local CLUTTER = {
     "MinimapBorder", "MinimapBorderTop", "MinimapNorthTag", "MinimapCompassTexture",
     "MinimapZoomIn", "MinimapZoomOut", "Minimap.ZoomIn", "Minimap.ZoomOut", "Minimap.ZoomHitArea",
     "MiniMapWorldMapButton", "MinimapZoneTextButton", "MinimapToggleButton", "TimeManagerClockButton",
     "MinimapCluster.BorderTop", "MinimapCluster.ZoneTextButton", "MinimapCluster.InstanceDifficulty",
-    "MinimapBackdrop",
+    "GameTimeFrame", "MiniMapTracking", "MiniMapTrackingFrame", "MiniMapTrackingButton", "MinimapCluster.Tracking",
+    "MiniMapMailFrame", "MinimapCluster.IndicatorFrame", "MinimapCluster.MailFrame",
+    "QueueStatusMinimapButton", "MiniMapLFGFrame", "MiniMapBattlefieldFrame",
+    "AddonCompartmentFrame", "MinimapBackdrop",
 }
 X.CLUTTER = CLUTTER
-
--- The buttons we keep, top to bottom in the column; each role takes the
--- first name that exists (the queue: every one, a Classic client has two)
-local ROLES = {
-    { key = "tracking", names = { "MiniMapTracking", "MiniMapTrackingFrame", "MinimapCluster.Tracking", "MiniMapTrackingButton" } },
-    { key = "calendar", names = { "GameTimeFrame" } },
-    { key = "mail", names = { "MiniMapMailFrame", "MinimapCluster.IndicatorFrame.MailFrame", "MinimapCluster.MailFrame" } },
-    { key = "queue", all = true, names = { "QueueStatusMinimapButton", "MiniMapLFGFrame", "MiniMapBattlefieldFrame" } },
-}
-X.ROLES = ROLES
-
--- The buttons there are, in the column's order
-function X.Buttons()
-    local list, seen = {}, {}
-    for _, role in ipairs(ROLES) do
-        for _, name in ipairs(role.names) do
-            local f = Find(name)
-            if f and not seen[f] and f.SetPoint then
-                seen[f] = true
-                list[#list + 1] = { frame = f, role = role.key, name = name }
-                if not role.all then break end
-            end
-        end
-    end
-    return list
-end
 
 ---------------------------------------------------------------------------
 -- The layout
 ---------------------------------------------------------------------------
 local taken = false
-local buttons = {}
 local oldShape, wheelSet
 
-local function S() return IMF.DB("sextant") end
+local function MapSize(s) return math.max(140, math.min(400, s.size or 220)) end
 
--- The whole piece's size: the column, the map, the bar over it
+-- The rail's width, beside the map (Rail.lua's tiles are diamonds of side
+-- buttonSize, turned: as wide as its diagonal)
+function X.RailWidth(s)
+    s = s or S()
+    if not s.buttons then return 0 end
+    return math.floor((s.buttonSize or 34) * 1.42 + 0.5)
+end
+
+-- The whole piece's size: the rail, the map, the band over it, the row under
 function X.Size(s)
     s = s or S()
-    local size = math.max(120, math.min(400, s.size or 220))
+    local size = MapSize(s)
     local w = size + 2 * EDGE
-    if s.buttons then w = w + GAP + (s.buttonSize or 28) end
-    local h = size + 2 * EDGE + (s.zone and BAR or 0)
+    local rail = X.RailWidth(s)
+    if rail > 0 then w = w + GAP + rail end
+    local h = size + 2 * EDGE + (s.zone and HEAD or 0) + ((s.clock or s.coords) and FOOT or 0)
     return w, h
 end
 
@@ -350,54 +457,26 @@ function X.Top()
     return math.floor(uh / 2 + (s.y or 0) + h * (s.scale or 1) / 2)
 end
 
--- The column: the buttons shown, each scaled to the same size
-local function LayoutColumn(s)
-    local size = s.buttonSize or 28
-    local y = 0
-    for _, b in ipairs(buttons) do
-        local f, sv = b.frame, saved[b.frame]
-        local w, h = sv and sv.w or 0, sv and sv.h or 0
-        local scale = (w > 0 and h > 0) and size / math.max(w, h) or 1
-        placing = true
-        f:SetParent(column)
-        f:SetScale(scale)
-        f:ClearAllPoints()
-        if f:IsShown() then
-            f:SetPoint("TOP", column, "TOP", 0, -y / scale)
-            y = y + size + 4
-        else
-            f:SetPoint("TOP", column, "TOP", 0, 0)
-        end
-        if f.SetFrameLevel then f:SetFrameLevel(column:GetFrameLevel() + 2) end
-        placing = false
-    end
-end
-
-local watched = {}
-local function TakeButtons()
-    buttons = X.Buttons()
-    for _, b in ipairs(buttons) do
-        Save(b.frame)
-        Guard(b.frame)
-        if not watched[b.frame] and b.frame.HookScript then
-            watched[b.frame] = true
-            b.frame:HookScript("OnShow", function() if taken and Relayout then Relayout() end end)
-            b.frame:HookScript("OnHide", function() if taken and Relayout then Relayout() end end)
-        end
+-- Whatever the game left in its cluster (the day / night button on some
+-- clients, an add-on counter...): put away with the rest
+local function Sweep()
+    local cluster = Find("MinimapCluster")
+    if not (cluster and cluster.GetChildren) then return end
+    for _, child in ipairs({ cluster:GetChildren() }) do
+        if child ~= Minimap and not saved[child] then PutAway(child) end
     end
 end
 
 local function Take()
     if taken then return end
     taken = true
-    -- (the buttons first: some live inside the ring that's put away)
-    TakeButtons()
     Save(Minimap)
     Guard(Minimap)
     for _, name in ipairs(CLUTTER) do
         local f = Find(name)
         if f and f ~= Minimap then PutAway(f) end
     end
+    Sweep()
     local cluster = Find("MinimapCluster")
     if cluster then
         Save(cluster)
@@ -411,14 +490,16 @@ local function Take()
         wheelSet = true
         Minimap:SetScript("OnMouseWheel", function(_, delta) if S().wheel then X.Zoom(delta > 0 and 1 or -1) end end)
     end
+    if X.Addons and X.Addons.Take then X.Addons.Take() end
 end
 
 local function Give()
+    if X.Lists and X.Lists.Close then X.Lists.Close() end
     if not taken then return end
     taken = false
+    if X.Addons and X.Addons.Give then X.Addons.Give() end
     for i = #order, 1, -1 do Restore(order[i]) end
     order = {}
-    buttons = {}
     _G.GetMinimapShape = oldShape
     oldShape = nil
     if wheelSet then
@@ -442,24 +523,64 @@ local function Nudge()
     end
 end
 
+-- The clock's row: one line, or two when it's too narrow
+local footRows = 1
+local function LayoutFoot()
+    local s = S()
+    local width = Num(box:GetWidth(), MapSize(s))
+    local icon = (s.clock and s.dayNight) and 26 or 0
+    local cw = s.clock and Num(clock.text:GetStringWidth(), 0) or 0
+    local kw = s.coords and Num(foot.coords:GetStringWidth(), 0) or 0
+    local rows = (s.clock and s.coords and not X.FootFits(cw, kw, width, icon)) and 2 or 1
+    footRows = rows
+    foot:SetHeight(rows == 2 and FOOT + 20 or FOOT)
+    foot.sky:ClearAllPoints()
+    clock:ClearAllPoints()
+    foot.coords:ClearAllPoints()
+    if rows == 2 then
+        -- (the clock in the middle, the coordinates under it)
+        local start = (width - icon - cw) / 2
+        foot.sky:SetPoint("TOPLEFT", foot, "TOPLEFT", start, -7)
+        clock:SetPoint("TOPLEFT", foot, "TOPLEFT", start + icon, -3)
+        foot.coords:SetPoint("BOTTOM", foot, "BOTTOM", 0, 4)
+    else
+        foot.sky:SetPoint("LEFT", foot, "LEFT", 6, 0)
+        clock:SetPoint("LEFT", foot, "LEFT", 6 + icon, 0)
+        foot.coords:SetPoint("RIGHT", foot, "RIGHT", -6, 0)
+    end
+    clock:SetWidth(math.max(40, cw + 4))
+    clock:SetHeight((s.clockSize or 24) + 4)
+end
+X.LayoutFoot = LayoutFoot
+function X.FootRows() return footRows end
+
 function Relayout()
     if not taken then return end
     local s = S()
-    local size = math.max(120, math.min(400, s.size or 220))
+    local size = MapSize(s)
     local w, h = X.Size(s)
-    holder:SetSize(w, h)
-    local left = s.buttons and s.buttonSide ~= "right"
-    -- (the map's box: below the bar, beside the column)
-    box:ClearAllPoints()
-    box:SetSize(size + 2 * EDGE, size + 2 * EDGE)
-    box:SetPoint("BOTTOM" .. (left and "RIGHT" or "LEFT"), holder, "BOTTOM" .. (left and "RIGHT" or "LEFT"))
+    local rail = X.RailWidth(s)
+    local left = rail > 0 and s.buttonSide ~= "right"
     local round = s.shape == "round"
     local r, g, b = IMF.Color(s.border, "gold")
+    -- (the map's box: under the band, over the row, beside the rail)
+    box:ClearAllPoints()
+    box:SetSize(size + 2 * EDGE, size + 2 * EDGE)
+    local y = -(s.zone and HEAD or 0)
+    if left then box:SetPoint("TOPRIGHT", holder, "TOPRIGHT", 0, y)
+    else box:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, y) end
     for _, e in ipairs(box.edges) do
         e:SetVertexColor(r, g, b, 1)
         e:SetShown(not round)
     end
-    box.bg:SetShown(not round)
+    box.shade:SetShown(not round)
+    for _, c in ipairs(corners) do
+        c:SetShown(not round)
+        c.edge:SetVertexColor(r, g, b, 1)
+        c.face:SetVertexColor(r, g, b, 1)
+    end
+    gem.edge:SetVertexColor(r, g, b, 1)
+    gem:SetShown(s.zone and true or false)
     -- (the map in it)
     placing = true
     Minimap:SetParent(box)
@@ -472,46 +593,33 @@ function Relayout()
     pcall(Minimap.SetMaskTexture, Minimap, round and ROUND_MASK or SQUARE_MASK)
     pcall(Minimap.SetArchBlobRingScalar, Minimap, round and 1 or 0)
     pcall(Minimap.SetQuestBlobRingScalar, Minimap, round and 1 or 0)
-    foot:ClearAllPoints()
-    foot:SetPoint("BOTTOMLEFT", Minimap, "BOTTOMLEFT")
-    foot:SetPoint("BOTTOMRIGHT", Minimap, "BOTTOMRIGHT")
-    foot:SetFrameLevel(Num(Minimap:GetFrameLevel(), 1) + 5)
-    -- (the zone's bar over it)
-    bar:ClearAllPoints()
-    bar:SetPoint("BOTTOMLEFT", box, "TOPLEFT")
-    bar:SetPoint("BOTTOMRIGHT", box, "TOPRIGHT")
-    bar:SetHeight(BAR)
-    bar:SetShown(s.zone and true or false)
-    bar.rule:SetVertexColor(r, g, b, 1)
+    over:SetAllPoints(box)
+    over:SetFrameLevel(Num(Minimap:GetFrameLevel(), 1) + 5)
+    -- (the zone's band over it, its rule along the map's top edge)
+    head:ClearAllPoints()
+    head:SetPoint("BOTTOMLEFT", box, "TOPLEFT", -24, 0)
+    head:SetPoint("BOTTOMRIGHT", box, "TOPRIGHT", 24, 0)
+    head:SetHeight(HEAD)
+    head:SetShown(s.zone and true or false)
+    head.rule:Place(box, box, 1, 30)
+    head.rule:SetColor(r, g, b)
     -- (the words)
-    local font = IMF.FontFile(s.font)
-    IMF.SetFont(bar.text, font, s.zoneSize or 15, "OUTLINE")
-    IMF.SetFont(clock.text, font, s.clockSize or 16, "OUTLINE")
-    IMF.SetFont(foot.coords, font, s.coordsSize or 13, "OUTLINE")
+    IMF.SetFont(head.text, IMF.FontFile(s.font), s.zoneSize or 20, "OUTLINE")
+    IMF.SetFont(clock.text, IMF.FontFile(s.font), s.clockSize or 24, "OUTLINE")
+    IMF.SetFont(foot.coords, IMF.FontFile(s.textFont), s.coordsSize or 17, "OUTLINE")
     clock:SetShown(s.clock and true or false)
+    foot.sky:SetShown((s.clock and s.dayNight) and true or false)
     foot.coords:SetShown(s.coords and true or false)
     zoomIn:SetShown(s.zoomButtons and true or false)
     zoomOut:SetShown(s.zoomButtons and true or false)
-    foot:SetShown((s.clock or s.coords or s.zoomButtons) and true or false)
-    -- (the column)
-    column:ClearAllPoints()
-    column:SetSize(s.buttonSize or 28, size)
-    if left then
-        column:SetPoint("TOPRIGHT", box, "TOPLEFT", -GAP, -EDGE)
-    else
-        column:SetPoint("TOPLEFT", box, "TOPRIGHT", GAP, -EDGE)
-    end
-    if s.buttons then
-        column:Show()
-        LayoutColumn(s)
-    else
-        column:Hide()
-        for _, b in ipairs(buttons) do
-            placing = true
-            b.frame:SetParent(column)
-            placing = false
-        end
-    end
+    foot:ClearAllPoints()
+    foot:SetPoint("TOPLEFT", box, "BOTTOMLEFT", 0, -2)
+    foot:SetPoint("TOPRIGHT", box, "BOTTOMRIGHT", 0, -2)
+    foot:SetShown((s.clock or s.coords) and true or false)
+    LayoutFoot()
+    holder:SetSize(w, h + (footRows == 2 and 20 or 0))
+    -- (the rail)
+    if X.Rail and X.Rail.Layout then X.Rail.Layout(left) end
     IMF.Place(holder, "sextant")
 end
 X.Relayout = function() if Relayout then Relayout() end end
@@ -546,8 +654,8 @@ function X.ZoomOutDue(now)
 end
 
 ---------------------------------------------------------------------------
--- Updates: the zone on its events, the clock and coordinates a few times a
--- second, the zoom-out
+-- Updates: the zone on its events; the clock, coordinates, day or night
+-- and the rail a few times a second; the zoom-out
 ---------------------------------------------------------------------------
 local function UpdateZone()
     local s = S()
@@ -555,35 +663,53 @@ local function UpdateZone()
     local text = GetMinimapZoneText and GetMinimapZoneText() or GetZoneText and GetZoneText() or ""
     local pvp = GetZonePVPInfo and GetZonePVPInfo()
     local c = X.ZoneColor(pvp)
-    bar.text:SetText(text)
-    bar.text:SetTextColor(c[1], c[2], c[3])
+    head.text:SetText(text)
+    head.text:SetTextColor(c[1], c[2], c[3])
 end
 X.UpdateZone = UpdateZone
 
-local lastClock, lastCoords
+local lastClock, lastCoords, lastSky
 local function UpdateWords()
     local s = S()
+    local changed = false
     if s.clock then
         local h, m = X.Now(s.clockMode)
         local t = X.FormatTime(h, m, s.clock24)
-        if t ~= lastClock then clock.text:SetText(t) lastClock = t end
+        if t ~= lastClock then clock.text:SetText(t) lastClock = t changed = true end
+        if s.dayNight then
+            local rh = X.Now("realm")
+            local sky = X.IsDay(rh) and X.SKY.day or X.SKY.night
+            if sky ~= lastSky then foot.sky:SetTexture(sky) lastSky = sky end
+        end
     end
     if s.coords then
         local x, y = X.Coords()
         local t = X.FormatCoords(x, y, s.coordsDecimals) or ""
-        if t ~= lastCoords then foot.coords:SetText(t) lastCoords = t end
+        if t ~= lastCoords then foot.coords:SetText(t) lastCoords = t changed = true end
+    end
+    -- (a longer text may need the second row)
+    if changed and taken then
+        local before = footRows
+        LayoutFoot()
+        if footRows ~= before then Relayout() end
     end
 end
 X.UpdateWords = UpdateWords
 
 local guard = IMF.Guard("Sextant")
-local since = 0
+local since, railSince = 0, 0
 holder:SetScript("OnUpdate", function(_, elapsed)
     since = since + elapsed
     if since < 0.2 then return end
+    railSince = railSince + since
     since = 0
     guard(function()
         UpdateWords()
+        -- (the rail once a second: mail, the queue, invitations, add-ons)
+        if railSince >= 1 and X.Rail and X.Rail.Update then
+            railSince = 0
+            X.Rail.Update()
+        end
         local due = X.ZoomOutDue(GetTime())
         if due and due <= 0 then Minimap:SetZoom(0) end
     end)
@@ -600,7 +726,10 @@ holder:SetScript("OnEvent", function(_, event)
         if pending then pending = false M.Apply() end
         return
     end
-    if event == "PLAYER_ENTERING_WORLD" and taken then Relayout() end
+    if event == "PLAYER_ENTERING_WORLD" and taken then
+        Sweep()
+        Relayout()
+    end
     UpdateZone()
 end)
 
@@ -624,12 +753,13 @@ function M.Apply()
     end
     if not s.placed or (s.x == 0 and s.y == 0) then X.DefaultPlace(s) end
     Take()
+    lastClock, lastCoords, lastSky = nil, nil, nil
+    UpdateZone()
+    UpdateWords()
     Relayout()
     Nudge()
     holder:SetShown(not hiddenByYou)
-    lastClock, lastCoords = nil, nil
-    UpdateZone()
-    UpdateWords()
+    if X.Rail and X.Rail.Update then X.Rail.Update(true) end
     if IMF.Sidebar and IMF.Sidebar.MakeRoom then pcall(IMF.Sidebar.MakeRoom) end
 end
 
@@ -638,14 +768,28 @@ function X.Toggle()
     if not taken then return end
     hiddenByYou = not hiddenByYou
     holder:SetShown(not hiddenByYou)
+    if hiddenByYou and X.Lists then X.Lists.Close() end
 end
 
 function X.Taken() return taken end
 
 IMF.Movable(holder, "sextant", "Minimap")
 
+-- (the redesign: bigger words; your old default sizes move up with it)
+IMF.OnLogin(function()
+    local db = _G.ImmersedForeverDB
+    local s = db and db.sextant
+    if type(s) ~= "table" or s.v2 then return end
+    if s.zoneSize == 15 then s.zoneSize = 20 end
+    if s.clockSize == 16 then s.clockSize = 24 end
+    if s.coordsSize == 13 then s.coordsSize = 17 end
+    if s.buttonSize == 28 then s.buttonSize = 34 end
+    if s.font == "friz" then s.font = "morpheus" end
+    s.v2 = true
+end)
+
 ---------------------------------------------------------------------------
--- /imf sextant [probe]
+-- /imf sextant [probe | reset]
 ---------------------------------------------------------------------------
 local PROBE_NAMES = {
     "MinimapCluster", "Minimap", "MinimapBackdrop", "MinimapBorder", "MinimapBorderTop",
@@ -655,11 +799,13 @@ local PROBE_NAMES = {
     "MiniMapMailFrame", "MinimapCluster.IndicatorFrame", "MinimapCluster.IndicatorFrame.MailFrame",
     "QueueStatusMinimapButton", "QueueStatusButton", "MiniMapLFGFrame", "MiniMapBattlefieldFrame",
     "MinimapCluster.BorderTop", "MinimapCluster.ZoneTextButton", "MinimapCompassTexture", "MinimapNorthTag",
+    "AddonCompartmentFrame",
 }
 local PROBE_API = {
     "GetMinimapZoneText", "GetNumTrackingTypes", "GetTrackingInfo", "SetTracking", "GetTrackingTexture",
     "C_Minimap.GetNumTrackingTypes", "C_Minimap.GetTrackingInfo", "C_Minimap.SetTracking",
     "C_Minimap.GetViewRadius", "C_Calendar.GetNumPendingInvites", "HasNewMail", "ToggleTimeManager",
+    "ToggleCalendar", "GetLatestThreeSenders",
     "Minimap.SetUsingSoftCursor", "Minimap.UpdateMouseoverAtPoint", "C_TooltipInfo.GetMinimapMouseover",
     "Minimap.SetArchBlobRingScalar", "Minimap.SetQuestBlobRingScalar",
 }
@@ -670,18 +816,20 @@ local function Named(f)
     return ok and n or "(no name)"
 end
 
+-- Who the game had a piece under (before Sextant took it)
+local function ParentName(f)
+    local sv = saved[f]
+    return Named(sv and sv.parent or (f.GetParent and f:GetParent()))
+end
+
 -- say(line): where the lines go (chat, else the report: /imf report has it)
 function X.Probe(say)
     say = say or IMF.Print
     local have, missing = {}, {}
     for _, name in ipairs(PROBE_NAMES) do
         local f = Find(name)
-        if f then
-            local parent = f.GetParent and f:GetParent()
-            have[#have + 1] = name .. " (in " .. Named(parent) .. ")"
-        else
-            missing[#missing + 1] = name
-        end
+        if f then have[#have + 1] = name .. " (in " .. ParentName(f) .. ")"
+        else missing[#missing + 1] = name end
     end
     local api, noApi = {}, {}
     for _, name in ipairs(PROBE_API) do
@@ -700,14 +848,15 @@ function X.Probe(say)
     say("API: " .. table.concat(api, ", "))
     say("No API: " .. table.concat(noApi, ", "))
     local kids = {}
-    local cluster = Find("MinimapCluster")
-    if cluster and cluster.GetChildren then
-        for _, c in ipairs({ cluster:GetChildren() }) do kids[#kids + 1] = Named(c) end
+    for f, sv in pairs(saved) do
+        if Named(sv.parent) == "MinimapCluster" then kids[#kids + 1] = Named(f) end
     end
-    say("MinimapCluster holds: " .. (#kids > 0 and table.concat(kids, ", ") or "nothing"))
-    local column = {}
-    for _, b in ipairs(X.Buttons()) do column[#column + 1] = b.role .. "=" .. b.name end
-    say("Column: " .. (#column > 0 and table.concat(column, ", ") or "nothing found"))
+    say("Put away from MinimapCluster: " .. (#kids > 0 and table.concat(kids, ", ") or "nothing"))
+    if X.Addons and X.Addons.List then
+        local names = {}
+        for _, a in ipairs(X.Addons.List()) do names[#names + 1] = a.label .. " (" .. a.kind .. ")" end
+        say("Add-ons in the tray: " .. (#names > 0 and table.concat(names, ", ") or "none"))
+    end
     local rival = X.Rival()
     if rival then say("Another minimap addon: " .. rival) end
     return have, missing, api, noApi
@@ -737,3 +886,4 @@ BINDING_HEADER_IMMERSEDFOREVER_SEXTANT = "Immersed Forever: Sextant"
 BINDING_NAME_IMMERSEDFOREVER_SEXTANT_ZOOMIN = "Zoom the minimap in"
 BINDING_NAME_IMMERSEDFOREVER_SEXTANT_ZOOMOUT = "Zoom the minimap out"
 BINDING_NAME_IMMERSEDFOREVER_SEXTANT_TOGGLE = "Show / hide the minimap"
+BINDING_NAME_IMMERSEDFOREVER_SEXTANT_RAIL = "Pick on the minimap's rail (tracking, add-ons...)"

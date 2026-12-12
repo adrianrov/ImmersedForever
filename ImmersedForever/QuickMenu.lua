@@ -1,9 +1,13 @@
--- The quick menu: a small pad menu on a button combo (View + Start, or L3 +
--- R3) for what people reach for mid-play, without opening the settings:
+-- The quick menu: a small pad menu for what people reach for mid-play, without opening the settings:
 -- hide the interface, the layout editor, the minimap (Sextant), the camera
 -- speed, the profile, the report, the settings. D-pad up / down picks, A (or
 -- left / right) does it, B closes. Out of a fight only, like the settings
 -- window (the pad's presses are lent to it while it's up).
+-- How to open it: a key binding (Keybindings > AddOns > Immersed Forever >
+-- Open the quick menu), which the game hands to us alone, so put it on a
+-- press with a modifier (e.g. L1 + View) or a back button; or L3 + R3 (both
+-- sticks pressed at once, watched here; each stick still does its own job);
+-- or /imf quick. Start can't be part of it: the game's menu always takes it.
 -- Components add their own rows: IMF.QuickAction{ key, label, run, state,
 -- close, order } (state() -> the words on the right; close: the menu closes
 -- after run).
@@ -12,14 +16,13 @@ local IMF = ImmersedForever
 local Q = {}
 IMF.Quick = Q
 
-IMF.RegisterDefaults({ quick = { combo = "backstart" } })
+IMF.RegisterDefaults({ quick = { combo = "sticks" } })
 
 Q.COMBOS = {
-    { "backstart", "View + Start" },
     { "sticks", "L3 + R3 (both sticks pressed)" },
-    { "off", "Off" },
+    { "off", "Only its key binding" },
 }
-local KEYS = { backstart = { "PADBACK", "PADFORWARD" }, sticks = { "PADLSTICK", "PADRSTICK" } }
+local KEYS = { sticks = { "PADLSTICK", "PADRSTICK" } }
 
 ---------------------------------------------------------------------------
 -- The rows
@@ -251,8 +254,7 @@ function Q.Toggle()
 end
 
 ---------------------------------------------------------------------------
--- The combo: both buttons down (the game also sees each press: Start's
--- game menu is closed again if it opened)
+-- The combo: both buttons down (the game also sees each press)
 ---------------------------------------------------------------------------
 local wasBoth = false
 function Q.Both(combo, isDown)
@@ -266,13 +268,7 @@ end
 function Q.Watch()
     local combo = IMF.DB("quick").combo
     local both = Q.Both(combo)
-    if both and not wasBoth and not InCombatLockdown() then
-        local menu = _G.GameMenuFrame
-        if combo == "backstart" and menu and menu.IsShown and menu:IsShown() and HideUIPanel then
-            pcall(HideUIPanel, menu)
-        end
-        Q.Toggle()
-    end
+    if both and not wasBoth and not InCombatLockdown() then Q.Toggle() end
     wasBoth = both
 end
 
@@ -290,4 +286,7 @@ events:SetScript("OnEvent", function()
 end)
 
 IMF.Command({ "quick", "q" }, function() Q.Toggle() end,
-    "/imf quick - the quick menu (also View + Start on the pad: Settings window page)")
+    "/imf quick - the quick menu (also L3 + R3, or its key binding: Settings window page)")
+
+BINDING_HEADER_IMMERSEDFOREVER = "Immersed Forever"
+BINDING_NAME_IMMERSEDFOREVER_QUICKMENU = "Open the quick menu"

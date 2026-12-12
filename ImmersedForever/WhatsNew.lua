@@ -14,12 +14,22 @@ N.entries = {
     { version = "Unreleased", notes = {
         { "Get started: set everything up in one pass",
             "A new page (the second one, or /imf setup): which components are on, the button art, Set up for the Deck and a starting layout for the Deck's screen or a docked monitor. It opens by itself on a new install." },
-        { "A quick menu on View + Start",
-            "Hide the interface, Edit layout, show or hide the minimap, camera speed, switch profile, report a problem, every setting. D-pad and A; B closes. L3 + R3 instead, or off: the Settings window page. /imf quick too." },
+        { "A quick menu on L3 + R3",
+            "Hide the interface, Edit layout, show or hide the minimap, camera speed, switch profile, report a problem, every setting. D-pad and A; B closes. Or bind \"Open the quick menu\" (Keybindings > AddOns > Immersed Forever) to a combo like L1 + View. /imf quick too." },
         { "Profiles that switch by themselves",
             "On the Profiles page: a profile for the Deck's screen, one for a docked screen, and one for each spec. A spec rule beats a screen rule; it switches after a fight, never in one." },
         { "Report a problem from the pad",
             "A Report button on the General page and in the quick menu. The report now has your profile, the screen and Sextant's probe, so nothing needs typing." },
+        { "Sextant, redesigned: the zone on a band, the clock under the map",
+            "The zone over the map with a gold rule and a diamond, like the banners. The clock and coordinates, bigger, in a row under the map, never on it; a sun or moon for day or night." },
+        { "Sextant: a rail of diamond tiles",
+            "Tracking (a list to turn each on or off), the calendar, mail and the queue (only when there's something), and add-ons. Bind \"Pick on the minimap's rail\" to use it on the pad: up / down, A, X, B." },
+        { "Sextant: every add-on's minimap button in one tray",
+            "The add-ons tile lists them by name: A opens one, X its options. No more round buttons round the map." },
+    } },
+    { version = "1.14.1", notes = {
+        { "Signet Sell: more under \"Worth selling here\"",
+            "Reagents and the like (Small Furry Paw, say) were left under Everything else. And the least gain now counts everything you carry, not one: six paws 41 copper better each beat a vendor by 2 silver." },
     } },
     { version = "1.14.0", notes = {
         { "Sextant: the minimap made for the Deck (new component)",
@@ -34,8 +44,6 @@ N.entries = {
             "Export makes a line of text with every setting you changed, the pieces' positions included. Import takes one someone shared (paste with Ctrl+V). On the Profiles page, or /imf export and /imf import." },
         { "Undo an import or a reset",
             "Your settings are kept before an import, a reset, a delete or an undo (the last five). Undo on the Profiles page puts the last one back." },
-        { "Signet Sell: more under \"Worth selling here\"",
-            "Reagents and the like (Small Furry Paw, say) were left under Everything else. And the least gain now counts everything you carry, not one: six paws 41 copper better each beat a vendor by 2 silver." },
     } },
     { version = "1.13.0", notes = {
         { "Search every setting: Y in the settings window",

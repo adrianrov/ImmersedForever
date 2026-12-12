@@ -165,12 +165,12 @@ local Q = IMF.Quick
 T.test("the combo needs both buttons", function()
     local down = {}
     local function isDown(k) return down[k] == true end
-    T.eq(Q.Both("backstart", isDown), false, "none")
-    down.PADBACK = true
-    T.eq(Q.Both("backstart", isDown), false, "one")
-    down.PADFORWARD = true
-    T.eq(Q.Both("backstart", isDown), true, "both")
-    T.eq(Q.Both("sticks", isDown), false, "another combo")
+    T.eq(Q.Both("sticks", isDown), false, "none")
+    down.PADLSTICK = true
+    T.eq(Q.Both("sticks", isDown), false, "one")
+    down.PADRSTICK = true
+    T.eq(Q.Both("sticks", isDown), true, "both")
+    T.eq(Q.Both("backstart", isDown), false, "a combo that isn't offered")
     T.eq(Q.Both("off", isDown), false, "off")
 end)
 

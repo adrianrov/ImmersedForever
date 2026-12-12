@@ -430,7 +430,7 @@ function O.Build()
     Slider(wcat, "menu", "scale", "Window size", 0.7, 1.5, 0.05, nil, 2)
     Header(wlayout, "The quick menu: hide the interface, Edit layout, the minimap, camera speed, profile, report.")
     Dropdown(wcat, "quick", "combo", "Quick menu on", IMF.Quick and IMF.Quick.COMBOS or { { "off", "Off" } },
-        "Press both buttons together, out of a fight. Each also does its own job (Start's game menu is closed again). /imf quick opens it too.")
+        "Both sticks pressed together, out of a fight (each also does its own job). Or bind \"Open the quick menu\" (Keybindings > AddOns > Immersed Forever) to a press with a modifier, like L1 + View, or a back button: a binding is ours alone. /imf quick opens it too.")
     -- (gear scoring: shared by Satchel's arrows and Signet's searches)
     local gcat, glayout = O.Page(root, "Gear scoring")
     Header(glayout, "How every component scores gear: Satchel's arrows, Signet's upgrades.")

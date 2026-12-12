@@ -1,0 +1,5 @@
+<Bindings>
+    <Binding name="IMMERSEDFOREVER_QUICKMENU" header="IMMERSEDFOREVER" category="ADDONS">
+        if ImmersedForever and ImmersedForever.Quick then ImmersedForever.Quick.Toggle() end
+    </Binding>
+</Bindings>
