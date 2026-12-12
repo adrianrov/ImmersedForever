@@ -11,6 +11,14 @@ local N = {}
 IMF.WhatsNew = N
 
 N.entries = {
+    { version = "Unreleased", notes = {
+        { "Quill: the chat made for the Deck (new component)",
+            "The game's own chat in the bottom-left corner, bigger text, short channel names, class-coloured names. It fades when nothing is said and comes back with the next line. Its settings: the Quill tab; move it in Edit layout." },
+        { "Quick replies from the pad",
+            "Bind \"Quick replies\" (Keybindings > AddOns > Immersed Forever: Quill) or /imf quill. Up / down pick a line, LT / RT the channel, A sends it, Y opens the chat to type your own. /imf quill phrase add <text> adds a line." },
+        { "Alerts for whispers and your name",
+            "A sound, a short buzz of the pad and a Lens banner when someone whispers you or says your name. On Quill's Alerts page." },
+    } },
     { version = "1.14.0", notes = {
         { "Sextant: the minimap made for the Deck (new component)",
             "The game's own minimap, square and bigger in the bottom-right corner: the zone over it, the clock and coordinates on it in large text, tracking, calendar, mail and the queue in a column beside it. Its settings: the Sextant tab." },
