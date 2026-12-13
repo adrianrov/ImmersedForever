@@ -199,6 +199,21 @@ T.test("Quill: the picker's buttons move, change channel and send", function()
     end)
 end)
 
+T.test("Quill: dragging the corner resizes it, the top-left corner staying", function()
+    local start = { w = 400, h = 150, x = -432, y = -297 }
+    local w, h, x, y = Q.Resized(start, 100, -50, 1)
+    T.eq(w, 500, "wider by the drag")
+    T.eq(h, 200, "down: taller")
+    T.eq(x - w / 2, start.x - start.w / 2, "left edge stays")
+    T.eq(y + h / 2, start.y + start.h / 2, "top edge stays")
+    w, h = Q.Resized(start, -1000, 1000, 1)
+    T.eq(w, 240, "no narrower than 240")
+    T.eq(h, 80, "no shorter than 80")
+    w, h, x = Q.Resized(start, 100, 0, 2)
+    T.eq(w, 450, "at size 2 the drag counts half")
+    T.eq(x, start.x + 50, "its centre moves half of the 100 screen pixels grown")
+end)
+
 -- Thanks for buffs
 local TH = Q.Thanks
 

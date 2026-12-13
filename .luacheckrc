@@ -82,7 +82,7 @@ read_globals = {
     "Minimap", "GetGameTime", "GetMinimapZoneText", "ToggleWorldMap", "HasNewMail", "GetLatestThreeSenders",
     -- (Quill: the game's chat)
     "ChatFrame_AddMessageEventFilter", "C_ChatInfo", "GetCurrentKeyBoardFocus", "MouseIsOver", "C_GamePad",
-    "IsInGroup", "IsInRaid", "IsInGuild", "ClearOverrideBindings",
+    "IsInGroup", "IsInRaid", "IsInGuild", "ClearOverrideBindings", "GetCursorPosition", "IsMouseButtonDown",
 }
 
 files["tests/"] = { std = "+busted", globals = { "_G" }, allow_defined_top = true, read_globals = {} }
