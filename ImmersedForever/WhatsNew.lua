@@ -11,6 +11,10 @@ local N = {}
 IMF.WhatsNew = N
 
 N.entries = {
+    { version = "Unreleased", notes = {
+        { "Quill: thank players for their buffs",
+            "Off to start: Quill's \"Thank for buffs\" page. Another player buffs you and Quill thanks them with /thank, or a whisper. Once per player every 5 minutes; your group only if you ask; in a fight it waits until the end." },
+    } },
     { version = "1.15.1", notes = {
         { "Sextant: the rail's tiles show their pictures",
             "The icons fill each tile, only their corners trimmed, inside a thin gold edge instead of a thick black one. The lists' icons show more too." },

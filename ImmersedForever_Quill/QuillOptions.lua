@@ -70,6 +70,22 @@ function IMF.Quill.Options(root, rootLayout)
     Checkbox(cat, "quill", "alertVibrate", "Buzz the pad", "A short buzz, where the game can.")
     Checkbox(cat, "quill", "alertBanner", "Banner", "Lens's banner over the screen. Needs Lens, with its banners on.")
 
+    -- Thanks
+    cat, layout = Page(root, "Thank for buffs")
+    Header(layout, "When another player casts a buff on you, Quill thanks them for you. One thanks per player every few minutes; in a fight it waits until the fight ends.")
+    Checkbox(cat, "quill", "thank", "Thank players for buffs",
+        "Off to start. Works with Quill's chat window on or off.")
+    Dropdown(cat, "quill", "thankHow", "How", { { "emote", "The /thank emote" }, { "whisper", "A whisper" } },
+        "The emote shows to the players near you; a whisper only to them. /say isn't offered: the game lets an addon say things only on a button press.")
+    Slider(cat, "quill", "thankCooldown", "Same player again after (seconds)", 30, 1800, 30,
+        "However many buffs they cast, a player is thanked once in this time.")
+    Slider(cat, "quill", "thankMinDuration", "Shortest buff thanked (seconds)", 0, 600, 10,
+        "Shorter ones (procs, quick heals over time) get no thanks. Buffs with no end always count.")
+    Checkbox(cat, "quill", "thankGroup", "Thank my group too",
+        "Off: buffs from your party or raid get no thanks (they're routine there).")
+    Checkbox(cat, "quill", "thankPrint", "Say in my chat whom I thanked", "A line only you see.")
+    Header(layout, "The whisper's words: /imf quill thanks <text>, where %s is the buff's name. To start: \"Thanks for the %s!\"")
+
     -- Quick replies
     cat, layout = Page(root, "Quick replies")
     Header(layout, "Bind \"Quick replies\" (Keybindings > AddOns > Immersed Forever: Quill), or /imf quill. Up / down pick a line, LT / RT the channel, A sends, Y opens the chat to type your own, B closes.")
