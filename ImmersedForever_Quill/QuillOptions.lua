@@ -23,7 +23,7 @@ function IMF.Quill.Options(root, rootLayout)
         "Off: the chat goes back exactly where it was, at the game's text size. Also off while another chat addon (Prat, Chatter, Glass, ElvUI's chat...) runs the chat window.")
     Checkbox(root, "quill", "place", "Place the chat window",
         "Quill moves and sizes the chat (Edit layout moves it). Off: the game keeps it where you or it put it.")
-    Slider(root, "quill", "width", "Width", 240, 900, 10)
+    Slider(root, "quill", "width", "Width", 240, 900, 10, "Or drag the chat's bottom-right corner with the touchpad, as the game's own chat.")
     Slider(root, "quill", "height", "Height", 80, 600, 10, "The lines' part, without the tabs or the typing line.")
     Slider(root, "quill", "fontSize", "Text size", 10, 24, 1, "For every chat tab. The game's own size comes back when Quill is off.")
     Slider(root, "quill", "bgAlpha", "Background", 0, 1, 0.05, "0: no background, 1: solid.", 2)

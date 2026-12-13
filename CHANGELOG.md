@@ -3,6 +3,9 @@
 From 1.0.0 the whole suite (the core and every component) has one version and one release.
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
+## Unreleased
+- **Quill: resize the chat by dragging its corner**, as the game's own chat does. A grabber shows at the chat's bottom-right corner while the mouse (or the touchpad) is on the chat, and in Edit layout; drag it and the chat grows or shrinks with its top-left corner staying put. The Width and Height settings follow. The game's own grabber is drawn under it while Quill places the chat.
+
 ## 1.15.1
 - **Sextant's tiles show their pictures.** The icons on the rail (tracking, calendar, mail, the queue, add-ons) were cut to a small diamond inside a thick black outline. They now fill the tile, only their corners trimmed by the diamond (as the gamepad bar's are), inside a thin gold edge. The icons in the Tracking and Add-ons lists show more of their picture too.
 - Fixed (Sextant): a map still where 1.14 first put it ran off the bottom of the screen once the redesign made it taller. It goes back to the bottom-right corner once, at its new size; one you moved stays where you put it.

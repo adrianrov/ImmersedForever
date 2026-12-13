@@ -205,10 +205,17 @@ local function Guard(f)
     end)
 end
 
+-- The game's own resize grabber: ours sits over it while Quill places the chat
+local function GameGrip()
+    local f = _G.ChatFrame1
+    return _G.ChatFrame1ResizeButton or (f and f.ResizeButton)
+end
+
 local function Take()
     local f = _G.ChatFrame1
     if taken or not f then return end
     taken = true
+    if type(GameGrip()) == "table" then IMF.FadeFor(GameGrip(), "quill-grip", true) end
     SaveChat(f)
     Guard(f)
 end
@@ -216,6 +223,7 @@ end
 local function Give()
     if not taken then return end
     taken = false
+    if type(GameGrip()) == "table" then IMF.FadeFor(GameGrip(), "quill-grip", false) end
     local f = _G.ChatFrame1
     if f and saved then
         placing = true
@@ -245,6 +253,66 @@ function Relayout()
     holder:Show()
 end
 Q.Relayout = function() if Relayout then Relayout() end end
+
+---------------------------------------------------------------------------
+-- Resize: a corner to drag, as the game's own chat has, over the chat's
+-- bottom-right corner (the game's grabber under it). The top-left corner
+-- stays put while you drag; the size is Quill's width and height.
+---------------------------------------------------------------------------
+local GRIP = 18
+local grip = CreateFrame("Button", nil, holder)
+grip:SetSize(GRIP, GRIP)
+grip:SetFrameStrata("DIALOG")
+grip:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", 0, EDIT_H)
+grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+grip:SetAlpha(0)
+Q.grip = grip
+
+local function Cursor()
+    local x, y = GetCursorPosition()
+    local scale = UIParent:GetEffectiveScale()
+    return (x or 0) / scale, (y or 0) / scale
+end
+
+-- The new width, height and centre for a drag of (dx, dy) screen pixels from
+-- where it started (start = { w, h, x, y }); the top-left corner stays
+function Q.Resized(start, dx, dy, scale)
+    scale = scale or 1
+    local w = math.max(240, math.min(900, start.w + dx / scale))
+    local h = math.max(80, math.min(600, start.h - dy / scale))
+    w, h = math.floor(w + 0.5), math.floor(h + 0.5)
+    local x = start.x + (w - start.w) * scale / 2
+    local y = start.y - (h - start.h) * scale / 2
+    return w, h, math.floor(x + 0.5), math.floor(y + 0.5)
+end
+
+local drag
+grip:SetScript("OnMouseDown", function()
+    local s = S()
+    local cx, cy = Cursor()
+    drag = { w = s.width or 400, h = s.height or 150, x = s.x or 0, y = s.y or 0, cx = cx, cy = cy }
+    Q.Wake()
+end)
+local function StopDrag()
+    if not drag then return end
+    drag = nil
+    Q.Relayout()
+end
+grip:SetScript("OnMouseUp", StopDrag)
+grip:SetScript("OnHide", StopDrag)
+grip:SetScript("OnUpdate", function()
+    -- (shown while the mouse is on the chat, as the game's grabber is)
+    local near = drag or IMF.unlocked or (MouseIsOver and MouseIsOver(holder))
+    grip:SetAlpha(near and 1 or 0)
+    if not drag then return end
+    if IsMouseButtonDown and not IsMouseButtonDown("LeftButton") then return StopDrag() end
+    local s = S()
+    local cx, cy = Cursor()
+    s.width, s.height, s.x, s.y = Q.Resized(drag, cx - drag.cx, cy - drag.cy, s.scale or 1)
+    Q.Relayout()
+end)
 
 ---------------------------------------------------------------------------
 -- Text size and background: the game's own calls, what it had kept to give back

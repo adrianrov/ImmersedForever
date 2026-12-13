@@ -11,6 +11,10 @@ local N = {}
 IMF.WhatsNew = N
 
 N.entries = {
+    { version = "Unreleased", notes = {
+        { "Quill: drag the chat's corner to resize it",
+            "As the game's own chat: the grabber shows at the bottom-right corner while the touchpad is on the chat. The top-left corner stays put." },
+    } },
     { version = "1.15.1", notes = {
         { "Sextant: the rail's tiles show their pictures",
             "The icons fill each tile, only their corners trimmed, inside a thin gold edge instead of a thick black one. The lists' icons show more too." },
