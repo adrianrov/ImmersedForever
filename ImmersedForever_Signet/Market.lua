@@ -172,28 +172,66 @@ local function ReadBrowse(job)
     Finish(job, out)
 end
 
+-- (a listing's item: from its key, else its link; nil when it says neither)
+local function ListingItem(r)
+    if type(r.itemKey) == "table" and IMF.Number(r.itemKey.itemID) then return r.itemKey.itemID end
+    if IMF.Number(r.itemID) then return r.itemID end
+    if type(r.itemLink) == "string" then return tonumber(r.itemLink:match("item:(%d+)")) end
+end
+M.ListingItem = ListingItem
+
+-- (the most one auction of it can hold: a bag, a sword, one; nil when the
+-- game doesn't say yet)
+local function MaxStack(id)
+    local info = IMF.ItemInfo and IMF.ItemInfo(id)
+    local n = info and info.stack
+    return IMF.Number(n) and n >= 1 and n or nil
+end
+M.MaxStack = MaxStack
+
 local function ReadSearch(job)
     local out = {}
+    local id = job.key.itemID
+    -- (the game keeps one result set: a row of some other item, left from
+    -- another search, isn't this one's; and an auction never holds more than
+    -- a stack, so a bigger count isn't how many: seen on Forever, a bag's
+    -- auctions "71" each, their 3 silver read as 4 copper apiece)
+    local other, clamped = 0, 0
     if job.commodity then
-        local id = job.key.itemID
         local ok, n = pcall(AH.GetNumCommoditySearchResults, id)
         for i = 1, (ok and type(n) == "number") and math.min(n, job.cap) or 0 do
             local okR, r = pcall(AH.GetCommoditySearchResultInfo, id, i)
             if okR and r and IMF.Number(r.unitPrice) then
-                out[#out + 1] = { auctionID = r.auctionID, unit = r.unitPrice, quantity = r.quantity,
-                    mine = r.containsOwnerItem }
+                local of = ListingItem(r)
+                if of and of ~= id then
+                    other = other + 1
+                else
+                    out[#out + 1] = { auctionID = r.auctionID, unit = r.unitPrice, quantity = r.quantity,
+                        mine = r.containsOwnerItem }
+                end
             end
         end
     else
+        local max = MaxStack(id)
         local ok, n = pcall(AH.GetNumItemSearchResults, job.key)
         for i = 1, (ok and type(n) == "number") and math.min(n, job.cap) or 0 do
             local okR, r = pcall(AH.GetItemSearchResultInfo, job.key, i)
             if okR and r then
-                out[#out + 1] = { auctionID = r.auctionID, buyout = r.buyoutAmount, bid = r.minBid,
-                    link = r.itemLink, quantity = r.quantity, mine = r.containsOwnerItem,
-                    timeLeft = r.timeLeft, bidAmount = r.bidAmount, bidder = r.bidder }
+                local of = ListingItem(r)
+                if of and of ~= id then
+                    other = other + 1
+                else
+                    local qty = IMF.Number(r.quantity) and r.quantity or 1
+                    if max and qty > max then qty, clamped = max, clamped + 1 end
+                    out[#out + 1] = { auctionID = r.auctionID, buyout = r.buyoutAmount, bid = r.minBid,
+                        link = r.itemLink, quantity = qty, rawQuantity = r.quantity, mine = r.containsOwnerItem,
+                        timeLeft = r.timeLeft, bidAmount = r.bidAmount, bidder = r.bidder }
+                end
             end
         end
+    end
+    if other > 0 or clamped > 0 then
+        Note(("search %d: %d of another item left out, %d counts over a stack"):format(id or 0, other, clamped))
     end
     -- (the cheapest of these, for our price book)
     local session = IMF.Prices.Session()
