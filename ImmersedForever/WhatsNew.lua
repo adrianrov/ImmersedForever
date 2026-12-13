@@ -16,6 +16,12 @@ N.entries = {
             "The game's raid frame manager showed as soon as someone joined. It's hidden with the game's party frames now, and stays in a raid." },
         { "Signet's Sell prices fixed",
             "The table of what's listed now shows each auction's real price: an auction counts at most a stack, and another item's rows are left out. The loading strip's light no longer spills past the window." },
+        { "Sextant: the clock row stays on one line",
+            "The clock and coordinates no longer wrap under the map. The row runs under the rail when there's room, and the words shrink a little only if they still don't fit." },
+        { "Sextant: a sun or a crescent moon",
+            "A clearer day / night sign beside the clock." },
+        { "Lens: a thin gold edge on the gamepad bar",
+            "The bar's diamonds lose their thick dark outline, as Sextant's tiles did. A press lights the edge." },
     } },
     { version = "1.16.0", notes = {
         { "/imf check: is everything still there after a game update?",

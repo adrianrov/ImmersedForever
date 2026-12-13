@@ -39,7 +39,7 @@ IMF.ColorSettings({ "sextant.border" })
 local M = IMF.Module("SextantMap")
 
 local HEAD = 34         -- the zone's band
-local FOOT = 34         -- the clock's row (two rows when it's narrow)
+local FOOT = 34         -- the clock's row (always one line)
 local EDGE = 2          -- the gold edge round the map
 local GAP = 10          -- between the map and the rail
 local MARGIN = 8        -- from the screen's edges, where it starts
@@ -145,11 +145,32 @@ function X.ZoneColor(pvp)
     return ZONE_COLORS[pvp] or ZONE_DEFAULT
 end
 
--- The clock's row: one line when the clock and the coordinates fit side by
--- side with room between, else the coordinates go under the clock
+-- The clock's row is always one line: the day or night, the clock, the
+-- coordinates at the far end. Its padding and gaps (edge 6, icon 4, between
+-- the clock and the coordinates 12, edge 6)
+local FOOT_FIXED = 28
 function X.FootFits(clockW, coordsW, width, icon)
-    return (icon or 0) + clockW + 16 + coordsW + 12 <= width
+    return (icon or 0) + clockW + coordsW + FOOT_FIXED <= width
 end
+
+-- How much the words shrink so the row holds them (1: they fit as set)
+function X.FootScale(clockW, coordsW, width, icon)
+    local words = (icon or 0) + clockW + coordsW
+    if words <= 0 or X.FootFits(clockW, coordsW, width, icon) then return 1 end
+    return math.max(0, (width - FOOT_FIXED) / words)
+end
+
+-- The widest the words get: the row's fit is worked out once, from these,
+-- so the size doesn't change as you walk
+function X.FootSamples(s)
+    return X.FormatTime(s.clock24 and 23 or 22, 58, s.clock24), X.FormatCoords(0.888, 0.888, s.coordsDecimals)
+end
+
+-- The day or night: a sun or a crescent moon, in their colours
+X.SKY = {
+    day = { tex = "Interface\\AddOns\\ImmersedForever_Sextant\\Media\\Sun", color = { 1, 0.8, 0.3 } },
+    night = { tex = "Interface\\AddOns\\ImmersedForever_Sextant\\Media\\Moon", color = { 0.78, 0.85, 1 } },
+}
 
 ---------------------------------------------------------------------------
 -- Drawing helpers: a diamond like the gamepad bar's tiles
@@ -298,15 +319,10 @@ foot.band = IMF.Band(foot)
 foot.band:SetAllPoints()
 foot.sky = foot:CreateTexture(nil, "ARTWORK")
 foot.sky:SetSize(20, 20)
-foot.sky:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-pcall(function()
-    local mask = foot:CreateMaskTexture()
-    mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
-    mask:SetAllPoints(foot.sky)
-    foot.sky:AddMaskTexture(mask)
-end)
 foot.coords = IMF.Text(foot, IMF.FONT_PLAIN, 17, "OUTLINE")
-X.SKY = { day = "Interface\\Icons\\Spell_Holy_SearingLight", night = "Interface\\Icons\\Spell_Nature_MoonGlow" }
+-- (never shown: measures the widest words, for the row's fit)
+foot.measure = IMF.Text(foot, IMF.FONT_PLAIN, 17, "OUTLINE")
+foot.measure:SetAlpha(0)
 
 -- The clock: a button, so a click (or the touchpad) opens the game's clock
 local clock = CreateFrame("Button", nil, foot)
@@ -534,36 +550,82 @@ local function Nudge()
     end
 end
 
--- The clock's row: one line, or two when it's too narrow
-local footRows = 1
+-- The clock's row: one line, always. The words keep their set sizes where
+-- they fit, else both shrink just enough (from the widest they get)
+local function Measure(font, size, text)
+    if not text or text == "" then return 0 end
+    IMF.SetFont(foot.measure, font, size, "OUTLINE")
+    foot.measure:SetText(text)
+    return Num(foot.measure:GetStringWidth(), 0)
+end
+
+local footSizes = {}
+local function FitFoot(s, width)
+    local cs, ks = s.clockSize or 24, s.coordsSize or 17
+    local clockFont, coordsFont = IMF.FontFile(s.font), IMF.FontFile(s.textFont)
+    local clockSample, coordsSample = X.FootSamples(s)
+    local icon = (s.clock and s.dayNight) and math.floor(cs * 0.85 + 0.5) or 0
+    local cw = s.clock and Measure(clockFont, cs, clockSample) or 0
+    local kw = s.coords and Measure(coordsFont, ks, coordsSample) or 0
+    local f = X.FootScale(cw, kw, width, icon)
+    if f < 1 then
+        cs = math.max(10, math.floor(cs * f))
+        ks = math.max(9, math.floor(ks * f))
+    end
+    footSizes.clock, footSizes.coords = cs, ks
+    footSizes.icon = (s.clock and s.dayNight) and math.floor(cs * 0.85 + 0.5) or 0
+    IMF.SetFont(clock.text, clockFont, cs, "OUTLINE")
+    IMF.SetFont(foot.coords, coordsFont, ks, "OUTLINE")
+    foot.sky:SetSize(footSizes.icon, footSizes.icon)
+end
+function X.FootSizes() return footSizes end
+
 local function LayoutFoot()
     local s = S()
-    local width = Num(box:GetWidth(), MapSize(s))
-    local icon = (s.clock and s.dayNight) and 26 or 0
+    local icon = footSizes.icon or 0
     local cw = s.clock and Num(clock.text:GetStringWidth(), 0) or 0
-    local kw = s.coords and Num(foot.coords:GetStringWidth(), 0) or 0
-    local rows = (s.clock and s.coords and not X.FootFits(cw, kw, width, icon)) and 2 or 1
-    footRows = rows
-    foot:SetHeight(rows == 2 and FOOT + 20 or FOOT)
+    foot:SetHeight(FOOT)
     foot.sky:ClearAllPoints()
     clock:ClearAllPoints()
     foot.coords:ClearAllPoints()
-    if rows == 2 then
-        -- (the clock in the middle, the coordinates under it)
-        local start = (width - icon - cw) / 2
-        foot.sky:SetPoint("TOPLEFT", foot, "TOPLEFT", start, -7)
-        clock:SetPoint("TOPLEFT", foot, "TOPLEFT", start + icon, -3)
-        foot.coords:SetPoint("BOTTOM", foot, "BOTTOM", 0, 4)
-    else
-        foot.sky:SetPoint("LEFT", foot, "LEFT", 6, 0)
-        clock:SetPoint("LEFT", foot, "LEFT", 6 + icon, 0)
-        foot.coords:SetPoint("RIGHT", foot, "RIGHT", -6, 0)
-    end
+    foot.sky:SetPoint("LEFT", foot, "LEFT", 6, 0)
+    clock:SetPoint("LEFT", foot, "LEFT", 6 + (icon > 0 and icon + 4 or 0), 0)
+    foot.coords:SetPoint("RIGHT", foot, "RIGHT", -6, 0)
     clock:SetWidth(math.max(40, cw + 4))
-    clock:SetHeight((s.clockSize or 24) + 4)
+    clock:SetHeight((footSizes.clock or s.clockSize or 24) + 4)
 end
 X.LayoutFoot = LayoutFoot
-function X.FootRows() return footRows end
+
+-- How far the row reaches past the map's side under the rail: the rail's
+-- width where its tiles end above the row (they're laid out from the map's
+-- top down), else nothing
+function X.FootUnder(s, tiles)
+    local rail = X.RailWidth(s)
+    if rail <= 0 or not tiles then return 0 end
+    local bottom = tiles * (rail + 4)
+    if bottom > MapSize(s) + 2 * EDGE then return 0 end
+    return GAP + rail
+end
+
+-- The row's place and its words' sizes (again when the rail's tiles change)
+local footKey
+function X.PlaceFoot()
+    if not taken then return end
+    local s = S()
+    local tiles = (s.buttons and X.Rail and X.Rail.Visible) and #X.Rail.Visible() or 0
+    local under = X.FootUnder(s, tiles)
+    local left = s.buttonSide ~= "right"
+    local key = table.concat({ under, tostring(left), MapSize(s), s.clockSize or 24, s.coordsSize or 17,
+        tostring(s.font), tostring(s.textFont), tostring(s.clock), tostring(s.coords), tostring(s.dayNight),
+        tostring(s.clock24), s.coordsDecimals or 1 }, "|")
+    if key == footKey then return end
+    footKey = key
+    foot:ClearAllPoints()
+    foot:SetPoint("TOPLEFT", box, "BOTTOMLEFT", left and -under or 0, -2)
+    foot:SetPoint("TOPRIGHT", box, "BOTTOMRIGHT", left and 0 or under, -2)
+    FitFoot(s, MapSize(s) + 2 * EDGE + under)
+    LayoutFoot()
+end
 
 function Relayout()
     if not taken then return end
@@ -616,21 +678,17 @@ function Relayout()
     head.rule:SetColor(r, g, b)
     -- (the words)
     IMF.SetFont(head.text, IMF.FontFile(s.font), s.zoneSize or 20, "OUTLINE")
-    IMF.SetFont(clock.text, IMF.FontFile(s.font), s.clockSize or 24, "OUTLINE")
-    IMF.SetFont(foot.coords, IMF.FontFile(s.textFont), s.coordsSize or 17, "OUTLINE")
     clock:SetShown(s.clock and true or false)
     foot.sky:SetShown((s.clock and s.dayNight) and true or false)
     foot.coords:SetShown(s.coords and true or false)
     zoomIn:SetShown(s.zoomButtons and true or false)
     zoomOut:SetShown(s.zoomButtons and true or false)
-    foot:ClearAllPoints()
-    foot:SetPoint("TOPLEFT", box, "BOTTOMLEFT", 0, -2)
-    foot:SetPoint("TOPRIGHT", box, "BOTTOMRIGHT", 0, -2)
     foot:SetShown((s.clock or s.coords) and true or false)
-    LayoutFoot()
-    holder:SetSize(w, h + (footRows == 2 and 20 or 0))
-    -- (the rail)
+    holder:SetSize(w, h)
+    -- (the rail, then the row: under the rail too when the rail ends above it)
     if X.Rail and X.Rail.Layout then X.Rail.Layout(left) end
+    footKey = nil
+    X.PlaceFoot()
     IMF.Place(holder, "sextant")
 end
 X.Relayout = function() if Relayout then Relayout() end end
@@ -690,7 +748,11 @@ local function UpdateWords()
         if s.dayNight then
             local rh = X.Now("realm")
             local sky = X.IsDay(rh) and X.SKY.day or X.SKY.night
-            if sky ~= lastSky then foot.sky:SetTexture(sky) lastSky = sky end
+            if sky ~= lastSky then
+                foot.sky:SetTexture(sky.tex)
+                foot.sky:SetVertexColor(sky.color[1], sky.color[2], sky.color[3], 1)
+                lastSky = sky
+            end
         end
     end
     if s.coords then
@@ -698,11 +760,9 @@ local function UpdateWords()
         local t = X.FormatCoords(x, y, s.coordsDecimals) or ""
         if t ~= lastCoords then foot.coords:SetText(t) lastCoords = t changed = true end
     end
-    -- (a longer text may need the second row)
+    -- (the clock's width moves with its text)
     if changed and taken then
-        local before = footRows
         LayoutFoot()
-        if footRows ~= before then Relayout() end
     end
 end
 X.UpdateWords = UpdateWords

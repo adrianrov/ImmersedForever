@@ -194,8 +194,9 @@ quest areas and tracking all keep working.
   thin gold edge. A box in Edit layout like every other piece.
 - **The zone** over it on a band, in Morpheus and the game's PvP colours, with a gold rule and a
   diamond like the banners; click it for the world map.
-- **The clock** (yours or the realm's, 12 or 24 hours) with a sun or moon for day or night, and **your
-  coordinates**, in a row under the map (two rows when it's narrow); click the clock for the game's
+- **The clock** (yours or the realm's, 12 or 24 hours) with a sun or crescent moon for day or night, and
+  **your coordinates**, on one line under the map (and under the rail when its tiles end above it; the
+  words shrink a little only if they still don't fit); click the clock for the game's
   clock and stopwatch. **+ and -** on the map for the touchpad.
 - **The rail**: diamond tiles beside the map (left or right). Tracking (a list to turn each one on or
   off), the calendar (a pip for invitations), mail and the queue (only when there's something), and
