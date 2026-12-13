@@ -198,3 +198,127 @@ T.test("Quill: the picker's buttons move, change channel and send", function()
         db.phrases, db.replyChannel = before, chan
     end)
 end)
+
+-- Thanks for buffs
+local TH = Q.Thanks
+
+local function Thanking(fn)
+    local sent, emotes = {}, {}
+    local units = {
+        target = { name = "Mage", player = true },
+        party1 = { name = "Priest", player = true, party = true },
+        nameplate2 = { name = "Druid", realm = "Other", player = true },
+        player = { name = "Me", player = true, me = true },
+        pet = { name = "Wolf" },
+    }
+    With({
+        UnitIsUnit = function(a, b) return a == b or (units[a] and units[a].me and b == "player") or false end,
+        UnitIsPlayer = function(u) return units[u] and units[u].player or false end,
+        UnitName = function(u) if units[u] then return units[u].name, units[u].realm end end,
+        UnitInParty = function(u) return units[u] and units[u].party or false end,
+        UnitInRaid = function() return nil end,
+        DoEmote = function(e, who) emotes[#emotes + 1] = { e, who } end,
+        C_ChatInfo = { SendChatMessage = function(text, kind, _, target) sent[#sent + 1] = { text, kind, target } end },
+    }, function()
+        local s = IMF.DB("quill")
+        s.thank, s.thankHow, s.thankGroup, s.thankCooldown, s.thankMinDuration, s.thankPrint = true, "emote", false, 300, 60, false
+        TH.Reset()
+        fn(s, sent, emotes)
+        s.thank, s.thankHow = false, "emote"
+        TH.Reset()
+    end)
+end
+
+local function Buff(name, unit, duration, helpful)
+    return { name = name, sourceUnit = unit, duration = duration or 3600, isHelpful = helpful ~= false, auraInstanceID = 1 }
+end
+
+T.test("Quill thanks: who gets thanked and who doesn't", function()
+    Thanking(function(s)
+        T.eq((TH.Skip(Buff("Arcane Intellect", "target"), s)), nil, "another player's buff")
+        T.eq((TH.Skip(Buff("Power Word: Fortitude", "player"), s)), "not from another player", "your own")
+        T.eq((TH.Skip(Buff("Bloodlust", "pet"), s)), "not from another player", "a pet or NPC")
+        T.eq((TH.Skip(Buff("Bless", "party1"), s)), "your group", "the group: off to start")
+        s.thankGroup = true
+        T.eq((TH.Skip(Buff("Bless", "party1"), s)), nil, "the group when asked")
+        T.eq((TH.Skip(Buff("Rejuvenation", "target", 12), s)), "too short", "short buffs")
+        T.eq((TH.Skip(Buff("Aura", "target", 0), s)), nil, "a buff with no end")
+        T.eq((TH.Skip(Buff("Curse", "target", 600, false), s)), "not a buff", "a debuff")
+        T.eq((TH.Skip({ name = "X", sourceUnit = nil, isHelpful = true }, s)), "not from another player", "no caster")
+        local _, c = TH.Skip(Buff("Mark", "nameplate2"), s)
+        T.eq(c.full, "Druid-Other", "another realm's name for the whisper")
+        T.eq(c.name, "Druid", "the short name for the emote")
+    end)
+end)
+
+T.test("Quill thanks: the emote, once per player, nothing when off", function()
+    Thanking(function(s, sent, emotes)
+        TH.OnAura({ addedAuras = { Buff("Arcane Intellect", "target") } })
+        T.eq(#emotes, 1, "thanked")
+        T.eq(emotes[1][1], "THANK", "the /thank emote")
+        T.eq(emotes[1][2], "Mage", "at the caster")
+        TH.Flush(GetTime() + 10)
+        TH.OnAura({ addedAuras = { Buff("Dampen Magic", "target") } })
+        TH.Flush(GetTime() + 10)
+        T.eq(#emotes, 1, "the same player again: not yet")
+        TH.OnAura({ updatedAuraInstanceIDs = { 1 } })
+        T.eq(#emotes, 1, "a refresh isn't new")
+        TH.OnAura({ isFullUpdate = true })
+        T.eq(#emotes, 1, "a full update isn't new")
+        s.thank = false
+        TH.Reset()
+        TH.OnAura({ addedAuras = { Buff("Arcane Intellect", "target") } })
+        T.eq(#emotes, 1, "off: nothing")
+        T.eq(#sent, 0, "no whisper")
+    end)
+end)
+
+T.test("Quill thanks: a whisper with the buff's name", function()
+    Thanking(function(s, sent, emotes)
+        s.thankHow = "whisper"
+        s.thankText = "Thanks for the %s!"
+        TH.OnAura({ addedAuras = { Buff("Mark of the Wild", "nameplate2") } })
+        T.eq(#sent, 1, "whispered")
+        T.eq(sent[1][1], "Thanks for the Mark of the Wild!", "the words")
+        T.eq(sent[1][2], "WHISPER", "a whisper")
+        T.eq(sent[1][3], "Druid-Other", "to the caster, realm and all")
+        T.eq(#emotes, 0, "no emote")
+        T.eq(TH.Text("ty for %s, 100%", "a%b"), "ty for a%b, 100%", "a % in the words or the name")
+        T.eq(TH.Text(nil, "Fort"), "Thanks for the Fort!", "the words to start")
+    end)
+end)
+
+T.test("Quill thanks: in a fight it waits, then thanks the fresh ones", function()
+    Thanking(function(s, sent, emotes)
+        local saved = _G.InCombatLockdown
+        _G.InCombatLockdown = function() return true end
+        local ok, err = pcall(function()
+            TH.OnAura({ addedAuras = { Buff("Arcane Intellect", "target") } })
+            T.eq(#emotes, 0, "not in the fight")
+            T.eq(#TH.Queue(), 1, "held")
+        end)
+        _G.InCombatLockdown = saved
+        if not ok then error(err, 0) end
+        TH.Flush(GetTime())
+        T.eq(#emotes, 1, "thanked when it ended")
+        -- (a held one gone stale is dropped)
+        TH.Reset()
+        _G.InCombatLockdown = function() return true end
+        TH.OnAura({ addedAuras = { Buff("Arcane Intellect", "target") } })
+        _G.InCombatLockdown = saved
+        TH.Flush(GetTime() + 600)
+        T.eq(#emotes, 1, "a long fight: that one's dropped")
+        T.eq(#TH.Queue(), 0, "and gone from the queue")
+    end)
+end)
+
+T.test("Quill thanks: secret values are left alone", function()
+    Thanking(function(s, sent, emotes)
+        With({ issecretvalue = function(v) return v == "secret" end }, function()
+            TH.OnAura({ addedAuras = { Buff("Arcane Intellect", "secret") } })
+            TH.OnAura({ addedAuras = { { name = "secret", sourceUnit = "target", isHelpful = true, duration = 3600 } } })
+            TH.OnAura({ addedAuras = { { name = "Fort", sourceUnit = "target", isHelpful = "secret", duration = 3600 } } })
+        end)
+        T.eq(#emotes, 0, "nothing thanked")
+    end)
+end)
