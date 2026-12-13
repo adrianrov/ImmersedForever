@@ -11,6 +11,10 @@ local N = {}
 IMF.WhatsNew = N
 
 N.entries = {
+    { version = "Unreleased", notes = {
+        { "Signet's Sell prices fixed",
+            "The table of what's listed now shows each auction's real price: an auction counts at most a stack, and another item's rows are left out. The loading strip's light no longer spills past the window." },
+    } },
     { version = "1.16.0", notes = {
         { "/imf check: is everything still there after a game update?",
             "Each component's list of what it relies on in the game, looked for, with one line per thing missing. Also pieces that stopped after an error and our Lua errors. Check on the General page, or Check for problems in the quick menu." },
