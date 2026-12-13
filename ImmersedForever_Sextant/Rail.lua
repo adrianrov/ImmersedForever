@@ -220,6 +220,8 @@ function R.Layout(onLeft)
         else t:SetPoint("TOPLEFT", X.box, "TOPRIGHT", 10, y) end
         t:Show()
     end
+    -- (the clock's row runs under the rail when it ends above it)
+    if X.PlaceFoot then X.PlaceFoot() end
 end
 
 -- The tiles' looks (icons, the count, pips); laid out again when which

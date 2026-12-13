@@ -32,7 +32,11 @@ end
 
 local ROOT2 = math.sqrt(2)
 local VISIBLE = 1.2
-local BORDER = 64 / 46   -- (the border atlas past the slot: a tile's real footprint)
+-- (a tile's footprint for spacing, past its diamond: the thin edge and a
+-- little air; it was 64 / 46 for the game's border atlas, which reached far
+-- past the slot)
+local BORDER = 1.17
+local EDGE = 1.5         -- the tile's thin gold edge (as Sextant's rail tiles)
 local DIRS = { { -1, 0 }, { 0, 1 }, { 1, 0 }, { 0, -1 } }   -- (the game's cluster order: left, up, right, down)
 local FACE_KEYS = { "PAD3", "PAD4", "PAD2", "PAD1" }
 local DPAD_KEYS = { "PADDLEFT", "PADDUP", "PADDRIGHT", "PADDDOWN" }
@@ -93,10 +97,24 @@ local function Tile(size, glyph, fit)
     local side = size * VISIBLE
     b.size, b.side, b.width = size, side, side * ROOT2
     b:SetSize(b.width, b.width)
-    b.bg = b:CreateTexture(nil, "BACKGROUND")
-    b.bg:SetColorTexture(0.03, 0.03, 0.04, 0.85)
+    -- (a thin gold edge: a gold diamond a little bigger behind the dark face;
+    -- once the game's border atlas, a thick dark outline away from the icon)
+    b.border = b:CreateTexture(nil, "BACKGROUND", nil, 0)
+    b.border:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 1)
+    b.border:SetPoint("CENTER")
+    b.border:SetSize(side, side)
+    b.border:SetRotation(math.pi / 4)
+    -- (pressed: the edge lit, a little thicker, in a colour of your choice)
+    b.press = b:CreateTexture(nil, "BACKGROUND", nil, 1)
+    b.press:SetColorTexture(1, 1, 1, 1)
+    b.press:SetPoint("CENTER")
+    b.press:SetSize(side + EDGE * 2, side + EDGE * 2)
+    b.press:SetRotation(math.pi / 4)
+    b.press:SetAlpha(0)
+    b.bg = b:CreateTexture(nil, "BACKGROUND", nil, 2)
+    b.bg:SetColorTexture(0.03, 0.03, 0.04, 0.92)
     b.bg:SetPoint("CENTER")
-    b.bg:SetSize(side, side)
+    b.bg:SetSize(side - EDGE * 2, side - EDGE * 2)
     b.bg:SetRotation(math.pi / 4)
     b.icon = b:CreateTexture(nil, "ARTWORK")
     b.icon:SetPoint("CENTER")
@@ -123,23 +141,6 @@ local function Tile(size, glyph, fit)
     b.lit:SetRotation(math.pi / 4)
     b.lit:SetVertexColor(GOLD[1], GOLD[2], GOLD[3])
     b.lit:SetAlpha(0)
-    b.border = b:CreateTexture(nil, "OVERLAY")
-    if not pcall(b.border.SetAtlas, b.border, "gamepad-actionbar-squareslot-border-normal") then
-        b.border:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.5)
-    end
-    b.border:SetPoint("CENTER")
-    b.border:SetSize(side * BORDER, side * BORDER)
-    b.border:SetRotation(math.pi / 4)
-    -- (pressed: the border lit in a colour of your choice)
-    b.press = b:CreateTexture(nil, "OVERLAY", nil, 1)
-    if not pcall(b.press.SetAtlas, b.press, "gamepad-actionbar-squareslot-border-normal") then
-        b.press:SetColorTexture(1, 1, 1, 0.5)
-    end
-    b.press:SetBlendMode("ADD")
-    b.press:SetPoint("CENTER")
-    b.press:SetSize(side * BORDER, side * BORDER)
-    b.press:SetRotation(math.pi / 4)
-    b.press:SetAlpha(0)
     b.count = b:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
     b.count:SetPoint("BOTTOM", b, "BOTTOM", 0, b.width * 0.14)
     b.timer = IMF.Text(b, IMF.FONT_PLAIN, math.max(10, math.floor(size * 0.42)), "OUTLINE")
@@ -226,8 +227,12 @@ pager:SetFrameLevel(holder:GetFrameLevel() + 20)
 pager.pages = {}
 for i = 1, 4 do
     local pg = CreateFrame("Frame", nil, pager)
-    pg.bg = pg:CreateTexture(nil, "BACKGROUND")
-    pg.bg:SetColorTexture(0.03, 0.03, 0.04, 0.9)
+    pg.border = pg:CreateTexture(nil, "BACKGROUND", nil, 0)
+    pg.border:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 1)
+    pg.border:SetPoint("CENTER")
+    pg.border:SetRotation(math.pi / 4)
+    pg.bg = pg:CreateTexture(nil, "BACKGROUND", nil, 1)
+    pg.bg:SetColorTexture(0.03, 0.03, 0.04, 0.92)
     pg.bg:SetPoint("CENTER")
     pg.bg:SetRotation(math.pi / 4)
     pg.lit = pg:CreateTexture(nil, "ARTWORK")
@@ -236,12 +241,6 @@ for i = 1, 4 do
     pg.lit:SetPoint("CENTER")
     pg.lit:SetRotation(math.pi / 4)
     pg.lit:SetVertexColor(GOLD[1], GOLD[2], GOLD[3])
-    pg.border = pg:CreateTexture(nil, "OVERLAY")
-    if not pcall(pg.border.SetAtlas, pg.border, "gamepad-actionbar-squareslot-border-normal") then
-        pg.border:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.5)
-    end
-    pg.border:SetPoint("CENTER")
-    pg.border:SetRotation(math.pi / 4)
     pg.num = IMF.Text(pg, IMF.FONT, 14, "OUTLINE")
     pg.num:SetPoint("CENTER", 0, 1)
     pg.num:SetText(i == 4 and "+" or tostring(i))
@@ -331,9 +330,9 @@ local function Build(s)
     local pside = ps / ROOT2
     for _, pg in ipairs(pager.pages) do
         pg:SetSize(ps, ps)
-        pg.bg:SetSize(pside, pside)
+        pg.border:SetSize(pside, pside)
+        pg.bg:SetSize(pside - EDGE * 2, pside - EDGE * 2)
         pg.lit:SetSize(pside * 0.86, pside * 0.86)
-        pg.border:SetSize(pside * BORDER, pside * BORDER)
         IMF.SetFont(pg.num, IMF.FONT, math.floor(ps * 0.45 + 0.5), "OUTLINE")
     end
     pager.size = ps
