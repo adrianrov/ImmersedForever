@@ -660,10 +660,12 @@ IMF.Command("quill", function(rest)
     elseif word == "phrase" or word == "phrases" then
         if Q.Reply then Q.Reply.Command(more) end
     elseif word == "im" then Q.UseIM()
+    elseif word == "thanks" or word == "thank" then
+        if Q.Thanks then Q.Thanks.Command(more) end
     else
         if Q.Reply then Q.Reply.Toggle() end
     end
-end, "/imf quill [probe | reset | im | phrase add <text> | phrase remove <n> | phrase list] - quick replies; probe: what the game's chat has; reset: back to the corner; im: the IM chat style")
+end, "/imf quill [probe | reset | im | phrase add <text> | phrase remove <n> | phrase list | thanks <text>] - quick replies; probe: what the game's chat has; reset: back to the corner; im: the IM chat style; thanks: the whisper sent for a buff")
 
 BINDING_HEADER_IMMERSEDFOREVER_QUILL = "Immersed Forever: Quill"
 BINDING_NAME_IMMERSEDFOREVER_QUILL_REPLY = "Quick replies"

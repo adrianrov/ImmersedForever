@@ -14,6 +14,8 @@ N.entries = {
     { version = "Unreleased", notes = {
         { "Quill: drag the chat's corner to resize it",
             "As the game's own chat: the grabber shows at the bottom-right corner while the touchpad is on the chat. The top-left corner stays put." },
+        { "Quill: thank players for their buffs",
+            "Off to start: Quill's \"Thank for buffs\" page. Another player buffs you and Quill thanks them with /thank, or a whisper. Once per player every 5 minutes; your group only if you ask; in a fight it waits until the end." },
     } },
     { version = "1.15.1", notes = {
         { "Sextant: the rail's tiles show their pictures",

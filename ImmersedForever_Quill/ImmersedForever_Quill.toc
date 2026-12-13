@@ -12,4 +12,5 @@
 Quill.lua
 Alerts.lua
 Reply.lua
+Thanks.lua
 QuillOptions.lua
