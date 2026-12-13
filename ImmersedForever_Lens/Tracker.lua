@@ -236,8 +236,19 @@ end
 ---------------------------------------------------------------------------
 -- Alerts, right of your character
 ---------------------------------------------------------------------------
-local alerts = IMF.CardStack.New("ImmersedForeverAlerts", "tracker", "right", 3)
+local alerts = IMF.CardStack.New("ImmersedForeverAlerts", "tracker", "right", 3, "alerts")
 TR.alerts = alerts
+IMF.Movable(alerts.anchor, "alerts", "Spell alerts")
+
+-- (they were kept as tracker.alertX / alertY: moved once to their own place)
+IMF.OnLogin(function()
+    local t, a = IMF.DB("tracker"), IMF.DB("alerts")
+    if not (t and a) or a.fromTracker then return end
+    a.fromTracker = true
+    if IMF.Number(t.alertX) and IMF.Number(t.alertY) and (t.alertX ~= 260 or t.alertY ~= 60) then
+        a.x, a.y = t.alertX, t.alertY
+    end
+end)
 
 local function Clock(sec)
     sec = math.max(0, math.ceil(sec))
@@ -426,9 +437,7 @@ local function Place(s)
     else
         IMF.Place(holder, "tracker")
     end
-    local a = alerts.anchor
-    a:ClearAllPoints()
-    a:SetPoint("CENTER", UIParent, "CENTER", s.alertX or 260, s.alertY or 60)
+    IMF.Place(alerts.anchor, "alerts")
 end
 TR.Place = function() Place(IMF.DB("tracker")) end
 

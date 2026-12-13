@@ -265,7 +265,11 @@ such as FlickChat or Improved Forever's chat.
 - **/imf report** (or Report on the General page, or the quick menu): a text to share when something
   goes wrong: actions the game blocked, errors our components caught, versions, the profile and
   screen, Sextant's probe, the other addons loaded. Shown to copy, and saved in
-  `ImmersedForever.lua` in your SavedVariables folder.
+  `ImmersedForever.lua` in your SavedVariables folder. Lua errors from our files are noted in it
+  even while the game hides them.
+- **/imf check** (or Check on the General page, or the quick menu): looks for everything of the
+  game's each component relies on and says one line per thing missing, plus pieces that stopped
+  after an error. It runs by itself once after a game update, quiet unless something's missing.
 
 ## Roadmap
 
@@ -317,7 +321,7 @@ both use that press.
 
 ## Reporting a problem
 
-Type `/imf report` (or press Report on the settings' General page, or in the quick menu) and share what it shows (or the `report` part of `ImmersedForever.lua` in your
+After a game update, `/imf check` says what of the game Immersed Forever can't find any more. Type `/imf report` (or press Report on the settings' General page, or in the quick menu) and share what it shows (or the `report` part of `ImmersedForever.lua` in your
 SavedVariables folder). For a Lua error, **BugGrabber + BugSack** give the whole error too. A
 screenshot (Steam + R1) helps when something looks wrong.
 

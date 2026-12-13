@@ -24,8 +24,10 @@ local OTHER = { name = nil, color = { 1, 0.82, 0.45 }, icon = "Interface\\Icons\
 local BAR_W, BAR_H, DIAMOND = 150, 5, 30
 
 local holder = CreateFrame("Frame", "ImmersedForeverTimers", UIParent)
-holder:SetSize(BAR_W * 2 + DIAMOND, 1)
+-- (as tall as one bar: the box Edit layout shows)
+holder:SetSize(BAR_W * 2 + DIAMOND, 40)
 holder:SetFrameStrata("LOW")
+IMF.Movable(holder, "timers", "Timer bars")
 holder:EnableMouse(false)
 
 IMF.underwater = false
@@ -312,12 +314,12 @@ function TM.Apply()
     local s = IMF.DB("timers")
     local banner = _G.ImmersedForeverBanner
     holder:ClearAllPoints()
-    if banner and not s.free then
-        holder:SetPoint("TOP", banner, "CENTER", s.x or 0, -(s.offset or 70))
+    if banner and s.dock then
+        holder:SetScale(s.scale or 1)
+        holder:SetPoint("TOP", banner, "CENTER", 0, -(s.offset or 70))
     else
-        holder:SetPoint("TOP", UIParent, "TOP", s.x or 0, -200)
+        IMF.Place(holder, "timers")
     end
-    holder:SetScale(s.scale or 1)
     for _, n in ipairs(GAME_BARS) do
         local f = _G[n]
         if f then IMF.FadeFor(f, "timers", (s.enabled and s.hideGame) and true or false) end
