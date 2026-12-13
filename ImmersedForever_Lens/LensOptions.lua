@@ -76,8 +76,11 @@ function IMF.Lens.Options(root, rootLayout)
     Slider(cat, "tracker", "alertMin", "Only cooldowns of at least (seconds)", 0, 120, 1)
     Checkbox(cat, "tracker", "alertBuffs", "When a tracked buff wears off")
     Slider(cat, "tracker", "alertHold", "Seconds each shows", 1, 10, 0.5, nil, 1)
-    Slider(cat, "tracker", "alertX", "Alerts: left / right", -800, 800, 5)
-    Slider(cat, "tracker", "alertY", "Alerts: down / up", -500, 500, 5)
+    O.Button(cat, layout, "Move the alerts on screen", "Edit layout", O.EditLayout("alerts"),
+        "The layout editor, the alerts picked: drag them with the touchpad, or nudge them with the D-pad.")
+    Slider(cat, "alerts", "x", "Alerts: left / right", -800, 800, 5)
+    Slider(cat, "alerts", "y", "Alerts: down / up", -500, 500, 5)
+    Slider(cat, "alerts", "scale", "Alerts: size", 0.5, 2, 0.05, nil, 2)
 
     -- Buff and debuff notices
     cat, layout = Page(root, "Buff notices")
@@ -135,15 +138,23 @@ function IMF.Lens.Options(root, rootLayout)
     Slider(cat, "banners", "titleSize", "Title size", 14, 34, 1)
     Slider(cat, "banners", "textSize", "Text size", 9, 20, 1)
     Slider(cat, "banners", "scale", "Scale", 0.5, 2, 0.05, nil, 2)
+    Checkbox(cat, "banners", "dock", "In the quest arrow's place",
+        "Off: where you put them in Edit layout. Moving them there turns this off.")
+    O.Button(cat, layout, "Move the banners on screen", "Edit layout", O.EditLayout("banners"),
+        "The layout editor, the banners picked. They share the quest arrow's box until you move them.")
     Header(layout, "The game's error and info line")
     Checkbox(cat, "banners", "copyErrors", "Ours, under the banners",
         "The game's red and yellow line (\"Not enough energy\"...) drawn by us, without the quest progress the banners already show.")
     Slider(cat, "banners", "noticeSize", "Its text size", 10, 24, 1)
     Slider(cat, "banners", "noticeOffset", "How far under the banners", 40, 300, 5)
+    Checkbox(cat, "errline", "dock", "Under the banners", "Off: where you put it in Edit layout. Moving it there turns this off.")
+    O.Button(cat, layout, "Move the line on screen", "Edit layout", O.EditLayout("errline"))
     Header(layout, "Timer bars (breath, fatigue, feign death)")
     Checkbox(cat, "timers", "hideGame", "Hide the game's timer bars")
     Checkbox(cat, "timers", "flight", "Flight path bar", "Where you're flying and the time left: exact on a route you've flown before, guessed on a new one.")
+    Checkbox(cat, "timers", "dock", "Under the banners", "Off: where you put them in Edit layout. Moving them there turns this off.")
     Slider(cat, "timers", "offset", "How far under the banners", 0, 300, 5)
+    O.Button(cat, layout, "Move the timer bars on screen", "Edit layout", O.EditLayout("timers"))
     Slider(cat, "timers", "scale", "Scale", 0.5, 2, 0.05, nil, 2)
     Checkbox(cat, "player", "bubbles", "Bubbles on the player frame under water", "Like the z's of rest, while your breath runs down.")
 

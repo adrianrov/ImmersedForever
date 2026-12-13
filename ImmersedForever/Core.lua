@@ -311,7 +311,10 @@ function IMF.ApplyAll()
 end
 
 -- One error said once, then that piece stops (an error every frame floods the
--- game's error handler, whose popup can taint the gamepad's focus)
+-- game's error handler, whose popup can taint the gamepad's focus). The
+-- pieces stopped this session are in IMF.stopped (label: the error), for
+-- /imf check.
+IMF.stopped = {}
 function IMF.Guard(label)
     local broken = false
     return function(fn, ...)
@@ -319,6 +322,7 @@ function IMF.Guard(label)
         local ok, err = pcall(fn, ...)
         if not ok then
             broken = true
+            IMF.stopped[label] = tostring(err)
             IMF.Print(label .. " stopped after an error: " .. tostring(err))
             if IMF.LogError then IMF.LogError(label, err) end
         end

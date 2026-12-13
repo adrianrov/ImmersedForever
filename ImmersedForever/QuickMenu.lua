@@ -125,6 +125,8 @@ IMF.QuickAction({ key = "profile", order = 50, label = "Profile",
     run = function(dir) Q.NextProfile(dir == -1 and -1 or 1) end })
 IMF.QuickAction({ key = "report", order = 80, label = "Report a problem", close = true,
     run = function() if IMF.ShowReport then IMF.ShowReport() end end })
+IMF.QuickAction({ key = "check", order = 85, label = "Check for problems", close = true,
+    run = function() if IMF.Check then IMF.Check.Show() end end })
 IMF.QuickAction({ key = "settings", order = 90, label = "Every setting", close = true,
     run = function() if IMF.Menu then IMF.Menu.Open() end end })
 

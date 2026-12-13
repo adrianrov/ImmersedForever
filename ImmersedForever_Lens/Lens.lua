@@ -23,9 +23,17 @@ IMF.RegisterDefaults({
         enabled = true, zones = true, subzones = true, levels = true, quests = true, questLog = true, skills = true,
         copyErrors = true, hold = 3.5, scale = 1.0, font = "morpheus", titleSize = 28, textSize = 16,
         noticeSize = 18, noticeOffset = 175,
+        -- (where: dock in the quest arrow's place; moved in Edit layout, at x, y)
+        dock = true, x = 0, y = 250,
         repair = true, repairAt = 20, bags = true, bagsAt = 2, upkeep = true, upkeepWarn = 60,
     },
-    timers = { enabled = true, hideGame = true, scale = 1.0, offset = 105, flight = true, flights = {} },
+    timers = { enabled = true, hideGame = true, scale = 1.0, offset = 105, flight = true, flights = {},
+        dock = true, x = 0, y = 100 },   -- (dock: under the banners; moved: at x, y)
+    -- the game's error and info line, ours (banners.copyErrors): under the
+    -- banners (banners.noticeOffset) while docked; moved: at x, y
+    errline = { dock = true, x = 0, y = 80, scale = 1.0 },
+    -- the spell tracker's alerts, right of your character
+    alerts = { x = 260, y = 60, scale = 1.0 },
     compass = {
         enabled = true, x = 0, y = 330, width = 440, scale = 1.0, fov = 180,
         bgAlpha = 0.55, tickColor = "white", letterColor = "gold",

@@ -108,8 +108,22 @@ local function Changed(m)
     if Refresh then Refresh() end
 end
 
+-- Where a frame sits now, as (x, y) from the screen's middle in its terms
+function L.Offset(frame)
+    local okC, cx, cy = pcall(frame.GetCenter, frame)
+    if not (okC and IMF.Number(cx) and IMF.Number(cy)) then return nil end
+    local scale = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    local ux, uy = UIParent:GetCenter()
+    return cx * scale - ux, cy * scale - uy
+end
+
 function L.Move(m, dx, dy)
     local s = IMF.DB(m.section)
+    -- (docked to another piece: nudged from where it is, not from its old free place)
+    if s.dock then
+        local x, y = L.Offset(m.frame)
+        if x then s.x, s.y = math.floor(x + 0.5), math.floor(y + 0.5) end
+    end
     s.x, s.y = (s.x or 0) + dx, (s.y or 0) + dy
     Changed(m)
 end
@@ -217,7 +231,9 @@ local function Border(f, size)
 end
 
 -- A piece you can move. opts.moved(s): called after each move (the pet
--- frame leaves its corner for where it was put)
+-- frame leaves its corner for where it was put); opts.labelAt: where its
+-- name sits in its box ("TOP", "BOTTOM"; else the middle), for a piece that
+-- shares its place with another (the banners, in the quest arrow's)
 function IMF.Movable(frame, section, label, opts)
     local h = CreateFrame("Frame", nil, UIParent)
     h:SetFrameStrata("DIALOG")
@@ -233,7 +249,8 @@ function IMF.Movable(frame, section, label, opts)
     h.bg:SetTexture(IMF.WHITE)
     h.edges = Border(h, 2)
     h.text = IMF.Text(h, IMF.FONT_PLAIN, 12, "OUTLINE")
-    h.text:SetPoint("CENTER")
+    local at = opts and opts.labelAt
+    if at then h.text:SetPoint(at, 0, at == "TOP" and -6 or 6) else h.text:SetPoint("CENTER") end
     h.text:SetText(m.label)
     h.place = IMF.Text(h, IMF.FONT_PLAIN, 11, "OUTLINE")
     h.place:SetPoint("TOP", h, "BOTTOM", 0, -2)
@@ -249,10 +266,8 @@ function IMF.Movable(frame, section, label, opts)
         frame:StopMovingOrSizing()
         m.dragging = false
         local s = IMF.DB(section)
-        local scale = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
-        local cx, cy = frame:GetCenter()
-        local ux, uy = UIParent:GetCenter()
-        local x, y = L.Snap(m, cx * scale - ux, cy * scale - uy)
+        local x, y = L.Offset(frame)
+        x, y = L.Snap(m, x or 0, y or 0)
         s.x, s.y = math.floor(x + 0.5), math.floor(y + 0.5)
         Changed(m)
     end)

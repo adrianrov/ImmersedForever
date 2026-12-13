@@ -152,6 +152,7 @@ frame:SetSize(RULE_W * 2, 120)
 frame:SetFrameStrata("LOW")
 frame:EnableMouse(false)
 frame:SetAlpha(0)
+IMF.Movable(frame, "banners", "Banners", { labelAt = "BOTTOM" })
 
 local DIAMOND = 40
 local rule = Rule(frame)
@@ -535,6 +536,7 @@ local notices = CreateFrame("MessageFrame", "ImmersedForeverNotices", UIParent)
 notices:SetSize(512, 60)
 notices:SetFrameStrata("LOW")
 notices:EnableMouse(false)
+IMF.Movable(notices, "errline", "Error and info line")
 pcall(notices.SetInsertMode, notices, "TOP")
 pcall(notices.SetTimeVisible, notices, 3)
 pcall(notices.SetFadeDuration, notices, 1)
@@ -633,13 +635,25 @@ end)
 local ZONE_FRAMES = { "ZoneTextFrame", "SubZoneTextFrame" }
 function BN.Apply()
     local s = IMF.DB("banners")
-    -- (in the quest arrow's place, wherever that's been moved)
+    -- (in the quest arrow's place, wherever that's been moved; or where you
+    -- put them in Edit layout)
     local arrow = _G.ImmersedForeverQuestArrow
-    frame:ClearAllPoints()
-    if arrow then frame:SetPoint("CENTER", arrow, "CENTER", 0, 0) else frame:SetPoint("TOP", UIParent, "TOP", 0, -140) end
-    frame:SetScale(s.scale or 1)
-    notices:ClearAllPoints()
-    notices:SetPoint("TOP", frame, "CENTER", 0, -(s.noticeOffset or 120))
+    if s.dock and arrow then
+        frame:ClearAllPoints()
+        frame:SetPoint("CENTER", arrow, "CENTER", 0, 0)
+        frame:SetScale(s.scale or 1)
+    else
+        IMF.Place(frame, "banners")
+    end
+    -- (the error line: under the banners, or where you put it)
+    local e = IMF.DB("errline")
+    if e.dock then
+        notices:ClearAllPoints()
+        notices:SetScale(e.scale or 1)
+        notices:SetPoint("TOP", frame, "CENTER", 0, -(s.noticeOffset or 120) / (e.scale or 1))
+    else
+        IMF.Place(notices, "errline")
+    end
     local font = IMF.FontFile(s.noticeFont or "plain")
     pcall(notices.SetFont, notices, font, s.noticeSize or 15, "OUTLINE")
     pcall(notices.SetShadowOffset, notices, 1, -1)

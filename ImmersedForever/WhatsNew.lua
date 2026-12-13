@@ -12,6 +12,10 @@ IMF.WhatsNew = N
 
 N.entries = {
     { version = "Unreleased", notes = {
+        { "/imf check: is everything still there after a game update?",
+            "Each component's list of what it relies on in the game, looked for, with one line per thing missing. Also pieces that stopped after an error and our Lua errors. Check on the General page, or Check for problems in the quick menu." },
+        { "Move every notice in Edit layout",
+            "The spell tracker's alerts have their own box (\"Spell alerts\"). The banners, the error line and the timer bars can be moved too; Banners page puts them back in the arrow's place." },
         { "Quill: drag the chat's corner to resize it",
             "As the game's own chat: the grabber shows at the bottom-right corner while the touchpad is on the chat. The top-left corner stays put." },
         { "Quill: thank players for their buffs",

@@ -29,9 +29,11 @@ Stack.__index = Stack
 IMF.CardStack = Stack
 
 -- side: "left" (the stack left of an anchor, cards' diamonds on their right,
--- nearest you) or "right"; max: how many at once
-function Stack.New(name, section, side, max)
-    local self = setmetatable({ section = section, side = side, max = max or 3, items = {}, cards = {} }, Stack)
+-- nearest you) or "right"; max: how many at once; place: the section its
+-- place and size are kept in, when not section's (the tracker's alerts)
+function Stack.New(name, section, side, max, place)
+    local self = setmetatable({ section = section, place = place or section, side = side, max = max or 3,
+        items = {}, cards = {} }, Stack)
     self.anchor = CreateFrame("Frame", name, UIParent)
     self.anchor:SetSize(260, 40)
     self.anchor:SetFrameStrata("LOW")
@@ -75,7 +77,7 @@ function Stack:Update(elapsed)
         c:Fonts(file, s.titleSize or 15, IMF.FONT_PLAIN, s.textSize or 12)
         c:Update(elapsed, content)
         local p = c.panel
-        p:SetScale(s.scale or 1)
+        p:SetScale(IMF.DB(self.place).scale or 1)
         p:ClearAllPoints()
         if prev then p:SetPoint("TOP" .. edge, prev, "BOTTOM" .. edge, 0, -(s.gap or 8))
         else p:SetPoint("TOP" .. edge, self.anchor, "TOP" .. edge, 0, 0) end

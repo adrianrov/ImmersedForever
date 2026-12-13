@@ -392,6 +392,10 @@ function O.Build()
         if IMF.Menu and IMF.Menu.Close then IMF.Menu.Close() end
         if IMF.ShowReport then IMF.ShowReport() end
     end, "A text to share when something's wrong: what was blocked or broke, every version, the Sextant probe. It's selected to copy, and saved in your SavedVariables folder. Also /imf report.")
+    Button(root, rootLayout, "Check for problems", "Check", function()
+        if IMF.Menu and IMF.Menu.Close then IMF.Menu.Close() end
+        if IMF.Check then IMF.Check.Show() end
+    end, "Looks for everything of the game's that Immersed Forever relies on, after a game update say, and lists what's missing, any piece that stopped after an error, and our Lua errors. Also /imf check.")
     Header(rootLayout, "/imf color: any colour. Profiles, export and import: the Profiles page.")
     -- (the first-run setup: components, glyphs, the Deck, a starting layout)
     if IMF.Setup and IMF.Setup.Page then

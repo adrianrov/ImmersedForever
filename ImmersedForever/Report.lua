@@ -138,6 +138,7 @@ local function Window()
     local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     title:SetPoint("TOP", 0, -6)
     title:SetText("Immersed Forever: report")
+    f.title = title
     local hint = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     hint:SetPoint("BOTTOMLEFT", 14, 12)
     hint:SetPoint("BOTTOMRIGHT", -14, 12)
@@ -169,6 +170,16 @@ local function Window()
     return f
 end
 
+-- A text in the window, selected to copy (the report, the self-check)
+function IMF.ShowText(heading, text)
+    local f = Window()
+    f.title:SetText(heading)
+    f.edit:SetText(text)
+    f:Show()
+    f.edit:SetFocus()
+    f.edit:HighlightText()
+end
+
 function IMF.ShowReport()
     local text = IMF.ReportText()
     local db = _G.ImmersedForeverDB
@@ -176,11 +187,7 @@ function IMF.ShowReport()
         db.report = db.report or {}
         db.report.text = text
     end
-    local f = Window()
-    f.edit:SetText(text)
-    f:Show()
-    f.edit:SetFocus()
-    f.edit:HighlightText()
+    IMF.ShowText("Immersed Forever: report", text)
 end
 
 IMF.Command("report", function(rest)

@@ -17,6 +17,7 @@ Items.lua
 Services.lua
 Crafting.lua
 Report.lua
+Check.lua
 Options.lua
 Profiles.lua
 Deck.lua
