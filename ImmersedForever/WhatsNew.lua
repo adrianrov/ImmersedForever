@@ -11,7 +11,7 @@ local N = {}
 IMF.WhatsNew = N
 
 N.entries = {
-    { version = "Unreleased", notes = {
+    { version = "1.16.0", notes = {
         { "/imf check: is everything still there after a game update?",
             "Each component's list of what it relies on in the game, looked for, with one line per thing missing. Also pieces that stopped after an error and our Lua errors. Check on the General page, or Check for problems in the quick menu." },
         { "Move every notice in Edit layout",
