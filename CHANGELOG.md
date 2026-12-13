@@ -3,7 +3,7 @@
 From 1.0.0 the whole suite (the core and every component) has one version and one release.
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
-## Unreleased
+## 1.16.1
 - Fixed (Lens): an orange bar showed at the screen's left edge, with a small button in its middle, as soon as someone joined your party. It was the game's raid frame manager, which the game shows in any group; it's now hidden with the rest of the game's party frames ("Hide the game's party frames" on the Party page). In a raid it stays, since it holds the raid's markers and ready check and Lens's party frames step aside there.
 - Fixed (Signet): the Sell tab's "what's listed now" table could show prices far below the real ones (a Red Linen Bag's auctions at 4c, 8c and 16c, "71 available", when they ask about 3 silver each). The game sometimes says an auction holds more than a stack can (71 of a bag), and the price was split across that count; a row left from another item's search could also be read as this one's. An auction now counts at most a stack of its item, and rows of another item are left out, in Sell, Buy and the price book (so the tooltip's "lowest seen" stays right too). `/imf signet debug` notes when either happens.
 - Fixed (Signet): the light that runs along the "Asking for every listing..." strip while prices are read was drawn past the strip's ends, over the window's edge. It now slides in and out within the strip.
