@@ -141,6 +141,14 @@ local function ScanLine()
     local wait = SG.Market.FullScanWait()
     return ("Last scan %s%s"):format(Ago(time() - last), wait > 0 and (" · next in " .. math.ceil(wait / 60) .. " min") or "")
 end
+-- Where the tabs start, from the line's centre: centred, but ending 8
+-- short of the scan button on the right, and never off the left edge
+function P.TabsStart(total, lineW, buttonW)
+    local x = -total / 2
+    local maxRight = lineW / 2 - buttonW - 8
+    if x + total > maxRight then x = maxRight - total end
+    return math.max(-lineW / 2, x)
+end
 -- (each part of the tabs line a button: LB, each tab, RB)
 local tabParts = {}
 local function TabPart(i)
@@ -1009,10 +1017,25 @@ busyStrip.text = Text(busyStrip, 12)
 busyStrip.text:SetPoint("LEFT", 8, 0)
 busyStrip.text:SetTextColor(1, 0.9, 0.6)
 busyStrip:Hide()
+-- (the light slides in at the left and out at the right, cut to the strip:
+-- never drawn past its ends, so it never spills over the window's edge)
+if busyStrip.SetClipsChildren then busyStrip:SetClipsChildren(true) end
+local LIGHT = 80
+function P.BusyLight(x, width)
+    local left, right = math.max(0, x - LIGHT), math.min(width, x)
+    if right - left < 1 then return nil end
+    return left, right - left
+end
 busyStrip:SetScript("OnUpdate", function(self, elapsed)
-    self.x = ((self.x or 0) + (elapsed or 0.016) * 220) % math.max(1, (self:GetWidth() or 400) + 80)
+    local width = self:GetWidth()
+    if not IMF.Number(width) or width <= 0 then width = 400 end
+    self.x = ((self.x or 0) + (elapsed or 0.016) * 220) % (width + LIGHT)
+    local left, w = P.BusyLight(self.x, width)
+    if not left then self.light:Hide() return end
+    self.light:Show()
     self.light:ClearAllPoints()
-    self.light:SetPoint("LEFT", self, "LEFT", self.x - 80, 0)
+    self.light:SetPoint("LEFT", self, "LEFT", left, 0)
+    self.light:SetWidth(w)
 end)
 
 function P.Render()
@@ -1046,7 +1069,12 @@ function P.Render()
         total = total + widths[i]
         b.go = piece[2]
     end
+    -- (centred, unless that runs into the scan button: then moved left of it)
     local x = -total / 2
+    local lineW = tabsLine:GetWidth()
+    if IMF.Number(lineW) and lineW > 0 then
+        x = P.TabsStart(total, lineW, scanButton:GetWidth() or 150)
+    end
     for i = 1, #pieces do
         local b = tabParts[i]
         b:ClearAllPoints()
