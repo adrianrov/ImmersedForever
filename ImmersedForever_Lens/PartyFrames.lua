@@ -352,6 +352,28 @@ end)
 ---------------------------------------------------------------------------
 local GAME_PARTY = { "PartyFrame", "CompactPartyFrame", "PartyMemberFrame1", "PartyMemberFrame2", "PartyMemberFrame3",
     "PartyMemberFrame4" }
+-- The raid frames' manager (the tab on the screen's left edge, its toggle in
+-- its middle) and their container show as soon as you're in a party, even
+-- with raid-style party frames off: drawn at 0 with the party frames, but
+-- only while you're not in a raid (ours don't draw a raid, and the manager
+-- holds the raid's markers and ready check).
+local GAME_RAID = { "CompactRaidFrameManager", "CompactRaidFrameContainer" }
+
+local function HideRaidBits()
+    local s = IMF.DB("party")
+    local inRaid = IsInRaid and IsInRaid() or false
+    local hide = (s.enabled and s.hideGame and not inRaid) and true or false
+    for _, n in ipairs(GAME_RAID) do
+        local f = _G[n]
+        if f then IMF.FadeFor(f, "party", hide) end
+    end
+end
+
+-- (fading isn't protected, so this follows the group in a fight too)
+local roster = CreateFrame("Frame")
+roster:RegisterEvent("GROUP_ROSTER_UPDATE")
+roster:RegisterEvent("PLAYER_ENTERING_WORLD")
+roster:SetScript("OnEvent", function() guard(HideRaidBits) end)
 
 -- The default place: the screen's top left
 local function DefaultPlace(s)
@@ -370,6 +392,7 @@ function PF.Apply()
         local f = _G[n]
         if f then IMF.FadeFor(f, "party", (s.enabled and s.hideGame) and true or false) end
     end
+    HideRaidBits()
     Layout()
     since = STEP
 end

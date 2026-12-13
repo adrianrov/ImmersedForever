@@ -12,6 +12,8 @@ IMF.WhatsNew = N
 
 N.entries = {
     { version = "Unreleased", notes = {
+        { "Fixed: an orange bar at the left edge in a party",
+            "The game's raid frame manager showed as soon as someone joined. It's hidden with the game's party frames now, and stays in a raid." },
         { "Signet's Sell prices fixed",
             "The table of what's listed now shows each auction's real price: an auction counts at most a stack, and another item's rows are left out. The loading strip's light no longer spills past the window." },
     } },
