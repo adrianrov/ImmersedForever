@@ -11,6 +11,10 @@ local N = {}
 IMF.WhatsNew = N
 
 N.entries = {
+    { version = "Unreleased", notes = {
+        { "Fixed: an orange bar at the left edge in a party",
+            "The game's raid frame manager showed as soon as someone joined. It's hidden with the game's party frames now, and stays in a raid." },
+    } },
     { version = "1.16.0", notes = {
         { "/imf check: is everything still there after a game update?",
             "Each component's list of what it relies on in the game, looked for, with one line per thing missing. Also pieces that stopped after an error and our Lua errors. Check on the General page, or Check for problems in the quick menu." },
