@@ -11,6 +11,12 @@ local N = {}
 IMF.WhatsNew = N
 
 N.entries = {
+    { version = "Unreleased", notes = {
+        { "Satchel: make room when loot won't fit",
+            "When your bags are full as you loot, a list of what's least worth keeping opens. A, then A again, destroys the one you pick, and the loot goes into its slot. B closes. Also /imf satchel room, or the quick menu." },
+        { "Lens: the gamepad bar's old colours are back",
+            "The game's border and the dark face return, with 1.16.1's tile sizes kept. The border sits behind the icon now, so the picture stays large." },
+    } },
     { version = "1.16.1", notes = {
         { "Fixed: an orange bar at the left edge in a party",
             "The game's raid frame manager showed as soon as someone joined. It's hidden with the game's party frames now, and stays in a raid." },

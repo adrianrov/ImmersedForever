@@ -1,8 +1,9 @@
 -- Satchel: when the bags are nearly full, pick what's least worth keeping
 -- (junk first, then the cheapest a vendor buys; never a quest's item or one
 -- worth more at the auction house: Junk.lua), mark those in the bags with
--- a red cross and say so on a card. Nothing is thrown away for you: the game's own item menu does
--- that (Destroy), or sell them.
+-- a red cross and say so on a card. Nothing is thrown away here: the game's
+-- own item menu does that (Destroy), or sell them; or, when something won't
+-- fit as you loot, Room.lua's list destroys the one you pick.
 local IMF = ImmersedForever
 local S = IMF.Satchel
 local D = IMF.Module("SatchelDiscard")
@@ -20,15 +21,12 @@ local function InSet(bag, slot)
     return ok and inSet == true
 end
 
-function D.Scan()
-    wipe(D.picks)
-    wipe(D.list)
+-- Everything Satchel would throw away, least worth keeping first: junk,
+-- then by vendor value (what's kept, a quest's, worth more at the auction
+-- house, in an equipment set, or held back by the Full bags page's rules
+-- never shows up)
+function D.Candidates()
     local s = IMF.DB("satchel")
-    local free = S.Cleanup.Free()
-    D.free = free
-    if not (s.enabled and s.full) or free > (s.fullAt or 2) then return end
-    -- (Junk.lua's verdict: junk first, then what a vendor buys; never what's
-    -- kept, a quest's, or worth more at the auction house)
     local candidates = {}
     for _, e in ipairs(S.Junk.Bags()) do
         local ok = (e.verdict == "junk" or e.verdict == "vendor") and not e.locked
@@ -49,6 +47,17 @@ function D.Scan()
         if a.value ~= b.value then return a.value < b.value end
         return Key(a.bag, a.slot) < Key(b.bag, b.slot)
     end)
+    return candidates
+end
+
+function D.Scan()
+    wipe(D.picks)
+    wipe(D.list)
+    local s = IMF.DB("satchel")
+    local free = S.Cleanup.Free()
+    D.free = free
+    if not (s.enabled and s.full) or free > (s.fullAt or 2) then return end
+    local candidates = D.Candidates()
     for i = 1, math.min(s.picks or 3, #candidates) do
         local c = candidates[i]
         D.list[i] = c

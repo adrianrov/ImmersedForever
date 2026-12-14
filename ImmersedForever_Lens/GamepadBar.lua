@@ -32,11 +32,11 @@ end
 
 local ROOT2 = math.sqrt(2)
 local VISIBLE = 1.2
--- (a tile's footprint for spacing, past its diamond: the thin edge and a
--- little air; it was 64 / 46 for the game's border atlas, which reached far
--- past the slot)
+-- (a tile's footprint for spacing, past its diamond: its ring and a little
+-- air; it was 64 / 46 when the game's border atlas sat over the icon at full
+-- size, which reached far past the slot and hid the icon's edge)
 local BORDER = 1.17
-local EDGE = 1.5         -- the tile's thin gold edge (as Sextant's rail tiles)
+local RING_ATLAS = "gamepad-actionbar-squareslot-border-normal"
 local DIRS = { { -1, 0 }, { 0, 1 }, { 1, 0 }, { 0, -1 } }   -- (the game's cluster order: left, up, right, down)
 local FACE_KEYS = { "PAD3", "PAD4", "PAD2", "PAD1" }
 local DPAD_KEYS = { "PADDLEFT", "PADDUP", "PADDRIGHT", "PADDDOWN" }
@@ -92,29 +92,36 @@ end
 ---------------------------------------------------------------------------
 -- A tile: the game's square slot turned into a diamond, the icon cut to it
 ---------------------------------------------------------------------------
+-- A diamond ring from the game's border atlas (a soft gold where the atlas
+-- is missing), on the BACKGROUND layer at the given sublevel
+local function Ring(parent, sub, size, lit)
+    local r = parent:CreateTexture(nil, "BACKGROUND", nil, sub)
+    if not pcall(r.SetAtlas, r, RING_ATLAS) then
+        if lit then r:SetColorTexture(1, 1, 1, 0.5) else r:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.5) end
+    end
+    if lit then r:SetBlendMode("ADD") end
+    r:SetPoint("CENTER")
+    if size then r:SetSize(size, size) end
+    r:SetRotation(math.pi / 4)
+    return r
+end
+
 local function Tile(size, glyph, fit)
     local b = CreateFrame("Frame", nil, holder)
     local side = size * VISIBLE
     b.size, b.side, b.width = size, side, side * ROOT2
     b:SetSize(b.width, b.width)
-    -- (a thin gold edge: a gold diamond a little bigger behind the dark face;
-    -- once the game's border atlas, a thick dark outline away from the icon)
-    b.border = b:CreateTexture(nil, "BACKGROUND", nil, 0)
-    b.border:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 1)
-    b.border:SetPoint("CENTER")
-    b.border:SetSize(side, side)
-    b.border:SetRotation(math.pi / 4)
-    -- (pressed: the edge lit, a little thicker, in a colour of your choice)
-    b.press = b:CreateTexture(nil, "BACKGROUND", nil, 1)
-    b.press:SetColorTexture(1, 1, 1, 1)
-    b.press:SetPoint("CENTER")
-    b.press:SetSize(side + EDGE * 2, side + EDGE * 2)
-    b.press:SetRotation(math.pi / 4)
+    -- (the ring: the game's border atlas, in its own colours, sized to the
+    -- tile's footprint and kept behind the face, so it rims the diamond
+    -- without covering the icon)
+    b.border = Ring(b, 0, side * BORDER)
+    -- (pressed: the ring lit in a colour of your choice)
+    b.press = Ring(b, 1, side * BORDER, true)
     b.press:SetAlpha(0)
     b.bg = b:CreateTexture(nil, "BACKGROUND", nil, 2)
-    b.bg:SetColorTexture(0.03, 0.03, 0.04, 0.92)
+    b.bg:SetColorTexture(0.03, 0.03, 0.04, 0.85)
     b.bg:SetPoint("CENTER")
-    b.bg:SetSize(side - EDGE * 2, side - EDGE * 2)
+    b.bg:SetSize(side, side)
     b.bg:SetRotation(math.pi / 4)
     b.icon = b:CreateTexture(nil, "ARTWORK")
     b.icon:SetPoint("CENTER")
@@ -227,12 +234,9 @@ pager:SetFrameLevel(holder:GetFrameLevel() + 20)
 pager.pages = {}
 for i = 1, 4 do
     local pg = CreateFrame("Frame", nil, pager)
-    pg.border = pg:CreateTexture(nil, "BACKGROUND", nil, 0)
-    pg.border:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 1)
-    pg.border:SetPoint("CENTER")
-    pg.border:SetRotation(math.pi / 4)
+    pg.border = Ring(pg, 0)
     pg.bg = pg:CreateTexture(nil, "BACKGROUND", nil, 1)
-    pg.bg:SetColorTexture(0.03, 0.03, 0.04, 0.92)
+    pg.bg:SetColorTexture(0.03, 0.03, 0.04, 0.9)
     pg.bg:SetPoint("CENTER")
     pg.bg:SetRotation(math.pi / 4)
     pg.lit = pg:CreateTexture(nil, "ARTWORK")
@@ -330,8 +334,8 @@ local function Build(s)
     local pside = ps / ROOT2
     for _, pg in ipairs(pager.pages) do
         pg:SetSize(ps, ps)
-        pg.border:SetSize(pside, pside)
-        pg.bg:SetSize(pside - EDGE * 2, pside - EDGE * 2)
+        pg.border:SetSize(pside * BORDER, pside * BORDER)
+        pg.bg:SetSize(pside, pside)
         pg.lit:SetSize(pside * 0.86, pside * 0.86)
         IMF.SetFont(pg.num, IMF.FONT, math.floor(ps * 0.45 + 0.5), "OUTLINE")
     end

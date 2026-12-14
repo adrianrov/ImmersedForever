@@ -30,7 +30,7 @@ IMF.RegisterDefaults({
         -- clean-up
         cleanup = true, cleanupKey = "PADLSTICK", hint = true,
         -- full bags
-        full = true, fullAt = 2, picks = 3, marks = true, keepConsumables = true, keepRare = true,
+        full = true, fullAt = 2, picks = 3, room = true, marks = true, keepConsumables = true, keepRare = true,
         prices = "auto", card = true,
         x = -420, y = 40, scale = 1.0, font = "morpheus", titleSize = 15, textSize = 12, gap = 8,
     },
@@ -231,15 +231,18 @@ loader:SetScript("OnEvent", function() if S.BagsOpen() then S.Dirty() end end)
 IMF.Command("satchel", function(rest)
     rest = (rest or ""):lower()
     if rest == "full" and S.Discard then S.Discard.Scan(); S.Discard.Report()
+    elseif rest == "room" and S.Room then
+        if not S.Room.Open() then IMF.Print("Satchel: the list opens out of a fight.") end
     elseif rest:match("^why") and S.Junk then S.Junk.Why()
     elseif rest == "forget" and S.Junk then S.Junk.Forget()
     elseif rest == "sort" and S.Cleanup then S.Cleanup.Sort()
     elseif rest == "source" and S.Upgrades then S.Upgrades.Report()
     else
         IMF.Print("/imf satchel full - what Satchel would throw away")
+        IMF.Print("/imf satchel room - pick one to destroy and make room")
         IMF.Print("/imf satchel sort - clean up the bags")
         IMF.Print("/imf satchel source - where the upgrade arrows come from")
         IMF.Print("/imf satchel why - why the item under the cursor is junk, kept or for the auction house")
         IMF.Print("/imf satchel forget - forget every junk / keep mark of this character")
     end
-end, "/imf satchel [full | sort | source | why | forget] - the bag helpers")
+end, "/imf satchel [full | room | sort | source | why | forget] - the bag helpers")

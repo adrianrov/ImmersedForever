@@ -19,4 +19,5 @@ Merchant.lua
 Mail.lua
 Cleanup.lua
 Discard.lua
+Room.lua
 SatchelOptions.lua
