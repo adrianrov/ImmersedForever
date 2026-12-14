@@ -28,6 +28,21 @@ function IMF.ItemInfo(link)
         classID = classID, subclassID = subclassID, stack = stack }
 end
 
+-- The bags you carry, by id: the backpack, its four bags, and the reagent
+-- bag where this client has one (bag 5: items there were missed before)
+function IMF.BagIDs()
+    local last = NUM_BAG_SLOTS or 4
+    local reagent = tonumber(NUM_REAGENTBAG_SLOTS) or 0
+    local total = tonumber(NUM_TOTAL_EQUIPPED_BAG_SLOTS)
+    local enum = Enum and type(Enum.BagIndex) == "table" and tonumber(Enum.BagIndex.ReagentBag)
+    if total and total > last then last = total
+    elseif reagent > 0 then last = last + reagent
+    elseif enum and enum > last then last = enum end
+    local ids = {}
+    for bag = 0, last do ids[#ids + 1] = bag end
+    return ids
+end
+
 local infos = {}   -- profile key -> link -> { stats, ilvl }
 
 -- (these were Satchel's settings before 1.4.0: carried over once)

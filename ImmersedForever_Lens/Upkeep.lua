@@ -56,7 +56,7 @@ U.Learned = Learned
 local function BagItems(fn)
     local c = C_Container
     if not (c and c.GetContainerNumSlots and c.GetContainerItemInfo) then return end
-    for bag = 0, (NUM_BAG_SLOTS or 4) do
+    for _, bag in ipairs(IMF.BagIDs()) do
         local okN, n = pcall(c.GetContainerNumSlots, bag)
         for slot = 1, (okN and Num(n) or 0) do
             local ok, info = pcall(c.GetContainerItemInfo, bag, slot)

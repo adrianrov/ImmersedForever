@@ -157,6 +157,8 @@ IMF.Needs("ImmersedForever_Signet", "Signet", {
     { "event:OWNED_AUCTIONS_UPDATED", "Auctions tab" },
     { "event:COMMODITY_SEARCH_RESULTS_UPDATED", "prices of stacks" },
     { "event:ITEM_SEARCH_RESULTS_UPDATED", "prices of items" },
+    { "C_Item.GetItemSubClassInfo", "Buy's kinds of bag (Herb Bag...)" },
+    { "C_TooltipInfo.GetItemByID", "a bag's slots in Buy's results" },
 })
 
 ---------------------------------------------------------------------------

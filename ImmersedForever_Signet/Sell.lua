@@ -77,10 +77,14 @@ end
 -- (what a vendor pays one) }
 local SECTIONS = { "Worth selling here", "No price yet", "Everything else you can sell" }
 local WorthHere   -- (below, with the deposit)
-local function Items()
+-- (skipped, when given, gets what's left out and why: /imf signet bags)
+local function Items(skipped)
     local byKey, order = {}, {}
     local s = S()
     local verdict = IMF.Use("verdict")
+    local function Skip(e, why)
+        if skipped then skipped[#skipped + 1] = { link = e.link, bag = e.bag, slot = e.slot, why = why } end
+    end
     for _, e in ipairs(verdict and verdict.Bags() or {}) do
         local info = C_Container.GetContainerItemInfo(e.bag, e.slot)
         -- (anything the auction house takes: not bound, and the game says so)
@@ -89,6 +93,11 @@ local function Items()
         if e.verdict == "auction" then section = 1
         elseif free and s.noPrice and not e.ahEach and not SG.AuctionPrice(e.link) and e.verdict ~= "junk" then section = 2
         elseif free and s.sellOthers ~= false then section = 3 end
+        if not section then
+            Skip(e, not info and "no bag info" or info.isBound and "soulbound"
+                or not free and "the auction house won't take it" or "\"List everything else\" is off")
+        elseif not e.itemID then Skip(e, "no item id")
+        elseif e.locked then Skip(e, "locked (in a trade, the mail or being moved)") end
         if section and e.itemID and not e.locked then
             local it = IMF.ItemInfo(e.link)
             -- (gear: each piece its own line; the rest: by item)
@@ -858,8 +867,40 @@ function T.Legend()
         H({ "PADBACK" }, "Tooltip", "BACK"), H({ "PADRSTICK" }, "Scan", "R3"), H({ "PAD2" }, "Back", "B") }
 end
 
+-- What's in your bags and not on the list, and why (and what the game
+-- hasn't told us about yet): for /imf signet bags
+function T.Missing()
+    local skipped = {}
+    Items(skipped)
+    local verdict = IMF.Use("verdict")
+    local judged = {}
+    for _, e in ipairs(verdict and verdict.Bags() or {}) do judged[e.bag .. ":" .. e.slot] = true end
+    for _, bag in ipairs(IMF.BagIDs()) do
+        for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do
+            local info = C_Container.GetContainerItemInfo(bag, slot)
+            if info and info.hyperlink and not judged[bag .. ":" .. slot] then
+                skipped[#skipped + 1] = { link = info.hyperlink, bag = bag, slot = slot,
+                    why = IMF.InCombat() and "in a fight" or "item info still loading" }
+            end
+        end
+    end
+    return skipped
+end
+
+-- (a list drawn before the game knew an item: again once it does)
+local infoWait = false
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("BAG_UPDATE_DELAYED")
-ev:SetScript("OnEvent", function() if P.Current() == T and P.frame:IsShown() then P.Render() end end)
+ev:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+ev:SetScript("OnEvent", function(_, event)
+    if not (P.Current() == T and P.frame:IsShown()) then return end
+    if event ~= "GET_ITEM_INFO_RECEIVED" then return P.Render() end
+    if infoWait then return end
+    infoWait = true
+    C_Timer.After(0.3, function()
+        infoWait = false
+        if P.Current() == T and P.frame:IsShown() then P.Render() end
+    end)
+end)
 
 P.Tab(T)

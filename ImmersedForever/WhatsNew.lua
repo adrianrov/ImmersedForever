@@ -12,6 +12,12 @@ IMF.WhatsNew = N
 
 N.entries = {
     { version = "Unreleased", notes = {
+        { "Signet sees your reagent bag",
+            "Its Sell list, and Satchel's junk and full bags picks, include what's in the reagent bag. /imf signet bags says why anything else isn't listed." },
+        { "Signet: search by kind of bag",
+            "Buy's Containers opens into Herb Bag, Enchanting Bag and the rest, and results show a Kind column: a bag's slots, armour's type and slot." },
+        { "Signet: the auctioneer's portrait shows again",
+            "Signet's background no longer covers the portrait at the window's top left." },
         { "Lens: the party menu is back",
             "The game's party tab on the left edge shows again in a group. The quick menu (L3 + R3) also has party rows: ready check, a marker on your target, your role, make it a raid, leave." },
         { "Lens: your target is marked on the party frames",

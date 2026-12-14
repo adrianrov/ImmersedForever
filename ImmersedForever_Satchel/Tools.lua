@@ -74,7 +74,7 @@ local function Carried()
         local link = GetInventoryItemLink("player", s)
         if link then add(link) end
     end
-    for bag = 0, (NUM_BAG_SLOTS or 4) do
+    for _, bag in ipairs(IMF.BagIDs()) do
         for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do
             local info = C_Container.GetContainerItemInfo(bag, slot)
             if info and info.hyperlink then add(info.hyperlink, bag, slot) end
