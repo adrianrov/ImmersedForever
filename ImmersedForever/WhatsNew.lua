@@ -11,7 +11,7 @@ local N = {}
 IMF.WhatsNew = N
 
 N.entries = {
-    { version = "Unreleased", notes = {
+    { version = "1.18.0", notes = {
         { "Signet sees your reagent bag",
             "Its Sell list, and Satchel's junk and full bags picks, include what's in the reagent bag. /imf signet bags says why anything else isn't listed." },
         { "Signet: search by kind of bag",
