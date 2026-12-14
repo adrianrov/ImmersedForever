@@ -288,7 +288,7 @@ end
 
 local function InBags(id, link)
     local found = 0
-    for bag = 0, NUM_BAG_SLOTS or 4 do
+    for _, bag in ipairs(IMF.BagIDs()) do
         for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do
             local info = C_Container.GetContainerItemInfo(bag, slot)
             if info and (info.itemID == id or (link and info.hyperlink == link)) then

@@ -57,7 +57,7 @@ read_globals = {
     "InCombatLockdown", "InboxFrame", "IsActionInRange", "IsAutoRepeatAction", "IsCurrentAction",
     "IsInGuild", "IsInInstance", "IsInRaid", "IsKeyDown", "IsModifierKeyDown", "IsPlayerSpell",
     "IsResting", "IsUsableAction", "IsXPUserDisabled", "ItemLocation", "MailFrame",
-    "MerchantFrame", "MinimalSliderWithSteppersMixin", "NUM_BAG_SLOTS", "NUM_CONTAINER_FRAMES",
+    "MerchantFrame", "MinimalSliderWithSteppersMixin", "NUM_BAG_SLOTS", "NUM_REAGENTBAG_SLOTS", "NUM_TOTAL_EQUIPPED_BAG_SLOTS", "NUM_CONTAINER_FRAMES",
     "NumTaxiNodes", "PLAYER_OFFLINE", "PanelTemplates_DeselectTab", "PanelTemplates_SelectTab",
     "PanelTemplates_TabResize", "PawnGetAllScalesEx", "PawnGetItemData",
     "PawnGetSingleValueFromItem", "PawnIsInitialized", "PawnRegisterThirdPartyBag",

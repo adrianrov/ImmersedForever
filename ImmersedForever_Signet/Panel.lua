@@ -1669,6 +1669,63 @@ end
 ---------------------------------------------------------------------------
 -- Docking beside the game's window, opening and closing with it
 ---------------------------------------------------------------------------
+-- The window's portrait (the auctioneer, top left in its gold ring) hangs
+-- down over the top of the window, where our ground covered its lower
+-- half. Ours draws it again over the ground, from the game's own pieces:
+-- the face and the ring, each where the game put it. Read, never changed.
+local face = CreateFrame("Frame", nil, frame)
+face:SetAllPoints()
+face:SetFrameLevel(frame:GetFrameLevel() + 1)
+face:Hide()
+local faceTex = face:CreateTexture(nil, "ARTWORK")
+local ringTex = face:CreateTexture(nil, "OVERLAY")
+local function Region(t, ...)
+    for _, k in ipairs({ ... }) do
+        t = type(t) == "table" and rawget(t, k) or nil
+        if t == nil then return nil end
+    end
+    return type(t) == "table" and t.GetObjectType and t or nil
+end
+local function Copy(dst, src)
+    if not (src and src.IsShown and src:IsShown()) then dst:Hide() return false end
+    dst:ClearAllPoints()
+    dst:SetAllPoints(src)
+    local atlas = src.GetAtlas and src:GetAtlas()
+    if type(atlas) == "string" and atlas ~= "" then dst:SetAtlas(atlas)
+    else
+        local file = src:GetTexture()
+        if not file then dst:Hide() return false end
+        dst:SetTexture(file)
+        dst:SetTexCoord(src:GetTexCoord())
+    end
+    dst:SetVertexColor(src:GetVertexColor())
+    dst:Show()
+    return true
+end
+local function ShowPortrait()
+    local ah = _G.AuctionHouseFrame
+    local ok = ah and pcall(function()
+        local portrait = (ah.GetPortrait and ah:GetPortrait()) or Region(ah, "PortraitContainer", "portrait")
+            or Region(ah, "portrait")
+        local ring = Region(ah, "NineSlice", "TopLeftCorner") or Region(ah, "TopLeftCorner")
+            or Region(ah, "PortraitFrame") or Region(ah, "portraitFrame")
+        if not (portrait and portrait.IsShown and portrait:IsShown()) then error("no portrait") end
+        -- (the auctioneer's face: drawn for the unit when it's a live portrait)
+        faceTex:ClearAllPoints()
+        faceTex:SetAllPoints(portrait)
+        faceTex:SetTexCoord(0, 1, 0, 1)
+        if UnitExists and UnitExists("npc") and SetPortraitTexture then
+            SetPortraitTexture(faceTex, "npc")
+            faceTex:Show()
+        else
+            Copy(faceTex, portrait)
+        end
+        Copy(ringTex, ring)
+    end)
+    face:SetShown(ok and true or false)
+end
+P.ShowPortrait = ShowPortrait
+
 -- Beside the game's window: a window of its own
 local function Dock()
     local ah = _G.AuctionHouseFrame
@@ -1680,6 +1737,7 @@ local function Dock()
     chrome:Show()
     ground:Hide()
     stone:Hide()
+    face:Hide()
     tabsLine:SetPoint("TOPLEFT", PAD, -30)
     tabsLine:SetPoint("TOPRIGHT", -PAD, -30)
     P.anchor = frame
@@ -1836,6 +1894,7 @@ local function MakeTab()
         tabsLine:SetPoint("TOPLEFT", PAD, -8)
         tabsLine:SetPoint("TOPRIGHT", -PAD, -8)
         P.anchor, P.side = ah, "right"
+        ShowPortrait()
     end)
     if not ok then
         IMF.Print("Signet: couldn't add its tab to the auction window (" .. tostring(err) .. "); it opens beside it.")
@@ -1848,6 +1907,7 @@ end
 -- (the pad lent to it while it shows)
 frame:SetScript("OnShow", function()
     Bind(true)
+    if InTabNow and InTabNow() then ShowPortrait() end
     TabSelected(true)
     local tab = Current()
     if tab and tab.Shown then tab.Shown() end
@@ -1957,10 +2017,17 @@ IMF.Command("signet", function(rest)
         for _, line in ipairs(SG.Market.Recent()) do IMF.Print("  " .. line) end
         return
     end
+    if (rest or ""):lower() == "bags" then
+        local list = SG.Sell.Missing()
+        if #list == 0 then return IMF.Print("Signet: everything in your bags is on the Sell list.") end
+        IMF.Print(("Signet: %d bag item%s not on the Sell list:"):format(#list, #list == 1 and "" or "s"))
+        for _, m in ipairs(list) do IMF.Print(("  %s (bag %d, slot %d): %s"):format(m.link or "?", m.bag, m.slot, m.why)) end
+        return
+    end
     if frame:IsShown() then P.Close()
     elseif SG.Market.IsOpen() then P.Open()
     else IMF.Print("Signet opens with the auction house.") end
-end, "/imf signet [debug] - show or hide Signet at the auction house; debug: what it asked and heard")
+end, "/imf signet [debug | bags] - show or hide Signet at the auction house; debug: what it asked and heard; bags: what's not on the Sell list and why")
 
 local m = IMF.Module("SignetPanel")
 function m.Apply()

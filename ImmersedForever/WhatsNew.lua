@@ -11,6 +11,14 @@ local N = {}
 IMF.WhatsNew = N
 
 N.entries = {
+    { version = "Unreleased", notes = {
+        { "Signet sees your reagent bag",
+            "Its Sell list, and Satchel's junk and full bags picks, include what's in the reagent bag. /imf signet bags says why anything else isn't listed." },
+        { "Signet: search by kind of bag",
+            "Buy's Containers opens into Herb Bag, Enchanting Bag and the rest, and results show a Kind column: a bag's slots, armour's type and slot." },
+        { "Signet: the auctioneer's portrait shows again",
+            "Signet's background no longer covers the portrait at the window's top left." },
+    } },
     { version = "1.17.0", notes = {
         { "Satchel: make room when loot won't fit",
             "When your bags are full as you loot, a list of what's least worth keeping opens. A, then A again, destroys the one you pick, and the loot goes into its slot. B closes. Also /imf satchel room, or the quick menu." },

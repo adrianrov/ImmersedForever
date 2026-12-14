@@ -54,10 +54,53 @@ end
 local function ItemData(itemID)
     local get = C_Item and C_Item.GetItemInfo or _G.GetItemInfo
     if not get then return nil end
-    local ok, name, link, quality, _, minLevel, _, _, stack, _, icon = pcall(get, itemID)
+    local ok, name, link, quality, _, minLevel, _, subType, stack, equipLoc, icon, _, classID, subclassID = pcall(get, itemID)
     if not ok or not name then return nil end
-    return { name = name, link = link, quality = quality, level = minLevel or 0, stack = stack or 1, icon = icon }
+    return { name = name, link = link, quality = quality, level = minLevel or 0, stack = stack or 1, icon = icon,
+        subType = subType, equipLoc = equipLoc, classID = classID, subclassID = subclassID }
 end
+
+-- A bag's slots, from its tooltip ("16 Slot Bag"), by item: nil if unknown
+local slotsOf = {}
+local function Slots(itemID)
+    if slotsOf[itemID] ~= nil then return slotsOf[itemID] or nil end
+    local get = C_TooltipInfo and C_TooltipInfo.GetItemByID
+    if not get then return nil end
+    local ok, data = pcall(get, itemID)
+    if not ok or type(data) ~= "table" or type(data.lines) ~= "table" then return nil end
+    local pattern = type(_G.CONTAINER_SLOTS) == "string" and _G.CONTAINER_SLOTS:gsub("%%d", "(%%d+)"):gsub("%%s", ".+")
+        or "(%d+) Slot"
+    for _, l in ipairs(data.lines) do
+        local n = type(l.leftText) == "string" and (l.leftText:match(pattern) or l.leftText:match("(%d+) Slot"))
+        if n then slotsOf[itemID] = tonumber(n) return slotsOf[itemID] end
+    end
+    -- (the tooltip may still be loading: asked again next time while it is)
+    if #data.lines > 1 then slotsOf[itemID] = false end
+    return nil
+end
+T.Slots = Slots
+
+-- What kind of item it is, in a few words: "16-slot Herb Bag", "Leather
+-- Chest", "One-Handed Swords", "Cloth"
+local function Kind(d)
+    if not d then return nil end
+    local sub = type(d.subType) == "string" and d.subType ~= "" and d.subType or nil
+    if d.classID == 1 then
+        local n = d.itemID and Slots(d.itemID)
+        if n then return n .. "-slot " .. (sub or "bag") end
+        return sub
+    end
+    if d.classID == 4 and type(d.equipLoc) == "string" and d.equipLoc ~= "" then
+        local where = _G[d.equipLoc]
+        if type(where) == "string" and where ~= "" then
+            -- (cloth, leather...: with the slot; else the slot alone)
+            if sub and d.subclassID and d.subclassID >= 1 and d.subclassID <= 4 then return sub .. " " .. where end
+            return where
+        end
+    end
+    return sub
+end
+T.Kind = Kind
 
 local function QualityColor(q)
     local c = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q or 1]
@@ -75,10 +118,11 @@ local function Describe(r)
     if r.key and (r.key.itemSuffix or 0) ~= 0 then link = M.KeyLink(r.key) end
     local commodity = info and info.isCommodity
     if commodity == nil and d then commodity = (d.stack or 1) > 1 end
+    if d then d.itemID = id end
     return { key = r.key, itemID = id, name = (info and info.itemName) or (d and d.name),
         icon = (info and info.iconFileID) or (d and d.icon), quality = (info and info.quality) or (d and d.quality),
         level = d and d.level or 0, link = link, commodity = commodity and true or false,
-        price = r.price, available = r.quantity }
+        price = r.price, available = r.quantity, kind = Kind(d) }
 end
 
 ---------------------------------------------------------------------------
@@ -96,6 +140,29 @@ local function Categories()
     return out
 end
 
+-- A category's subcategories: the game's, else (a whole item class, as
+-- Containers is here) one for each of its subclasses: bags for herbs,
+-- for enchanting... Made by us, kept beside the game's (never added to it).
+local made = setmetatable({}, { __mode = "k" })
+local function Subs(cat)
+    if type(cat.subCategories) == "table" and #cat.subCategories > 0 then return cat.subCategories end
+    if made[cat] ~= nil then return made[cat] or nil end
+    local f = type(cat.filters) == "table" and #cat.filters == 1 and cat.filters[1]
+    local info = C_Item and C_Item.GetItemSubClassInfo or _G.GetItemSubClassInfo
+    local out = {}
+    if type(f) == "table" and type(f.classID) == "number" and f.subClassID == nil and f.inventoryType == nil and info then
+        for sub = 0, 31 do
+            local ok, name = pcall(info, f.classID, sub)
+            if ok and type(name) == "string" and name ~= "" then
+                out[#out + 1] = { name = name, filters = { { classID = f.classID, subClassID = sub } } }
+            end
+        end
+    end
+    made[cat] = #out > 1 and out or false
+    return made[cat] or nil
+end
+T.Subs = Subs
+
 -- (a category from its path of indexes: { name, filters })
 local function CategoryAt(path)
     local list, cat, names = Categories(), nil, {}
@@ -103,7 +170,7 @@ local function CategoryAt(path)
         cat = list and list[i]
         if type(cat) ~= "table" then return nil end
         names[#names + 1] = cat.name
-        list = cat.subCategories
+        list = Subs(cat)
     end
     if not cat then return nil end
     return { name = table.concat(names, " > "), filters = cat.filters, path = path }
@@ -252,12 +319,13 @@ local function SearchRows()
                 local p = {}
                 for n, v in ipairs(path) do p[n] = v end
                 p[#p + 1] = i
-                local subs = type(cat.subCategories) == "table" and #cat.subCategories > 0
+                local children = Subs(cat)
+                local subs = children ~= nil
                 local opened = subs and open[PathKey(p)]
                 rows[#rows + 1] = { kind = "option", id = "cat" .. PathKey(p),
                     text = string.rep("      ", depth) .. (subs and (opened and "- " or "+ ") or "") .. cat.name,
                     right = "Search", act = "category", path = p, subs = subs, opened = opened }
-                if opened then Add(cat.subCategories, p, depth + 1) end
+                if opened then Add(children, p, depth + 1) end
             end
         end
     end
@@ -280,8 +348,8 @@ local function ResultRows()
             kind = "item", id = "r" .. M.KeyString(c.key), text = c.name or ("Loading item " .. tostring(c.itemID) .. "..."),
             color = QualityColor(c.quality), icon = c.icon, link = c.link, cand = c, dim = over,
             cols = { level = (c.level or 0) > 0 and tostring(c.level) or "-", available = tostring(c.available or "?"),
-                price = SG.Money(c.price) },
-            colColors = { price = over and { 1, 0.45, 0.4 } or { 0.9, 0.9, 0.9 } },
+                price = SG.Money(c.price), kind = c.kind or "" },
+            colColors = { price = over and { 1, 0.45, 0.4 } or { 0.9, 0.9, 0.9 }, kind = GREY },
             right = SG.Money(c.price), sub = c.commodity and "commodity" or nil,
         }
     end
@@ -372,6 +440,7 @@ function T.Columns()
     if view == "results" then
         return {
             { key = "name", title = "Item" },
+            { key = "kind", title = "Kind", width = 150, narrow = 110, justify = "LEFT" },
             { key = "level", title = "Level", width = 46 },
             { key = "available", title = "For sale", shortTitle = "Qty", width = 70, narrow = 44 },
             { key = "price", title = "Lowest price", shortTitle = "Price", width = 110, narrow = 96 },

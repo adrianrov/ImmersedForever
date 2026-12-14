@@ -154,7 +154,7 @@ end
 -- Every bag entry that passes filter(e)
 function J.Bags(filter)
     local out = {}
-    for bag = 0, (NUM_BAG_SLOTS or 4) do
+    for _, bag in ipairs(IMF.BagIDs()) do
         for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do
             local e = J.Judge(bag, slot)
             if e and (not filter or filter(e)) then out[#out + 1] = e end
