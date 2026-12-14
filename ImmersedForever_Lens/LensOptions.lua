@@ -115,7 +115,11 @@ function IMF.Lens.Options(root, rootLayout)
     Dropdown(cat, "party", "debuffs", "Debuffs beside the frame", { { "dispel", "Ones you can dispel" },
         { "all", "All" }, { "none", "None" } })
     Checkbox(cat, "party", "inRaid", "Keep them in a raid", "Off: in a raid the game's raid frames take over.")
+    Checkbox(cat, "party", "targetGlow", "Mark your target", "The member you target gets a gold diamond and a band behind their lines.")
+    Dropdown(cat, "party", "targetColor", "Target mark colour", Colors("party", "targetColor"))
     Checkbox(cat, "party", "hideGame", "Hide the game's party frames")
+    Checkbox(cat, "party", "gameMenu", "The game's party menu", "The tab on the screen's left edge in a group (markers, ready check, roles). Off: only the quick menu's party rows.")
+    Checkbox(cat, "party", "partyMenu", "Party rows in the quick menu", "In a group, L3 + R3: ready check, a marker on your target, your role, make it a raid, leave.")
     Position(cat, layout, "party")
 
     -- Banners and notices
@@ -310,6 +314,11 @@ function IMF.Lens.Options(root, rootLayout)
     Checkbox(cat, "player", "heartbeat", "Heartbeat on low health", "A soft red glow pulses behind the portrait under 30% health.")
     Checkbox(cat, "player", "zzz", "Drifting z's while resting")
     Header(layout, "Look")
+    Dropdown(cat, "player", "plate", "Backing", { { "band", "Band (dark, fading out, gold rules)" },
+        { "box", "Box (dark, thin gold edge)" }, { "none", "None" } },
+        "A dark plate behind the lines and their words, so they read over any ground.")
+    Slider(cat, "player", "plateAlpha", "Backing darkness", 0.2, 1, 0.05, nil, 2)
+    Slider(cat, "player", "numberSize", "Number size", 9, 20, 1, "Health; power and experience a point smaller.")
     Slider(cat, "player", "width", "Width", 160, 600, 10)
     Dropdown(cat, "player", "font", "Font", function()
         local list = {}
