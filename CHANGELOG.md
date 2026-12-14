@@ -4,6 +4,7 @@ From 1.0.0 the whole suite (the core and every component) has one version and on
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
 ## Unreleased
+- **A backing for the player frame (Lens).** Your health, power and experience lines and their numbers now sit on a dark band that fades out at its free ends, with a thin gold rule over and under it (the look of the banners and Sextant's zone band), so they read over any ground. Under Player and pet > Look: **Backing** (Band, Box: a dark box in a thin gold edge, or None), **Backing darkness**, and **Number size** (13 to start, was 11; power and experience a point smaller). The target frame gets the same once this one looks right.
 - **Sextant: coordinates on the left, the clock on the right.** The row under the map is turned round: your coordinates start it, and the sun or moon and the clock end it at the right edge. The **24-hour clock** setting (Zone, clock and coordinates page) now says what each choice shows: on 15:45, off 3:45 PM.
 
 ## 1.17.0

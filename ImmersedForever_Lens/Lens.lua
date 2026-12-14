@@ -79,6 +79,9 @@ IMF.RegisterDefaults({
         debuffAxis = "horizontal", debuffGrowX = "auto", debuffGrowY = "auto", auraSpacing = 3, auraPerLine = 8,
         hpPctPos = "numbers",
         castInFrame = true, heartbeat = true, zzz = true, bubbles = true,
+        -- the backing behind the lines and their words: "band", "box", "none";
+        -- how dark it is; the numbers' size (power and experience a point less)
+        plate = "band", plateAlpha = 0.6, numberSize = 13,
     },
     party = {
         enabled = true, x = 0, y = 0, placed = false, scale = 1.25, width = 190, portrait = "left",

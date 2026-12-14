@@ -12,6 +12,8 @@ IMF.WhatsNew = N
 
 N.entries = {
     { version = "Unreleased", notes = {
+        { "Lens: a backing for your player frame",
+            "Your lines and numbers sit on a dark band with a gold rule over and under it, and the numbers are bigger. Player and pet > Look: Backing (Band, Box or None), its darkness and the number size." },
         { "Sextant: coordinates left, clock right",
             "The row under the map now has your coordinates on the left and the day or night and the clock on the right. For a 12-hour or 24-hour clock: Settings > Sextant > Zone, clock and coordinates > 24-hour clock." },
     } },

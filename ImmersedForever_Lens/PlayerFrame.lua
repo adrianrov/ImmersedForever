@@ -102,6 +102,97 @@ local function Diamond(parent, size)
 end
 
 ---------------------------------------------------------------------------
+-- The backing: a dark plate behind the lines and their words, so they read
+-- over any ground. "band" is the banners' and Sextant's look (dark, fading
+-- out at the free ends, a gold rule over and under it); "box" a dark box in
+-- a thin gold edge; "none" nothing. Drawn on the block's own frame, under
+-- the lines and the words; the diamond sits over it.
+---------------------------------------------------------------------------
+local FADE = 36          -- (how far the band runs past the lines, fading)
+local BOX_PAD = 8
+local Plate = {}
+Plate.__index = Plate
+
+local function Gradient(t, r, g, b, a, fromA, toA)
+    if not pcall(t.SetGradient, t, "HORIZONTAL", CreateColor(r, g, b, a * fromA), CreateColor(r, g, b, a * toA)) then
+        t:SetVertexColor(r, g, b, a * 0.5)
+    end
+end
+
+function Plate.New(parent)
+    local p = setmetatable({ parent = parent, fill = {}, rules = {}, edges = {} }, Plate)
+    local function Tex(sub)
+        local t = parent:CreateTexture(nil, "BACKGROUND", nil, sub)
+        t:SetTexture(IMF.WHITE)
+        t:Hide()
+        return t
+    end
+    for i = 1, 3 do p.fill[i] = Tex(-8) end
+    for i = 1, 6 do p.rules[i] = Tex(-6) end   -- (over: 1-3, under: 4-6)
+    for i = 1, 4 do p.edges[i] = Tex(-6) end
+    return p
+end
+
+function Plate:Hide()
+    for _, list in ipairs({ self.fill, self.rules, self.edges }) do
+        for _, t in ipairs(list) do t:Hide() end
+    end
+end
+
+-- (one strip from x1 to x2 at y (down from the top), h high, in three
+-- pieces: a fade in where fadeL, the middle, a fade out where fadeR)
+local function Strip(parent, list, first, x1, x2, y, h, fl, fr, c, a)
+    local pieces = { { x1, x1 + fl, 0, 1 }, { x1 + fl, x2 - fr, 1, 1 }, { x2 - fr, x2, 1, 0 } }
+    for i, piece in ipairs(pieces) do
+        local t = list[first + i - 1]
+        local w = piece[2] - piece[1]
+        if w <= 0.5 then t:Hide() else
+            t:ClearAllPoints()
+            t:SetPoint("TOPLEFT", parent, "TOPLEFT", piece[1], y)
+            t:SetSize(w, h)
+            t:SetVertexColor(c[1], c[2], c[3], a)
+            if piece[3] ~= piece[4] then Gradient(t, c[1], c[2], c[3], a, piece[3], piece[4]) end
+            t:Show()
+        end
+    end
+end
+
+-- x1 / x2: the lines' ends; fadeL / fadeR: whether that end is free (no
+-- diamond there) and fades; top / bottom: down from the block's top
+function Plate:Place(style, alpha, x1, x2, top, bottom, fadeL, fadeR)
+    self:Hide()
+    if style ~= "band" and style ~= "box" then return end
+    local h = bottom - top
+    local dark = { 0.02, 0.02, 0.03 }
+    if style == "band" then
+        x1, x2 = x1 - (fadeL and FADE or 0), x2 + (fadeR and FADE or 0)
+        Strip(self.parent, self.fill, 1, x1, x2, -top, h, fadeL and FADE or 0, fadeR and FADE or 0, dark, alpha)
+        -- (the rules fade at both ends: at the diamond's end they come out
+        -- from under it)
+        local fl, fr = fadeL and FADE or 24, fadeR and FADE or 24
+        Strip(self.parent, self.rules, 1, x1, x2, -top, 1.5, fl, fr, GOLD, 0.9)
+        Strip(self.parent, self.rules, 4, x1, x2, -bottom + 1.5, 1.5, fl, fr, GOLD, 0.9)
+        return
+    end
+    x1, x2 = x1 - (fadeL and BOX_PAD or 0), x2 + (fadeR and BOX_PAD or 0)
+    local face = { 0.06, 0.05, 0.04 }
+    Strip(self.parent, self.fill, 1, x1, x2, -top, h, 0, 0, face, alpha)
+    local e, edge = self.edges, { GOLD[1] * 0.75, GOLD[2] * 0.75, GOLD[3] * 0.75 }
+    local function Edge(t, x, y, w, hh)
+        t:ClearAllPoints()
+        t:SetPoint("TOPLEFT", self.parent, "TOPLEFT", x, y)
+        t:SetSize(w, hh)
+        t:SetVertexColor(edge[1], edge[2], edge[3], 0.9)
+        t:Show()
+    end
+    Edge(e[1], x1, -top, x2 - x1, 1)
+    Edge(e[2], x1, -bottom + 1, x2 - x1, 1)
+    Edge(e[3], x1, -top, 1, h)
+    Edge(e[4], x2 - 1, -top, 1, h)
+end
+IMF.UnitPlate = Plate
+
+---------------------------------------------------------------------------
 -- A block: one unit's diamond and lines, laid out for a side
 ---------------------------------------------------------------------------
 local Block = {}
@@ -126,6 +217,7 @@ function Block.New(parent, tileSize, opts)
             h.holder:Hide()
         end
     end
+    if opts.plate then b.plate = Plate.New(b.root) end
     b.tile = Diamond(b.root, tileSize)
     b.tile:SetPoint("CENTER", b.axis, "CENTER")
     b.tile:SetFrameLevel(b.health[1].bar:GetFrameLevel() + 4)
@@ -185,7 +277,8 @@ end
 -- Lays the block out; `top` is the room over the diamond (auras, the icon)
 function Block:Layout(side, W, s, top)
     local key = table.concat({ side, W, tostring(s.font), tostring(s.outline), tostring(s.showPower),
-        tostring(s.showXP), tostring(s.namePos), top or 0 }, "|")
+        tostring(s.showXP), tostring(s.namePos), top or 0, tostring(s.showName), tostring(s.plate),
+        tostring(s.plateAlpha), tostring(s.numberSize) }, "|")
     if self.key == key then return end
     self.key = key
     local a = self.across
@@ -201,8 +294,12 @@ function Block:Layout(side, W, s, top)
     if self.xp then LayLine(self, self.xp, side, W, showPower and self.power or self.health, 2) end
     if self.cast then LayLine(self, self.cast, side, W, self.health, 3, true) end
     local file, outline = IMF.FontFile(s.font), s.outline or ""
-    for _, fs in ipairs({ self.hpNum, self.hpPct }) do IMF.SetFont(fs, file, 11, "OUTLINE") end
-    for _, fs in ipairs({ self.ppNum, self.extra }) do IMF.SetFont(fs, file, 10, "OUTLINE") end
+    -- (the numbers' size: the setting where there is one, the power and
+    -- experience a point smaller)
+    local hs = math.max(9, math.min(20, s.numberSize or 11))
+    local ps = hs - 1
+    for _, fs in ipairs({ self.hpNum, self.hpPct }) do IMF.SetFont(fs, file, hs, "OUTLINE") end
+    for _, fs in ipairs({ self.ppNum, self.extra }) do IMF.SetFont(fs, file, ps, "OUTLINE") end
     IMF.SetFont(self.name, file, self.opts.nameSize or 12, outline)
     -- the numbers near the diamond (or the left end), the percent at the far end
     local under = -(lh / 2 + 3 + (showPower and (self.opts.powerH or 2) + 2 or 0) + (showXP and 4 or 0))
@@ -245,7 +342,26 @@ function Block:Layout(side, W, s, top)
         if side == "left" then At(self.name, "BOTTOMLEFT", r, lh / 2 + 6, "LEFT")
         else At(self.name, "BOTTOMRIGHT", -r, lh / 2 + 6, "RIGHT") end
     end
-    self.height = top + a / 2 + math.max(a / 2 + 12, -under + 26) + (bottom and nameH or 0)
+    self.height = top + a / 2 + math.max(a / 2 + 12, -under + hs + ps + 5) + (bottom and nameH or 0)
+    if self.plate then
+        -- (from over the health line, and the name when it's over it at a
+        -- side, to under the words; down from the block's top)
+        local axisY = top + a / 2
+        local named = (s.showName or self.opts.pet) and true or false
+        local plateTop = axisY - lh / 2 - 7
+        if named and not bottom and side ~= "center" then plateTop = plateTop - nameH end
+        local plateBottom = axisY - under + hs + ps + 6
+        if named and bottom then
+            if side == "center" then plateBottom = math.max(plateBottom, axisY + a / 2 + 12 + nameH)
+            else plateBottom = plateBottom + nameH + 3 end
+        end
+        plateBottom = plateBottom + 4
+        local x1 = side == "left" and a / 2 or 0
+        local x2 = side == "right" and (W - a / 2) or W
+        self.plate:Place(s.plate or "band", math.max(0, math.min(1, s.plateAlpha or 0.6)), x1, x2,
+            plateTop, plateBottom, side ~= "left", side ~= "right")
+        self.height = math.max(self.height, plateBottom)
+    end
     -- (its real size: anchored by a right edge, a block 10 wide drew itself
     -- over whatever was to its right)
     self.root:SetSize(W, self.height)
@@ -406,7 +522,8 @@ end
 -- (for the party frames: the same pieces)
 IMF.UnitBlock = Block
 
-local you = Block.New(frame, 30, { lineH = 5, powerH = 3, xp = true, level = true, nameSize = 13, cast = true })
+local you = Block.New(frame, 30, { lineH = 5, powerH = 3, xp = true, level = true, nameSize = 13, cast = true,
+    plate = true })
 local pet = Block.New(frame, 20, { lineH = 3, powerH = 2, nameSize = 11, pet = true, top = 14 })
 
 IMF.Movable(frame, "player", "You")
