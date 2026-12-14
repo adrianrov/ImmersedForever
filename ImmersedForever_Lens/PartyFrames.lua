@@ -11,6 +11,8 @@
 --     set on them, the ready check's answer, phased, a summon coming or a
 --     resurrection on its way
 --   * pulling a monster's attention: the rim red
+--   * your target among them: a gold diamond round the portrait, a band
+--     behind the lines (the game's white outline is hidden with its frames)
 --   * the debuffs you can dispel (or all, or none), beside the frame
 -- Each member is a secure unit button (a click targets, a right click opens
 -- the unit's menu), shown and hidden by the game's own unit watch, so it
@@ -77,6 +79,31 @@ local function Member(unit, petUnit, index)
     m.mark = Icon(tile, 14)
     m.mark:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
     m.mark:SetPoint("BOTTOM", tile, "TOP", 0, a * 0.18)
+    -- (your target among them: a gold diamond around the portrait and a
+    -- soft band behind the lines, in place of the game's white outline)
+    m.picked = CreateFrame("Frame", nil, b)
+    m.picked:SetAllPoints()
+    m.picked:SetFrameLevel(math.max(0, b:GetFrameLevel()))
+    m.picked.band = m.picked:CreateTexture(nil, "BACKGROUND", nil, -1)
+    m.picked.band:SetTexture(IMF.WHITE)
+    m.picked.band:SetAllPoints()
+    m.picked.top = m.picked:CreateTexture(nil, "BACKGROUND", nil, 0)
+    m.picked.top:SetTexture(IMF.WHITE)
+    m.picked.top:SetPoint("TOPLEFT")
+    m.picked.top:SetPoint("TOPRIGHT")
+    m.picked.top:SetHeight(1)
+    m.picked.bottom = m.picked:CreateTexture(nil, "BACKGROUND", nil, 0)
+    m.picked.bottom:SetTexture(IMF.WHITE)
+    m.picked.bottom:SetPoint("BOTTOMLEFT")
+    m.picked.bottom:SetPoint("BOTTOMRIGHT")
+    m.picked.bottom:SetHeight(1)
+    m.picked.ring = tile:CreateTexture(nil, "BACKGROUND", nil, -3)
+    m.picked.ring:SetTexture(IMF.DIAMOND)
+    m.picked.ring:SetPoint("CENTER")
+    m.picked.ring:SetSize(TILE * 1.75, TILE * 1.75)
+    m.picked.ring:SetBlendMode("ADD")
+    m.picked:SetAlpha(0)
+    m.picked.ring:SetAlpha(0)
     m.status = Icon(tile, 20)
     m.status:SetPoint("CENTER")
     m.ready = Icon(tile, 20)
@@ -291,6 +318,31 @@ local function Range(m, unit, s)
     root:SetAlpha((checked and not inRange) and 0.45 or 1)
 end
 
+-- (your target: the answer can be secret, so it goes to the alpha as it is)
+local function Picked(m, unit, s)
+    local p = m.picked
+    local on = s.targetGlow
+    if on and preview then on = members[2] == m end
+    local r, g, b = IMF.Color(s.targetColor, "gold")
+    p.band:SetVertexColor(r, g, b, 0.16)
+    p.top:SetVertexColor(r, g, b, 0.7)
+    p.bottom:SetVertexColor(r, g, b, 0.7)
+    p.ring:SetVertexColor(r, g, b, 1)
+    if not on then p:SetAlpha(0) p.ring:SetAlpha(0) return end
+    if preview then p:SetAlpha(1) p.ring:SetAlpha(1) return end
+    local ok, same = pcall(UnitIsUnit, unit, "target")
+    if not ok then p:SetAlpha(0) p.ring:SetAlpha(0) return end
+    if Secret(same) then
+        if p.SetAlphaFromBoolean and Try(p.SetAlphaFromBoolean, p, same, 1, 0)
+            and Try(p.ring.SetAlphaFromBoolean, p.ring, same, 1, 0) then return end
+        p:SetAlpha(0) p.ring:SetAlpha(0)
+        return
+    end
+    p:SetAlpha(same and 1 or 0)
+    p.ring:SetAlpha(same and 1 or 0)
+end
+PF.Picked = Picked
+
 local function RefreshMember(m, s, shape, i)
     local unit = preview and "player" or m.unit
     if not m.button:IsVisible() then return end
@@ -316,6 +368,7 @@ local function RefreshMember(m, s, shape, i)
     end
     m.beat:Update(unit, s.lowHealth)
     Tint(m, unit, s.lowHealth)
+    Picked(m, unit, s)
     Icons(m, unit, s)
     -- debuffs: the ones you can dispel, all, or none
     IMF.AuraShow(m.debuffs, s.debuffs == "dispel" and unit or nil)
@@ -352,28 +405,117 @@ end)
 ---------------------------------------------------------------------------
 local GAME_PARTY = { "PartyFrame", "CompactPartyFrame", "PartyMemberFrame1", "PartyMemberFrame2", "PartyMemberFrame3",
     "PartyMemberFrame4" }
--- The raid frames' manager (the tab on the screen's left edge, its toggle in
--- its middle) and their container show as soon as you're in a party, even
--- with raid-style party frames off: drawn at 0 with the party frames, but
--- only while you're not in a raid (ours don't draw a raid, and the manager
--- holds the raid's markers and ready check).
-local GAME_RAID = { "CompactRaidFrameManager", "CompactRaidFrameContainer" }
+-- The raid frames' manager (the tab on the screen's left edge, the game's
+-- party menu: markers, ready check, everyone's role) shows as soon as you're
+-- in a party. It stays unless "The game's party menu" is turned off (the
+-- quick menu has a Party page of our own). Their container (raid-style party
+-- frames) is drawn at 0 with the party frames while you're not in a raid.
+local GAME_MENU = { "CompactRaidFrameManager" }
+local GAME_RAID = { "CompactRaidFrameContainer" }
+
+-- What the game's raid-style frames still draw when they're at 0: the white
+-- outline round the one you target (it sat over the chat). Ours shows it.
+local compact = {}       -- every raid-style unit frame seen
+local function Hiding()
+    local s = IMF.DB("party")
+    local inRaid = IsInRaid and IsInRaid() or false
+    return (s.enabled and s.hideGame and not inRaid) and true or false
+end
+local function Outline(f, hide)
+    local h = type(f) == "table" and f.selectionHighlight
+    if type(h) == "table" and h.SetAlpha then pcall(h.SetAlpha, h, hide and 0 or 1) end
+end
+local function Collect()
+    for _, prefix in ipairs({ "CompactPartyFrameMember", "CompactRaidFrame" }) do
+        for i = 1, 40 do
+            local f = _G[prefix .. i]
+            if f then compact[f] = true end
+        end
+    end
+    local each = EnumerateFrames
+    if type(each) ~= "function" then return end
+    pcall(function()
+        local f = each()
+        local n = 0
+        while f and n < 20000 do
+            n = n + 1
+            if type(f) == "table" and rawget(f, "selectionHighlight") then compact[f] = true end
+            f = each(f)
+        end
+    end)
+end
+function PF.Outlines()
+    local hide = Hiding()
+    for f in pairs(compact) do Outline(f, hide) end
+end
+local hooked = false
+local function Hook()
+    if hooked or type(hooksecurefunc) ~= "function" then return end
+    if type(_G.CompactUnitFrame_UpdateSelectionHighlight) ~= "function" then return end
+    hooked = true
+    hooksecurefunc("CompactUnitFrame_UpdateSelectionHighlight", function(f)
+        compact[f] = true
+        Outline(f, Hiding())
+    end)
+end
 
 local function HideRaidBits()
     local s = IMF.DB("party")
-    local inRaid = IsInRaid and IsInRaid() or false
-    local hide = (s.enabled and s.hideGame and not inRaid) and true or false
+    local hide = Hiding()
     for _, n in ipairs(GAME_RAID) do
         local f = _G[n]
         if f then IMF.FadeFor(f, "party", hide) end
     end
+    for _, n in ipairs(GAME_MENU) do
+        local f = _G[n]
+        if f then IMF.FadeFor(f, "party", (hide and not s.gameMenu) and true or false) end
+    end
+    Hook()
+    Collect()
+    PF.Outlines()
 end
 
 -- (fading isn't protected, so this follows the group in a fight too)
 local roster = CreateFrame("Frame")
 roster:RegisterEvent("GROUP_ROSTER_UPDATE")
 roster:RegisterEvent("PLAYER_ENTERING_WORLD")
-roster:SetScript("OnEvent", function() guard(HideRaidBits) end)
+roster:RegisterEvent("PLAYER_TARGET_CHANGED")
+roster:SetScript("OnEvent", function(_, event)
+    if event == "PLAYER_TARGET_CHANGED" then guard(PF.Outlines) else guard(HideRaidBits) end
+end)
+
+-- /imf party probe (and the report): the game's party pieces, what shows
+function PF.Probe(say)
+    say = say or IMF.Print
+    local s = IMF.DB("party")
+    say(("ours on %s, hide the game's %s, game's menu %s, in a raid %s"):format(tostring(s.enabled),
+        tostring(s.hideGame), tostring(s.gameMenu), tostring(IsInRaid and IsInRaid() or false)))
+    for _, n in ipairs({ "CompactRaidFrameManager", "CompactRaidFrameContainer", "CompactPartyFrame", "PartyFrame" }) do
+        local f = _G[n]
+        if f then
+            local ok, shown, alpha = pcall(function() return f:IsVisible(), f:GetEffectiveAlpha() end)
+            say(("  %s: shown %s, alpha %s"):format(n, ok and tostring(shown) or "?", ok and tostring(alpha) or "?"))
+        else
+            say(("  %s: none"):format(n))
+        end
+    end
+    Collect()
+    local count = 0
+    for f in pairs(compact) do
+        local h = f.selectionHighlight
+        local ok, line = pcall(function()
+            local name = f.GetName and f:GetName() or "?"
+            local parent = f.GetParent and f:GetParent()
+            local pname = parent and parent.GetName and parent:GetName() or "?"
+            return ("  %s (in %s) unit %s, outline shown %s, its alpha %s"):format(tostring(name), tostring(pname),
+                tostring(f.unit), tostring(h and h:IsVisible()), tostring(h and h:GetEffectiveAlpha()))
+        end)
+        count = count + 1
+        if count <= 12 then say(ok and line or "  (one unreadable)") end
+    end
+    say(("  %d raid-style frames"):format(count))
+end
+if IMF.ReportPart then IMF.ReportPart("Party probe", function(say) PF.Probe(say) end) end
 
 -- The default place: the screen's top left
 local function DefaultPlace(s)
@@ -413,4 +555,89 @@ function PF.Preview()
     end
     Layout()
     IMF.Print(preview and "party preview on (/imf party again to end it)." or "party preview off.")
+end
+
+---------------------------------------------------------------------------
+-- The party menu, ours: rows in the quick menu (L3 + R3) while in a group
+---------------------------------------------------------------------------
+local MARKS = { "None", "Star", "Circle", "Diamond", "Triangle", "Moon", "Square", "Cross", "Skull" }
+local ROLES = { { "NONE", "None" }, { "TANK", "Tank" }, { "HEALER", "Healer" }, { "DAMAGER", "Damage" } }
+
+local function Call(fn, ...)
+    if type(fn) ~= "function" then return nil end
+    local ok, v = pcall(fn, ...)
+    if ok and not Secret(v) then return v end
+end
+local function Grouped()
+    return IMF.DB("party").partyMenu and Call(IsInGroup) and true or false
+end
+local function Leads()
+    return Call(UnitIsGroupLeader, "player") or Call(UnitIsGroupAssistant, "player") or false
+end
+PF.MARKS, PF.ROLES = MARKS, ROLES
+
+-- the marker on your target, one step along (left: back)
+function PF.NextMark(dir)
+    if not Call(UnitExists, "target") then return false end
+    local now = Call(GetRaidTargetIndex, "target")
+    now = type(now) == "number" and now or 0
+    local i = (now + (dir or 1)) % 9
+    if SetRaidTarget then pcall(SetRaidTarget, "target", i) end
+    return i
+end
+
+function PF.NextRole(dir)
+    local now = Call(UnitGroupRolesAssigned, "player") or "NONE"
+    local i = 1
+    for n, r in ipairs(ROLES) do if r[1] == now then i = n end end
+    local role = ROLES[(i - 1 + (dir or 1)) % #ROLES + 1][1]
+    if UnitSetRole then pcall(UnitSetRole, "player", role) end
+    return role
+end
+
+-- leaving takes two presses, the second within a few seconds
+local leaveArmed = 0
+function PF.Leave(now)
+    now = now or (GetTime and GetTime()) or 0
+    if now - leaveArmed > 4 then leaveArmed = now return false end
+    leaveArmed = 0
+    local leave = (C_PartyInfo and C_PartyInfo.LeaveParty) or LeaveParty
+    if leave then pcall(leave) end
+    return true
+end
+
+if IMF.QuickAction then
+    IMF.QuickAction({ key = "partyReady", order = 30, label = "Party: ready check", close = true,
+        shown = function() return Grouped() and Leads() end,
+        run = function() if DoReadyCheck then pcall(DoReadyCheck) end end })
+    IMF.QuickAction({ key = "partyMark", order = 31, label = "Party: marker on your target",
+        shown = function() return Grouped() and Call(UnitExists, "target") and true or false end,
+        state = function()
+            local i = Call(GetRaidTargetIndex, "target")
+            return MARKS[(type(i) == "number" and i or 0) + 1]
+        end,
+        run = function(dir) PF.NextMark(dir == -1 and -1 or 1) end })
+    IMF.QuickAction({ key = "partyRole", order = 32, label = "Party: your role",
+        shown = Grouped,
+        state = function()
+            local now = Call(UnitGroupRolesAssigned, "player") or "NONE"
+            for _, r in ipairs(ROLES) do if r[1] == now then return r[2] end end
+            return now
+        end,
+        run = function(dir) PF.NextRole(dir == -1 and -1 or 1) end })
+    IMF.QuickAction({ key = "partyRaid", order = 33, label = "Party: make it a raid", close = true,
+        shown = function() return Grouped() and not Call(IsInRaid) and Call(UnitIsGroupLeader, "player") and true or false end,
+        run = function()
+            local convert = (C_PartyInfo and C_PartyInfo.ConvertToRaid) or ConvertToRaid
+            if convert then pcall(convert) end
+        end })
+    IMF.QuickAction({ key = "partyLeave", order = 34, label = "Party: leave",
+        shown = Grouped,
+        state = function()
+            local now = (GetTime and GetTime()) or 0
+            return (now - leaveArmed <= 4) and "Press again" or ""
+        end,
+        run = function()
+            if PF.Leave() and IMF.Quick then IMF.Quick.Close() end
+        end })
 end

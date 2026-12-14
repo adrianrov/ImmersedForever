@@ -11,6 +11,12 @@ local N = {}
 IMF.WhatsNew = N
 
 N.entries = {
+    { version = "Unreleased", notes = {
+        { "Lens: the party menu is back",
+            "The game's party tab on the left edge shows again in a group. The quick menu (L3 + R3) also has party rows: ready check, a marker on your target, your role, make it a raid, leave." },
+        { "Lens: your target is marked on the party frames",
+            "A gold diamond round the portrait and a soft band behind the bars, in place of the game's white rectangle that sat over the chat." },
+    } },
     { version = "1.17.0", notes = {
         { "Satchel: make room when loot won't fit",
             "When your bags are full as you loot, a list of what's least worth keeping opens. A, then A again, destroys the one you pick, and the loot goes into its slot. B closes. Also /imf satchel room, or the quick menu." },

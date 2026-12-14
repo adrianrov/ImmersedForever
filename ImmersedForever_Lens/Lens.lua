@@ -86,6 +86,7 @@ IMF.RegisterDefaults({
         showPower = true, healthNumbers = false, healthPercent = true, nameFormat = "first",
         font = "friz", outline = "", lowHealth = true, rangeFade = true, roles = true,
         debuffs = "dispel", inRaid = false, hideGame = true,
+        targetGlow = true, targetColor = "gold", gameMenu = true, partyMenu = true,
     },
     notices = {
         enabled = true, x = 0, y = 0, placed = false, scale = 1.0, buffs = true, debuffs = true,
@@ -393,9 +394,11 @@ IMF.Command({ "tracker", "notices" }, function()
     if IMF.Notices and IMF.Notices.Demo then IMF.Notices.Demo() end
     if IMF.Tracker and IMF.Tracker.Demo then IMF.Tracker.Demo() end
 end, "/imf tracker - a buff notice and spell alerts, to see them")
-IMF.Command("party", function()
-    if IMF.PartyFrames and IMF.PartyFrames.Preview then IMF.PartyFrames.Preview() end
-end, "/imf party - preview the party frames (you in every place)")
+IMF.Command("party", function(rest)
+    if not IMF.PartyFrames then return end
+    if rest and rest:match("probe") then IMF.PartyFrames.Probe() return end
+    IMF.PartyFrames.Preview()
+end, "/imf party - preview the party frames (you in every place); /imf party probe - the game's party pieces")
 IMF.Command("arrow", function()
     if IMF.QuestArrow and IMF.QuestArrow.Probe then IMF.QuestArrow.Probe() end
 end, "/imf arrow - where the arrow points and why")
