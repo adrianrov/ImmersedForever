@@ -11,6 +11,10 @@ local N = {}
 IMF.WhatsNew = N
 
 N.entries = {
+    { version = "Unreleased", notes = {
+        { "Sextant: coordinates left, clock right",
+            "The row under the map now has your coordinates on the left and the day or night and the clock on the right. For a 12-hour or 24-hour clock: Settings > Sextant > Zone, clock and coordinates > 24-hour clock." },
+    } },
     { version = "1.17.0", notes = {
         { "Satchel: make room when loot won't fit",
             "When your bags are full as you loot, a list of what's least worth keeping opens. A, then A again, destroys the one you pick, and the loot goes into its slot. B closes. Also /imf satchel room, or the quick menu." },
