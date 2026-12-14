@@ -115,7 +115,11 @@ function IMF.Lens.Options(root, rootLayout)
     Dropdown(cat, "party", "debuffs", "Debuffs beside the frame", { { "dispel", "Ones you can dispel" },
         { "all", "All" }, { "none", "None" } })
     Checkbox(cat, "party", "inRaid", "Keep them in a raid", "Off: in a raid the game's raid frames take over.")
+    Checkbox(cat, "party", "targetGlow", "Mark your target", "The member you target gets a gold diamond and a band behind their lines.")
+    Dropdown(cat, "party", "targetColor", "Target mark colour", Colors("party", "targetColor"))
     Checkbox(cat, "party", "hideGame", "Hide the game's party frames")
+    Checkbox(cat, "party", "gameMenu", "The game's party menu", "The tab on the screen's left edge in a group (markers, ready check, roles). Off: only the quick menu's party rows.")
+    Checkbox(cat, "party", "partyMenu", "Party rows in the quick menu", "In a group, L3 + R3: ready check, a marker on your target, your role, make it a raid, leave.")
     Position(cat, layout, "party")
 
     -- Banners and notices
