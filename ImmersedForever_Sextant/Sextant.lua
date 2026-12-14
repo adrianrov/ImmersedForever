@@ -145,8 +145,8 @@ function X.ZoneColor(pvp)
     return ZONE_COLORS[pvp] or ZONE_DEFAULT
 end
 
--- The clock's row is always one line: the day or night, the clock, the
--- coordinates at the far end. Its padding and gaps (edge 6, icon 4, between
+-- The clock's row is always one line: the coordinates, then the day or
+-- night and the clock at the far end. Its padding and gaps (edge 6, icon 4, between
 -- the clock and the coordinates 12, edge 6)
 local FOOT_FIXED = 28
 function X.FootFits(clockW, coordsW, width, icon)
@@ -328,7 +328,7 @@ foot.measure:SetAlpha(0)
 local clock = CreateFrame("Button", nil, foot)
 clock:SetSize(120, 28)
 clock.text = IMF.Text(clock, IMF.FONT, 24, "OUTLINE")
-clock.text:SetPoint("LEFT")
+clock.text:SetPoint("RIGHT")
 clock:RegisterForClicks("AnyUp")
 clock:SetScript("OnClick", function()
     if _G.ToggleTimeManager then _G.ToggleTimeManager()
@@ -588,9 +588,10 @@ local function LayoutFoot()
     foot.sky:ClearAllPoints()
     clock:ClearAllPoints()
     foot.coords:ClearAllPoints()
-    foot.sky:SetPoint("LEFT", foot, "LEFT", 6, 0)
-    clock:SetPoint("LEFT", foot, "LEFT", 6 + (icon > 0 and icon + 4 or 0), 0)
-    foot.coords:SetPoint("RIGHT", foot, "RIGHT", -6, 0)
+    -- (the coordinates on the left, the day or night and the clock on the right)
+    foot.coords:SetPoint("LEFT", foot, "LEFT", 6, 0)
+    clock:SetPoint("RIGHT", foot, "RIGHT", -6, 0)
+    foot.sky:SetPoint("RIGHT", clock, "LEFT", -4, 0)
     clock:SetWidth(math.max(40, cw + 4))
     clock:SetHeight((footSizes.clock or s.clockSize or 24) + 4)
 end
