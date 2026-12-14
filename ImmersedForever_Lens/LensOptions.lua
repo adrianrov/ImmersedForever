@@ -314,6 +314,11 @@ function IMF.Lens.Options(root, rootLayout)
     Checkbox(cat, "player", "heartbeat", "Heartbeat on low health", "A soft red glow pulses behind the portrait under 30% health.")
     Checkbox(cat, "player", "zzz", "Drifting z's while resting")
     Header(layout, "Look")
+    Dropdown(cat, "player", "plate", "Backing", { { "band", "Band (dark, fading out, gold rules)" },
+        { "box", "Box (dark, thin gold edge)" }, { "none", "None" } },
+        "A dark plate behind the lines and their words, so they read over any ground.")
+    Slider(cat, "player", "plateAlpha", "Backing darkness", 0.2, 1, 0.05, nil, 2)
+    Slider(cat, "player", "numberSize", "Number size", 9, 20, 1, "Health; power and experience a point smaller.")
     Slider(cat, "player", "width", "Width", 160, 600, 10)
     Dropdown(cat, "player", "font", "Font", function()
         local list = {}

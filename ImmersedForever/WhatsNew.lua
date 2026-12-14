@@ -16,6 +16,8 @@ N.entries = {
             "The game's party tab on the left edge shows again in a group. The quick menu (L3 + R3) also has party rows: ready check, a marker on your target, your role, make it a raid, leave." },
         { "Lens: your target is marked on the party frames",
             "A gold diamond round the portrait and a soft band behind the bars, in place of the game's white rectangle that sat over the chat." },
+        { "Lens: a backing for your player frame",
+            "Your lines and numbers sit on a dark band with a gold rule over and under it, and the numbers are bigger. Player and pet > Look: Backing (Band, Box or None), its darkness and the number size." },
         { "Sextant: coordinates left, clock right",
             "The row under the map now has your coordinates on the left and the day or night and the clock on the right. For a 12-hour or 24-hour clock: Settings > Sextant > Zone, clock and coordinates > 24-hour clock." },
     } },
