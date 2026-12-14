@@ -135,7 +135,13 @@ IMF.Needs("ImmersedForever_Satchel", "Satchel", {
     { "ContainerFrame1", "bag window markers", any = { "ContainerFrame1", "ContainerFrameCombinedBags" } },
     { "event:MERCHANT_SHOW", "selling junk at a merchant" },
     { "event:MAIL_SHOW", "the mailbox helper" },
-    { "event:UI_ERROR_MESSAGE", "a merchant that won't buy" },
+    { "event:UI_ERROR_MESSAGE", "a merchant that won't buy; make room when loot won't fit" },
+    { "ERR_INV_FULL", "make room: knowing the bags are full" },
+    { "DeleteCursorItem", "make room: destroying the pick" },
+    { "C_Container.PickupContainerItem", "make room: destroying the pick" },
+    { "LootSlot", "make room: taking the loot after" },
+    { "GetLootSlotLink", "make room: what's waiting in the loot" },
+    { "event:LOOT_OPENED", "make room: the loot window" },
 })
 
 IMF.Needs("ImmersedForever_Signet", "Signet", {

@@ -97,6 +97,9 @@ Satchel adds to the game's bags and never replaces them; it only draws over the 
 - **Full bags**: when only a few slots are left, the items least worth keeping (grey first, then the
   cheapest, by Auctionator's price when it has one) get a red cross in the bags and a card says
   which. Nothing is thrown away for you: use the game's item menu (Y, then Destroy) or sell them.
+- **Make room**: when loot won't fit, a pad list of those items (least worth keeping first) opens;
+  A, then A again, destroys the one you pick and the loot goes into its slot. B closes.
+  `/imf satchel room` opens it any time.
 
 ## Signet: what's in it
 

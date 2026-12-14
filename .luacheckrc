@@ -78,6 +78,9 @@ read_globals = {
     "UnitPowerType", "UnitRace", "UnitSelectionColor", "UnitThreatSituation", "UnitXP",
     "UnitXPMax", "UnregisterUnitWatch", "date", "hooksecurefunc", "issecretvalue", "time",
     "tinsert", "wipe",
+    -- (Satchel: making room as you loot)
+    "GetNumLootItems", "GetLootSlotLink", "GetLootSlotInfo", "LootSlot", "CursorHasItem", "ClearCursor",
+    "DeleteCursorItem",
     -- (Sextant: the game's minimap)
     "Minimap", "GetGameTime", "GetMinimapZoneText", "ToggleWorldMap", "HasNewMail", "GetLatestThreeSenders",
     -- (Quill: the game's chat)

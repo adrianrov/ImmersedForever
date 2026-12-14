@@ -78,6 +78,8 @@ function IMF.Satchel.Options(root, rootLayout)
     Slider(cat, "satchel", "fullAt", "Help when free slots are at most", 0, 10, 1)
     Slider(cat, "satchel", "picks", "How many to suggest", 1, 6, 1)
     Checkbox(cat, "satchel", "marks", "Mark them in the bags", "A red rim and cross.")
+    Checkbox(cat, "satchel", "room", "Make room when loot won't fit",
+        "When the game says your bags are full: a list of what to throw away (least worth keeping first). A twice destroys the one you pick, then the loot goes into its slot.")
     Checkbox(cat, "satchel", "keepConsumables", "Never suggest food, potions and the like")
     Checkbox(cat, "satchel", "keepRare", "Never suggest rare or better")
     Checkbox(cat, "satchel", "card", "A card on screen", "Off, or without Lens: a chat line.")
