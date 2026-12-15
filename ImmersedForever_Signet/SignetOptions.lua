@@ -70,4 +70,15 @@ function SG.Options(root, rootLayout)
         "All you carry at its usual price, after the 5% cut and the deposit, against what a vendor pays for it. Less goes under \"Everything else\".")
     Checkbox(cat, "signet", "noPrice", "List what has no price yet", "Items no price source has seen.")
     Checkbox(cat, "signet", "sellOthers", "List everything else you could sell", "Items a vendor would take too.")
+
+    -- Crafting
+    cat, layout = Page(root, "Crafting")
+    Header(layout, "What your professions can make, at today's prices. Open each profession's window once so Signet learns your recipes.")
+    Dropdown(cat, "signet", "craftWhich", "Which recipes", { { "known", "The ones you know" },
+        { "all", "Every recipe of your professions" } })
+    Dropdown(cat, "signet", "craftSort", "Order", { { "profit", "Most profit first" },
+        { "margin", "Most profit for each gold spent" }, { "name", "By name" } }, "X in the panel switches it too.")
+    Checkbox(cat, "signet", "craftGroup", "Group by profession")
+    Checkbox(cat, "signet", "craftProfitOnly", "Only the ones that make a profit")
+    Checkbox(cat, "signet", "craftUnpriced", "Show the ones not priced yet", "At the end of the list; R3 in the panel checks their prices.")
 end

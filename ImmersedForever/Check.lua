@@ -159,6 +159,9 @@ IMF.Needs("ImmersedForever_Signet", "Signet", {
     { "event:ITEM_SEARCH_RESULTS_UPDATED", "prices of items" },
     { "C_Item.GetItemSubClassInfo", "Buy's kinds of bag (Herb Bag...)" },
     { "C_TooltipInfo.GetItemByID", "a bag's slots in Buy's results" },
+    { "C_TradeSkillUI.GetAllRecipeIDs", "Crafting tab: the recipes you know (from the profession window)", opt = true },
+    { "C_TradeSkillUI.GetRecipeInfo", "Crafting tab: which recipes you've learned", opt = true },
+    { "event:TRADE_SKILL_SHOW", "Crafting tab: reading your recipes as the profession window opens", opt = true },
 })
 
 ---------------------------------------------------------------------------
