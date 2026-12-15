@@ -2,4 +2,13 @@
     <Binding name="IMMERSEDFOREVER_TOGGLESIDEBAR" header="IMMERSEDFOREVER" category="ADDONS">
         if ImmersedForever and ImmersedForever.Sidebar then ImmersedForever.Sidebar.Toggle() end
     </Binding>
+    <Binding name="IMMERSEDFOREVER_LOOTA" category="ADDONS">
+        if ImmersedForever and ImmersedForever.LootCard then ImmersedForever.LootCard.Binding("A") end
+    </Binding>
+    <Binding name="IMMERSEDFOREVER_LOOTX" category="ADDONS">
+        if ImmersedForever and ImmersedForever.LootCard then ImmersedForever.LootCard.Binding("X") end
+    </Binding>
+    <Binding name="IMMERSEDFOREVER_LOOTY" category="ADDONS">
+        if ImmersedForever and ImmersedForever.LootCard then ImmersedForever.LootCard.Binding("Y") end
+    </Binding>
 </Bindings>

@@ -88,6 +88,16 @@ IMF.Needs("ImmersedForever_Lens", "Lens", {
     { "event:UPDATE_INVENTORY_DURABILITY", "banners: gear needs repair" },
     { "event:MIRROR_TIMER_START", "timer bars" },
     { "event:UNIT_SPELLCAST_SUCCEEDED", "spell tracker alerts" },
+    { "GetLootSlotInfo", "loot card: the loot window" },
+    { "LootSlot", "loot card: taking an item" },
+    { "GetLootRollItemInfo", "loot card: group rolls" },
+    { "RollOnLoot", "loot card: Need, Greed, Pass" },
+    { "GetLootRollTimeLeft", "loot card: a roll's time left", opt = true },
+    { "LootFrame", "loot card: hiding the game's loot window", opt = true },
+    { "GroupLootContainer", "loot card: hiding the game's roll frames", opt = true,
+        any = { "GroupLootContainer", "GroupLootFrame1" } },
+    { "event:START_LOOT_ROLL", "loot card: group rolls" },
+    { "event:LOOT_OPENED", "loot card: the loot window" },
     { "cvar:cooldownViewerEnabled", "spell tracker: the Cooldown Manager", opt = true },
 })
 

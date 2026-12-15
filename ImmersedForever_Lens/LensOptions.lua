@@ -28,6 +28,7 @@ function IMF.Lens.Options(root, rootLayout)
     Checkbox(root, "target", "enabled", "Target frame", "Your target's health, power, cast, buffs and debuffs.")
     Checkbox(root, "player", "enabled", "Player and pet frame", "You and your pet in the target frame's look.")
     Checkbox(root, "sidebar", "enabled", "Sidebar", "Your quests and the world tooltip as cards, anywhere on screen.")
+    Checkbox(root, "loot", "enabled", "Loot and roll card", "The loot window and group rolls on the pad, beside the sidebar.")
     Checkbox(root, "bar", "enabled", "Gamepad action bar", "The game's gamepad bar in diamonds, centred.")
     Checkbox(root, "general", "hideXPBar", "Hide the game's experience and reputation bars",
         "The player frame shows your experience.")
@@ -424,5 +425,19 @@ function IMF.Lens.Options(root, rootLayout)
     Dropdown(cat, "sidebar", "textFont", "Text font", fonts)
     Slider(cat, "sidebar", "textSize", "Text size", 9, 20, 1)
     Position(cat, layout, "sidebar")
+
+    -- Loot and roll card
+    cat, layout = Page(root, "Loot and rolls")
+    Header(layout, "Loot: the D-pad picks, A takes, X takes all, Y leaves the rest. Rolls: A Need, X Greed, Y Pass, B leaves them to the game's frames. In a fight the pad stays the game's: Options > Key Bindings > AddOns has the three as key bindings.")
+    Checkbox(cat, "loot", "window", "The loot window", "What a corpse or a chest holds, as the card.")
+    Checkbox(cat, "loot", "rolls", "Group loot rolls", "Need, Greed or Pass on the pad, with each roll's time left.")
+    Checkbox(cat, "loot", "hideGame", "Hide the game's loot window and roll frames",
+        "While the card has the pad. In a fight they come back.")
+    Checkbox(cat, "loot", "satchel", "Satchel's upgrade arrow and worth",
+        "With Satchel on: a green arrow on an upgrade, and what it's worth (gold: at the auction house; white: to a vendor).")
+    Slider(cat, "loot", "rows", "Rows at once", 3, 10, 1)
+    Checkbox(cat, "loot", "dock", "Beside the sidebar", "Off: where you put it in Edit layout. Moving it there turns this off.")
+    O.Button(cat, layout, "Move the card on screen", "Edit layout", O.EditLayout("loot"))
+    Slider(cat, "loot", "scale", "Scale", 0.5, 2, 0.05, nil, 2)
 
 end
