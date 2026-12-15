@@ -73,6 +73,13 @@ local function KeyInfo(key)
 end
 
 -- (an auction's item: { id, name, icon, quality, link, commodity })
+-- The name is the first that has any letters, from the auction's link
+-- (with its suffix: "of the Gorilla"), the item's info, then the item key's.
+-- On Forever the key's name can come back blank for gear, which left the
+-- undercut rows nameless; a name still missing is looked up again as the
+-- rows are drawn.
+local function Named(s) return type(s) == "string" and s:find("%S") and s or nil end
+local function Icon(i) return ((type(i) == "number" and i > 0) or Named(i)) and i or nil end
 local function Describe(a)
     local id = a.key and a.key.itemID
     local info = KeyInfo(a.key)
@@ -82,11 +89,32 @@ local function Describe(a)
         local ok, n, l, q, _, _, _, _, st, _, ic = pcall(get, a.link or id)
         if ok then name, link, quality, stack, icon = n, l, q, st, ic end
     end
+    if not (Named(name) and Icon(icon)) and get and id and a.link then
+        local ok, n, _, q, _, _, _, _, st, _, ic = pcall(get, id)
+        if ok then
+            name, quality, icon = Named(name) or n, quality or q, Icon(icon) or ic
+            stack = stack or st
+        end
+    end
     local commodity = info and info.isCommodity
     if commodity == nil then commodity = (stack or 1) > 1 end
-    return { id = id, name = (info and info.itemName) or name or (a.link and a.link:match("%[(.-)%]")),
-        icon = (info and info.iconFileID) or icon, quality = (info and info.quality) or quality,
-        link = a.link or link, commodity = commodity and true or false }
+    link = a.link or link
+    local icon2 = Icon(info and info.iconFileID) or Icon(icon)
+    if not icon2 and id and C_Item and C_Item.GetItemIconByID then
+        local ok, ic = pcall(C_Item.GetItemIconByID, id)
+        icon2 = ok and Icon(ic) or nil
+    end
+    return { id = id, name = Named(link and link:match("%[(.-)%]")) or Named(name) or Named(info and info.itemName),
+        icon = icon2, quality = (info and info.quality) or quality, link = link, commodity = commodity and true or false }
+end
+
+-- (a name or icon missing at first, filled in once the game has it)
+local function Fill(a)
+    if a.item.name and a.item.icon then return end
+    local again = Describe(a)
+    a.item.name = a.item.name or again.name
+    a.item.icon = a.item.icon or again.icon
+    a.item.quality = a.item.quality or again.quality
 end
 
 -- What one of an auction asks. A commodity's buyout is the price each (as
@@ -301,6 +329,7 @@ end
 T.InBags = InBags
 
 local function AuctionRow(a, under)
+    Fill(a)
     local m = a.key and market[M.KeyString(a.key)]
     local lowest
     if m and m.searching and not m.at then lowest = "checking..."
@@ -563,6 +592,19 @@ end
 
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("BAG_UPDATE_DELAYED")
-ev:SetScript("OnEvent", function() if P.frame:IsShown() then Render() end end)
+-- (an item's name arriving: the row draws it)
+ev:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+ev:RegisterEvent("ITEM_KEY_ITEM_INFO_RECEIVED")
+ev:SetScript("OnEvent", function(_, event)
+    if event ~= "BAG_UPDATE_DELAYED" then
+        if P.Current() ~= T then return end
+        local missing = false
+        for _, a in ipairs(owned.list) do
+            if not (a.item.name and a.item.icon) then missing = true break end
+        end
+        if not missing then return end
+    end
+    if P.frame:IsShown() then Render() end
+end)
 
 P.Tab(T)

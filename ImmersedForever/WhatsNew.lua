@@ -16,6 +16,10 @@ N.entries = {
             "Nothing on it changes for a while and nobody targets you, and it fades, like the gamepad bar. Player and pet > Look." },
         { "Lens: rested and what's left on their own line",
             "Under the experience numbers: \"+2,320 rested (10%) \194\183 12,769 to level\". The experience no longer runs into the portrait." },
+        { "Signet: undercut auctions show their names",
+            "The Undercut rows on the Auctions tab were blank bars. They show the item's name and icon again." },
+        { "Signet: the auctioneer's portrait fits its ring",
+            "The face at the window's top left no longer shows past its gold ring." },
     } },
     { version = "1.18.0", notes = {
         { "Signet sees your reagent bag",
