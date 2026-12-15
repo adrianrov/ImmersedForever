@@ -111,14 +111,14 @@ the pad, each button meaning the same thing on every tab:
 | L1 / R1 | The tabs |
 | D-pad up / down | Move |
 | L2 / R2 | The previous / next group (slot, kind, category), else a page |
-| D-pad left / right | The row's number: how many (Consumables, Buy), the price (Sell); on Upgrades' overview, the slot's option |
+| D-pad left / right | The row's number: how many (Consumables, Buy, Crafting), the price (Sell); on Upgrades' overview, the slot's option |
 | A | Open or fold a row, or **Buy... / Post... / Cancel...**: the confirm window, where A does it |
 | B | Back one step (an editor, the filters, an item's listings), then out of Signet |
-| X | Type or set an exact value: a name or a bid (Buy), the price (Sell); Sort on Upgrades |
+| X | Type or set an exact value: a name or a bid (Buy), the price (Sell); Sort on Upgrades, order on Crafting |
 | Y | Money: the budget (Upgrades, Consumables, Buy), the price preset (Sell) |
 | View | The item's tooltip, on and off |
 | L3 | Filters and options (on Upgrades, whom it shops for too) |
-| R3 | Search again (on Sell, a full price scan; on Auctions, look at your auctions again) |
+| R3 | Search again (on Sell, a full price scan; on Auctions, look at your auctions again; on Crafting, check prices) |
 
 - **Prices of its own**: every search adds the lowest buyouts it sees to Immersed Forever's own price
   book, and R3 on Sell reads every listing's price (one full scan every 15 minutes). Auctionator's
@@ -171,6 +171,15 @@ the pad, each button meaning the same thing on every tab:
   under **Came back**, and once it's out of the mailbox and in your bags, A opens Sell's Post window
   for it at a fresh price. R3 looks again; L3 has the order, the check as it opens, and Clear
   "Came back".
+- **Crafting**: what your professions can make, at today's prices, after Auctions. Each recipe
+  you know, with what its reagents cost (the cheaper of the auction house and a merchant), what
+  it sells for, and the **profit** after the 5% cut, the most profit first; recipes with a
+  reagent or the item not priced yet go last. Open each profession's window once so Signet
+  learns your recipes (L3 can show every recipe of your professions instead). A opens a recipe's
+  reagents under it, left / right how many to make, and A on a reagent opens **Buy...** for what
+  you're missing. X changes the order (profit, profit for each gold, name); R3 checks prices on
+  the auction house, what has none first; L3 also groups by profession and hides what doesn't
+  profit.
 - **Buying ends in a banner**: bought, not bought and why, or no answer (check your mail).
 - **The mouse works too**: the hints along the bottom are buttons, tabs and rows are clickable, the
   wheel scrolls.
@@ -274,10 +283,6 @@ such as FlickChat or Improved Forever's chat.
 - **/imf check** (or Check on the General page, or the quick menu): looks for everything of the
   game's each component relies on and says one line per thing missing, plus pieces that stopped
   after an error. It runs by itself once after a game update, quiet unless something's missing.
-
-## Roadmap
-
-- Signet: crafting profit in a list of its own.
 
 ## Avoid doubles
 
