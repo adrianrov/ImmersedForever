@@ -245,6 +245,11 @@ function IMF.Lens.Options(root, rootLayout)
     Slider(cat, "target", "auraSize", "Buff and debuff size", 14, 40, 1)
     Slider(cat, "target", "auraMax", "Most icons per side", 2, 12, 1, "Debuffs left of the portrait, buffs right of it.")
     Header(layout, "Look")
+    Dropdown(cat, "target", "plate", "Backing", { { "band", "Band (dark, fading out, gold rules)" },
+        { "box", "Box (dark, thin gold edge)" }, { "none", "None" } },
+        "A dark plate behind the lines and their words, as the player frame's.")
+    Slider(cat, "target", "plateAlpha", "Backing darkness", 0.2, 1, 0.05, nil, 2)
+    Slider(cat, "target", "numberSize", "Number size", 9, 20, 1, "Health; power and threat a point smaller.")
     Slider(cat, "target", "width", "Width", 200, 600, 10)
     Slider(cat, "target", "lineHeight", "Health line thickness", 2, 12, 1)
     Dropdown(cat, "target", "font", "Font", function()

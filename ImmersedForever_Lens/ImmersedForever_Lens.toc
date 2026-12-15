@@ -18,6 +18,7 @@ Timers.lua
 Compass.lua
 CastBar.lua
 Nameplates.lua
+Plate.lua
 TargetFrame.lua
 PlayerFrame.lua
 PartyFrames.lua

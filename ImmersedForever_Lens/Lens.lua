@@ -61,6 +61,8 @@ IMF.RegisterDefaults({
         healthNumbers = true, healthPercent = true, showPower = true, powerNumbers = true, showCast = true,
         showToT = true, showThreat = true,
         debuffs = true, debuffsMineOnly = false, buffs = true, auraSize = 22, auraMax = 8,
+        -- the player frame's backing and number size (Plate.lua)
+        plate = "band", plateAlpha = 0.6, numberSize = 13,
     },
     pet = { x = -560, y = -380, scale = 1.0 },
     player = {
