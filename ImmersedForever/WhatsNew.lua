@@ -11,7 +11,7 @@ local N = {}
 IMF.WhatsNew = N
 
 N.entries = {
-    { version = "Unreleased", notes = {
+    { version = "1.19.0", notes = {
         { "Lens: loot and rolls on the pad",
             "The loot window and group rolls as a card beside the sidebar. Loot: A takes, X takes all, Y leaves. Rolls: A Need, X Greed, Y Pass, B leaves them to the game. With Satchel: upgrade arrows and what each is worth. Lens > Loot and rolls." },
         { "Signet: what your professions can make for a profit",
