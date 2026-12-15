@@ -11,6 +11,12 @@ local N = {}
 IMF.WhatsNew = N
 
 N.entries = {
+    { version = "1.19.1", notes = {
+        { "Lens: a button press wakes the player frame",
+            "Faded while idle, it comes back to full on any gamepad button, as the gamepad bar does. Player and pet > Look > Wake on a button press." },
+        { "Lens: a lower, wider target frame",
+            "The name, kind, numbers and threat sit beside the portrait now, so the frame takes about half the height. Target frame > Look > Layout (Wide or Stacked)." },
+    } },
     { version = "1.19.0", notes = {
         { "Lens: loot and rolls on the pad",
             "The loot window and group rolls as a card beside the sidebar. Loot: A takes, X takes all, Y leaves. Rolls: A Need, X Greed, Y Pass, B leaves them to the game. With Satchel: upgrade arrows and what each is worth. Lens > Loot and rolls." },

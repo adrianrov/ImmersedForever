@@ -1002,8 +1002,9 @@ end
 ---------------------------------------------------------------------------
 -- Faded while idle (an option, like the gamepad bar's): nothing on the frame
 -- changes for a while (health, power, experience, level, your buffs, a
--- cast) and nobody has you targeted, and it eases down; the next change
--- brings it straight back. Values that are secret (in a fight) aren't
+-- cast) and nobody has you targeted, and it eases down; the next change,
+-- or any gamepad button pressed (idlePress, as the bar wakes), brings it
+-- straight back. Values that are secret (in a fight) aren't
 -- compared: being targeted, or "Never in a fight", keeps it up there.
 ---------------------------------------------------------------------------
 local FADE_OUT, FADE_IN = 0.8, 0.12   -- (seconds from full to faded, and back)
@@ -1094,7 +1095,10 @@ frame:SetScript("OnUpdate", function(_, elapsed)
             Refresh()
             busy = Busy(IMF.DB("player"))
         end
-        local a = P.IdleAlpha(IMF.DB("player"), elapsed, busy)
+        local s = IMF.DB("player")
+        -- (a press is checked every frame: a quick tap falls between steps)
+        if not busy and s.idleFade and s.idlePress then busy = IMF.PadPressed() end
+        local a = P.IdleAlpha(s, elapsed, busy)
         frame:SetAlpha(a)
         petHolder:SetAlpha(a)
         CastTick(elapsed, shownSide)
