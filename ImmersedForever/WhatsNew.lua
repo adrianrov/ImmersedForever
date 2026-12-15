@@ -11,6 +11,12 @@ local N = {}
 IMF.WhatsNew = N
 
 N.entries = {
+    { version = "Unreleased", notes = {
+        { "Signet: undercut auctions show their names",
+            "The Undercut rows on the Auctions tab were blank bars. They show the item's name and icon again." },
+        { "Signet: the auctioneer's portrait fits its ring",
+            "The face at the window's top left no longer shows past its gold ring." },
+    } },
     { version = "1.18.0", notes = {
         { "Signet sees your reagent bag",
             "Its Sell list, and Satchel's junk and full bags picks, include what's in the reagent bag. /imf signet bags says why anything else isn't listed." },

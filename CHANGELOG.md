@@ -3,6 +3,10 @@
 From 1.0.0 the whole suite (the core and every component) has one version and one release.
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
+## Unreleased
+- Fixed (Signet): undercut auctions on the Auctions tab showed as blank bars, with no name or icon. The name now comes from the auction's own link first (with its suffix, "of the Gorilla"), then the item's info, and one still missing fills in as soon as the game has it.
+- Fixed (Signet): the auctioneer's portrait at the window's top left showed a few pixels past its gold ring. It's drawn 5 pixels smaller on every side.
+
 ## 1.18.0
 - Fixed (Signet, Satchel): items in the reagent bag were left out. Signet's Sell list (in every section) and Satchel's junk, tools and full bags picks only looked at the backpack and its four bags; the reagent bag is now read too, where the client has one. The Sell list also fills in items the game hadn't loaded yet as soon as it has them. `/imf signet bags` lists anything in your bags that isn't on the Sell list, and why (soulbound, the auction house won't take it, still loading...).
 - **Signet: Buy's categories open into their kinds.** A category that's a whole item class with no subcategories of the game's, as Containers was, now opens (right on the d-pad) into one per kind: Bag, Herb Bag, Enchanting Bag, Mining Bag and the rest, each searched on its own.
