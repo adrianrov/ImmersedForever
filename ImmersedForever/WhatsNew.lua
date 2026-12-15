@@ -14,6 +14,8 @@ N.entries = {
     { version = "Unreleased", notes = {
         { "Lens: loot and rolls on the pad",
             "The loot window and group rolls as a card beside the sidebar. Loot: A takes, X takes all, Y leaves. Rolls: A Need, X Greed, Y Pass, B leaves them to the game. With Satchel: upgrade arrows and what each is worth. Lens > Loot and rolls." },
+        { "Lens: the target frame gets the backing",
+            "The player frame's dark band with its gold rules, behind the target's lines, numbers and name. Target frame > Look." },
         { "Lens: the player frame fades when idle",
             "Nothing on it changes for a while and nobody targets you, and it fades, like the gamepad bar. Player and pet > Look." },
         { "Lens: rested and what's left on their own line",
