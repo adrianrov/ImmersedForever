@@ -14,6 +14,8 @@ N.entries = {
     { version = "Unreleased", notes = {
         { "Lens: loot and rolls on the pad",
             "The loot window and group rolls as a card beside the sidebar. Loot: A takes, X takes all, Y leaves. Rolls: A Need, X Greed, Y Pass, B leaves them to the game. With Satchel: upgrade arrows and what each is worth. Lens > Loot and rolls." },
+        { "Signet: what your professions can make for a profit",
+            "A new Crafting tab: your recipes at today's prices, reagents' cost against the sale price, the most profit first. A on a reagent buys what's missing." },
         { "Lens: the target frame gets the backing",
             "The player frame's dark band with its gold rules, behind the target's lines, numbers and name. Target frame > Look." },
         { "Lens: the player frame fades when idle",
