@@ -1678,6 +1678,9 @@ face:SetAllPoints()
 face:SetFrameLevel(frame:GetFrameLevel() + 1)
 face:Hide()
 local faceTex = face:CreateTexture(nil, "ARTWORK")
+-- (the face drawn this much inside the game's portrait on every side: the
+-- round picture at full size showed past the ring's opening)
+local FACE_INSET = 5
 local ringTex = face:CreateTexture(nil, "OVERLAY")
 local function Region(t, ...)
     for _, k in ipairs({ ... }) do
@@ -1711,8 +1714,6 @@ local function ShowPortrait()
             or Region(ah, "PortraitFrame") or Region(ah, "portraitFrame")
         if not (portrait and portrait.IsShown and portrait:IsShown()) then error("no portrait") end
         -- (the auctioneer's face: drawn for the unit when it's a live portrait)
-        faceTex:ClearAllPoints()
-        faceTex:SetAllPoints(portrait)
         faceTex:SetTexCoord(0, 1, 0, 1)
         if UnitExists and UnitExists("npc") and SetPortraitTexture then
             SetPortraitTexture(faceTex, "npc")
@@ -1720,6 +1721,9 @@ local function ShowPortrait()
         else
             Copy(faceTex, portrait)
         end
+        faceTex:ClearAllPoints()
+        faceTex:SetPoint("TOPLEFT", portrait, "TOPLEFT", FACE_INSET, -FACE_INSET)
+        faceTex:SetPoint("BOTTOMRIGHT", portrait, "BOTTOMRIGHT", -FACE_INSET, FACE_INSET)
         Copy(ringTex, ring)
     end)
     face:SetShown(ok and true or false)

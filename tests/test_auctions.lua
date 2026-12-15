@@ -141,6 +141,24 @@ T.test("Auctions: the undercut ones first, with a banner", function()
     Teardown()
 end)
 
+T.test("Auctions: a blank name from the item key falls back to the link", function()
+    Setup()
+    local keyInfo = AH.GetItemKeyInfo
+    rawset(AH, "GetItemKeyInfo", function() return { itemName = "", quality = 2, iconFileID = 0, isCommodity = false } end)
+    mineList = {
+        { auctionID = 2, itemKey = HARNESS, itemLink = HARNESS_LINK, status = 0, quantity = 1, buyoutAmount = 25000,
+            timeLeft = 2, timeLeftSeconds = 9000 },
+    }
+    A.Look(true)
+    Answer()
+    local row = FocusOn(function(r) return r.auction end)
+    T.eq(row.auction.item.name, "Brawler's Harness", "the name")
+    T.ok(row.text:find("Brawler's Harness", 1, true), "the row: " .. tostring(row.text))
+    T.eq(row.icon, 132760, "the icon")
+    rawset(AH, "GetItemKeyInfo", keyInfo)
+    Teardown()
+end)
+
 T.test("Auctions: A cancels through the confirm window; it comes back", function()
     Setup()
     cancels = {}
