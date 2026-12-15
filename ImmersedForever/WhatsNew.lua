@@ -12,6 +12,8 @@ IMF.WhatsNew = N
 
 N.entries = {
     { version = "Unreleased", notes = {
+        { "Lens: the target frame gets the backing",
+            "The player frame's dark band with its gold rules, behind the target's lines, numbers and name. Target frame > Look." },
         { "Lens: the player frame fades when idle",
             "Nothing on it changes for a while and nobody targets you, and it fades, like the gamepad bar. Player and pet > Look." },
         { "Lens: rested and what's left on their own line",

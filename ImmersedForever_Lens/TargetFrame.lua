@@ -10,8 +10,9 @@
 --               Elite Beast
 --        [icon] ----- Fireball ----- 1.4               cast
 --
--- No box: the line, the diamond and the words float like the header's. In a
--- fight its kind line steps aside (only the fight's). The diamond's rim takes
+-- Behind the lines and the words, the player frame's backing (Plate.lua): a
+-- dark band fading out past both ends with a gold rule over and under it, or
+-- a box, or nothing (plate), so they read over any ground. In a fight its kind line steps aside (only the fight's). The diamond's rim takes
 -- the threat's colour when you have it, else its rank's (elite gold, rare silver).
 -- Health, power and casts can be secret in a fight: they go to the bars and
 -- the text as they are (SetFormattedText), never compared or counted.
@@ -46,6 +47,9 @@ frame:SetFrameStrata("LOW")
 frame:EnableMouse(false)
 frame:SetAlpha(0)
 frame:Hide()
+
+-- the backing behind the lines and the words (the player frame's)
+local plate = IMF.UnitPlate.New(frame)
 
 -- the axis everything hangs from: the health line's middle
 local axis = CreateFrame("Frame", nil, frame)
@@ -196,11 +200,24 @@ IMF.Movable(frame, "target", "Target frame")
 ---------------------------------------------------------------------------
 local debuffs, buffs, debuffFilter, perHalf
 
+-- the backing's top and bottom, down from the frame's top: from over the
+-- health line to under the numbers' columns (health, then power and threat,
+-- then who it's targeting) and the name and its kind line, which are taller
+-- (top: where the diamond starts; under: the numbers' offset from the axis,
+-- negative; hs: the health numbers' size; small: the kind line's)
+function T.PlateSpan(s, top, lh, under, hs, small)
+    local axisY = top + ACROSS / 2
+    local columns = axisY - under + hs + 2 + (hs - 1) + (s.showToT and (2 + small) or 0)
+    local named = axisY + ACROSS / 2 + 12 + s.nameSize + 2 + 2 + small
+    return axisY - lh / 2 - 7, math.max(columns, named) + 5
+end
+
 local function Layout()
     local s = IMF.DB("target")
     local key = table.concat({ s.width, tostring(s.font), tostring(s.outline), s.nameSize, s.lineHeight,
         tostring(s.showPower), tostring(s.debuffs), tostring(s.buffs), s.auraSize, s.auraSize,
-        tostring(debuffs), tostring(buffs) }, "|")
+        tostring(debuffs), tostring(buffs), tostring(s.plate), tostring(s.plateAlpha), tostring(s.numberSize),
+        tostring(s.showToT) }, "|")
     if frame.layoutKey == key then return end
     frame.layoutKey = key
     local W = math.max(200, math.min(600, s.width))
@@ -233,8 +250,12 @@ local function Layout()
     local small = math.max(9, s.nameSize - 5)
     IMF.SetFont(kind, file, small, outline)
     IMF.SetFont(tot, file, small, outline)
-    for _, fs in ipairs({ hpLeft, hpRight }) do IMF.SetFont(fs, file, 11, "OUTLINE") end
-    for _, fs in ipairs({ threat, ppRight, cast.text, cast.time }) do IMF.SetFont(fs, file, 10, "OUTLINE") end
+    -- (the numbers' size, as the player frame's: the power and threat a point smaller)
+    local hs = math.max(9, math.min(20, s.numberSize or 11))
+    local ps = hs - 1
+    for _, fs in ipairs({ hpLeft, hpRight }) do IMF.SetFont(fs, file, hs, "OUTLINE") end
+    for _, fs in ipairs({ threat, ppRight }) do IMF.SetFont(fs, file, ps, "OUTLINE") end
+    for _, fs in ipairs({ cast.text, cast.time }) do IMF.SetFont(fs, file, 10, "OUTLINE") end
     -- the numbers at the line's ends, under it
     local under = -(lh / 2 + (s.showPower and 6 or 3))
     hpLeft:ClearAllPoints()
@@ -270,7 +291,11 @@ local function Layout()
         buffs:ClearAllPoints()
         buffs:SetPoint(corner, axis, "CENTER", RADIUS + 4, ACROSS / 2 + 2)
     end
-    frame:SetHeight(top + ACROSS + 12 + s.nameSize + small + 4 + 24)
+    local height = top + ACROSS + 12 + s.nameSize + small + 4 + 24
+    local plateTop, plateBottom = T.PlateSpan(s, top, lh, under, hs, small)
+    plate:Place(s.plate or "band", math.max(0, math.min(1, s.plateAlpha or 0.6)), 0, W, plateTop, plateBottom,
+        true, true)
+    frame:SetHeight(math.max(height, plateBottom))
 end
 
 -- (the cast under the name, or under its kind when that shows)
