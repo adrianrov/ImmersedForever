@@ -7,7 +7,7 @@ Like [Improved Forever](https://github.com/markgravity/ImprovedForever), it's a 
 | Component | Folder | What it does |
 |---|---|---|
 | **Immersed Forever** (core) | `ImmersedForever` | Settings window, button glyphs (PlayStation / Xbox / Switch / automatic), movers, gear scoring, game data (the game's recipes; quests from QuestieDB when installed), sources (which installed addon answers what), `/imf report`. Required; shows nothing by itself. |
-| **Immersed Forever: Lens** | `ImmersedForever_Lens` | The HUD: quest arrow, compass, cast bar, nameplates, target frame, player and pet frame, gamepad action bar, sidebar. Inspired by (and partly adapted from) Improved Forever: Immersion. |
+| **Immersed Forever: Lens** | `ImmersedForever_Lens` | The HUD: quest arrow, compass, cast bar, nameplates, target frame, player and pet frame, gamepad action bar, sidebar, loot and roll card. Inspired by (and partly adapted from) Improved Forever: Immersion. |
 | **Immersed Forever: Quill** | `ImmersedForever_Quill` | The game's chat made for the Deck: placed and sized in the bottom-left corner, bigger text, fading when nothing is said, short channel names, alerts for whispers and your name, quick replies and scrolling from the pad. Steps aside for Prat, Chatter, Glass and ElvUI's chat. |
 | **Immersed Forever: Satchel** | `ImmersedForever_Satchel` | Additions to the game's own bags: upgrade arrows (from Pawn or its own scoring), clean-up on a stick press, junk sold and gear repaired at merchants, and a helper that picks what to throw away when the bags fill up. |
 | **Immersed Forever: Sextant** | `ImmersedForever_Sextant` | The game's minimap made for the Deck: square and bigger in the bottom-right corner, the zone on a band over it, the clock and your coordinates in a row under it, a rail of diamond tiles beside it (tracking, calendar, mail, the queue and every add-on's minimap button in one tray), zoom and the rail from the pad, and an auto zoom-out. Steps aside for SexyMap, ElvUI and other minimap addons. |
@@ -64,6 +64,11 @@ and extract it into `World of Warcraft/_forever_/Interface/AddOns`: it holds eve
   object under the cursor. It grows up or down from its anchor, lined up left or right. Default:
   bottom right, growing up. Collapse it by clicking its tab, by **double-tapping View** on the
   controller (or holding it, or View + Menu: see its settings), or with a key binding.
+- **Loot and roll card**: the loot window and group loot rolls as one pad card beside the
+  sidebar. Loot: the D-pad picks, **A** takes, **X** takes everything, **Y** leaves the rest.
+  Rolls: **A** Need, **X** Greed, **Y** Pass, **B** leaves them to the game's frames (the quick
+  menu's "Roll on loot" brings them back). With Satchel, each item shows its upgrade arrow and
+  what it's worth. In a fight the pad stays the game's; the same three are key bindings.
 
 Every piece can be turned off, recoloured, resized and moved anywhere.
 

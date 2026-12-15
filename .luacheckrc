@@ -17,6 +17,7 @@ globals = {
     "ImmersedForever", "ImmersedForeverDB",
     "SlashCmdList", "SLASH_IMMERSEDFOREVER1", "SLASH_IMMERSEDFOREVER2",
     "BINDING_HEADER_IMMERSEDFOREVER", "BINDING_NAME_IMMERSEDFOREVER_TOGGLESIDEBAR", "BINDING_NAME_IMMERSEDFOREVER_QUICKMENU",
+    "BINDING_NAME_IMMERSEDFOREVER_LOOTA", "BINDING_NAME_IMMERSEDFOREVER_LOOTX", "BINDING_NAME_IMMERSEDFOREVER_LOOTY",
     "BINDING_HEADER_IMMERSEDFOREVER_SEXTANT", "BINDING_NAME_IMMERSEDFOREVER_SEXTANT_ZOOMIN",
     "BINDING_NAME_IMMERSEDFOREVER_SEXTANT_ZOOMOUT", "BINDING_NAME_IMMERSEDFOREVER_SEXTANT_TOGGLE",
     "BINDING_NAME_IMMERSEDFOREVER_SEXTANT_RAIL",
@@ -80,6 +81,8 @@ read_globals = {
     "tinsert", "wipe",
     -- (Satchel: making room as you loot)
     "GetNumLootItems", "GetLootSlotLink", "GetLootSlotInfo", "LootSlot", "CursorHasItem", "ClearCursor",
+    "LootSlotHasItem", "GetLootSlotType", "CloseLoot", "ConfirmLootSlot", "GetLootRollItemInfo", "GetLootRollTimeLeft",
+    "GetLootRollItemLink", "RollOnLoot", "ConfirmLootRoll", "StaticPopup_Hide",
     "DeleteCursorItem",
     -- (Sextant: the game's minimap)
     "Minimap", "GetGameTime", "GetMinimapZoneText", "ToggleWorldMap", "HasNewMail", "GetLatestThreeSenders",
