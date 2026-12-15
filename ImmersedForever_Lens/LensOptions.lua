@@ -251,6 +251,9 @@ function IMF.Lens.Options(root, rootLayout)
         "A dark plate behind the lines and their words, as the player frame's.")
     Slider(cat, "target", "plateAlpha", "Backing darkness", 0.2, 1, 0.05, nil, 2)
     Slider(cat, "target", "numberSize", "Number size", 9, 20, 1, "Health; power and threat a point smaller.")
+    Dropdown(cat, "target", "layout", "Layout", { { "wide", "Wide (words beside the portrait, low)" },
+        { "stacked", "Stacked (name and kind under the portrait)" } },
+        "Wide keeps the frame short and uses the screen's width.")
     Slider(cat, "target", "width", "Width", 200, 600, 10)
     Slider(cat, "target", "lineHeight", "Health line thickness", 2, 12, 1)
     Dropdown(cat, "target", "font", "Font", function()
@@ -329,6 +332,8 @@ function IMF.Lens.Options(root, rootLayout)
     Slider(cat, "player", "numberSize", "Number size", 9, 20, 1, "Health; power and experience a point smaller.")
     Checkbox(cat, "player", "idleFade", "Fade the frame when idle",
         "Nothing on it changes for a while (health, power, experience, buffs, a cast) and nobody targets you, and it fades. The next change brings it back.")
+    Checkbox(cat, "player", "idlePress", "Wake on a button press",
+        "Any gamepad button brings it back to full, as it does the gamepad bar.")
     Slider(cat, "player", "idleDelay", "Fade after (seconds)", 2, 30, 1)
     Checkbox(cat, "player", "idleCombat", "Never in a fight", "Full while you're in combat; the wait starts when the fight ends.")
     Slider(cat, "player", "idleAlpha", "Faded opacity", 0, 0.9, 0.05, "0 hides it until something changes.", 2)

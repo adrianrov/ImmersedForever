@@ -15,6 +15,17 @@ T.test("player fade: on by default, 8 seconds, to 0.4, never in a fight", functi
     T.eq(s.idleAlpha, 0.4, "idleAlpha")
     T.eq(s.idleCombat, true, "idleCombat")
     T.eq(s.xpToGo, true, "xpToGo")
+    T.eq(s.idlePress, true, "idlePress")
+end)
+
+T.test("player fade: any gamepad button counts as a press", function()
+    local saved = _G.IsKeyDown
+    _G.IsKeyDown = function(k) return k == "PADRSTICK" end
+    T.eq(IMF.PadPressed(), true, "a stick click")
+    T.eq(IMF.PadPressed({ "PAD1" }, nil), false, "not in the list")
+    _G.IsKeyDown = function() return false end
+    T.eq(IMF.PadPressed(), false, "nothing held")
+    _G.IsKeyDown = saved
 end)
 
 T.test("player fade: full until the delay, then eased down; a change brings it back", function()

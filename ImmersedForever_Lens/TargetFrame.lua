@@ -1,5 +1,15 @@
 -- The target, in Improved Forever's target header look (TargetHeader.lua,
--- MIT, markgravity), with everything else you need to read added to it:
+-- MIT, markgravity), with everything else you need to read added to it.
+-- "wide" (the default) keeps it low, everything beside the diamond:
+--
+--   [ debuffs ...........]  [ buffs ............]
+--                Name <portrait> Elite Beast   Targeting: YOU
+--   ============== <portrait> ==============          health, out from the middle
+--   ------------------ <portrait> ----------------          power, under it
+--   12.3K / 20K   Aggro 100% (12) 540 / 1000          62%
+--        [icon] ----- Fireball ----- 1.4               cast
+--
+-- "stacked", the first look, hangs the words under it:
 --
 --   [ debuffs ...........]  [ buffs ............]
 --   ============== <portrait> ==============          health, out from the middle
@@ -205,7 +215,18 @@ local debuffs, buffs, debuffFilter, perHalf
 -- then who it's targeting) and the name and its kind line, which are taller
 -- (top: where the diamond starts; under: the numbers' offset from the axis,
 -- negative; hs: the health numbers' size; small: the kind line's)
+-- (wide: how far over the axis the diamond and the name's row reach)
+function T.Above(s, lh)
+    if s.layout == "stacked" then return ACROSS / 2 end
+    return math.max(ACROSS / 2, lh / 2 + 3 + s.nameSize + 5)
+end
+
 function T.PlateSpan(s, top, lh, under, hs, small)
+    if s.layout ~= "stacked" then
+        -- (wide: from over the name's row to under the one row of numbers)
+        local axisY = top + T.Above(s, lh)
+        return axisY - (lh / 2 + 3 + s.nameSize + 4), axisY - under + hs + 5
+    end
     local axisY = top + ACROSS / 2
     local columns = axisY - under + hs + 2 + (hs - 1) + (s.showToT and (2 + small) or 0)
     local named = axisY + ACROSS / 2 + 12 + s.nameSize + 2 + 2 + small
@@ -217,17 +238,20 @@ local function Layout()
     local key = table.concat({ s.width, tostring(s.font), tostring(s.outline), s.nameSize, s.lineHeight,
         tostring(s.showPower), tostring(s.debuffs), tostring(s.buffs), s.auraSize, s.auraSize,
         tostring(debuffs), tostring(buffs), tostring(s.plate), tostring(s.plateAlpha), tostring(s.numberSize),
-        tostring(s.showToT) }, "|")
+        tostring(s.showToT), tostring(s.layout) }, "|")
     if frame.layoutKey == key then return end
     frame.layoutKey = key
     local W = math.max(200, math.min(600, s.width))
     local half = W / 2 - RADIUS
     local auraH = math.max(s.debuffs and s.auraSize or 0, s.buffs and s.auraSize or 0)
     local top = auraH > 0 and (auraH + 6) or 4
+    local wide = s.layout ~= "stacked"
+    frame.wide, frame.half = wide, half
     frame:SetWidth(W)
-    axis:ClearAllPoints()
-    axis:SetPoint("CENTER", frame, "TOP", 0, -(top + ACROSS / 2))
     local lh = math.max(2, math.min(12, s.lineHeight or 5))
+    local above = T.Above(s, lh)
+    axis:ClearAllPoints()
+    axis:SetPoint("CENTER", frame, "TOP", 0, -(top + above))
     for _, h in ipairs(health) do
         h.holder:SetHeight(lh)
         h.holder:SetWidth(half)
@@ -258,25 +282,49 @@ local function Layout()
     for _, fs in ipairs({ cast.text, cast.time }) do IMF.SetFont(fs, file, 10, "OUTLINE") end
     -- the numbers at the line's ends, under it
     local under = -(lh / 2 + (s.showPower and 6 or 3))
-    hpLeft:ClearAllPoints()
+    local inner = RADIUS + 10   -- (the words' edge beside the diamond)
+    for _, fs in ipairs({ hpLeft, hpRight, threat, ppRight, name, kind, tot }) do fs:ClearAllPoints() end
     hpLeft:SetPoint("TOPLEFT", axis, "CENTER", -W / 2, under)
-    hpRight:ClearAllPoints()
     hpRight:SetPoint("TOPRIGHT", axis, "CENTER", W / 2, under)
-    threat:ClearAllPoints()
-    threat:SetPoint("TOPLEFT", hpLeft, "BOTTOMLEFT", 0, -2)
-    ppRight:ClearAllPoints()
-    ppRight:SetPoint("TOPRIGHT", hpRight, "BOTTOMRIGHT", 0, -2)
-    -- the name under the level, then what it is, then what it's targeting
-    name:SetWidth(W * 0.6)
-    name:ClearAllPoints()
-    name:SetPoint("TOP", axis, "CENTER", 0, -(ACROSS / 2 + 12))
-    kind:SetWidth(W * 0.6)
-    kind:ClearAllPoints()
-    kind:SetPoint("TOP", name, "BOTTOM", 0, -2)
-    -- (who it's targeting: at the right end, under the power numbers)
-    tot:SetWidth(W * 0.4)
-    tot:ClearAllPoints()
-    tot:SetPoint("TOPRIGHT", ppRight, "BOTTOMRIGHT", 0, -2)
+    if wide then
+        -- one row under the line: health, threat | power, percent
+        threat:SetJustifyH("RIGHT")
+        threat:SetPoint("TOPRIGHT", axis, "CENTER", -inner, under)
+        ppRight:SetJustifyH("LEFT")
+        ppRight:SetPoint("TOPLEFT", axis, "CENTER", inner, under)
+        -- one row over it: the name left of the diamond, what it is and who
+        -- it's targeting right of it (the kind placed with its rank: Refresh)
+        local over = lh / 2 + 3
+        name:SetJustifyH("RIGHT")
+        name:SetWidth(half - 10)
+        Try(name.SetWordWrap, name, false)
+        name:SetPoint("BOTTOMRIGHT", axis, "CENTER", -inner, over)
+        kind:SetJustifyH("LEFT")
+        kind:SetWidth(half - 10)
+        Try(kind.SetWordWrap, kind, false)
+        kind:SetPoint("BOTTOMLEFT", axis, "CENTER", inner, over + 1)
+        tot:SetWidth(half - 10)
+        Try(tot.SetWordWrap, tot, false)
+        tot:SetPoint("BOTTOMRIGHT", axis, "CENTER", W / 2, over + 1)
+    else
+        threat:SetJustifyH("LEFT")
+        threat:SetPoint("TOPLEFT", hpLeft, "BOTTOMLEFT", 0, -2)
+        ppRight:SetJustifyH("RIGHT")
+        ppRight:SetPoint("TOPRIGHT", hpRight, "BOTTOMRIGHT", 0, -2)
+        -- the name under the level, then what it is, then what it's targeting
+        name:SetJustifyH("CENTER")
+        name:SetWidth(W * 0.6)
+        Try(name.SetWordWrap, name, true)
+        name:SetPoint("TOP", axis, "CENTER", 0, -(ACROSS / 2 + 12))
+        kind:SetJustifyH("CENTER")
+        kind:SetWidth(W * 0.6)
+        Try(kind.SetWordWrap, kind, true)
+        kind:SetPoint("TOP", name, "BOTTOM", 0, -2)
+        -- (who it's targeting: at the right end, under the power numbers)
+        tot:SetWidth(W * 0.4)
+        Try(tot.SetWordWrap, tot, true)
+        tot:SetPoint("TOPRIGHT", ppRight, "BOTTOMRIGHT", 0, -2)
+    end
     cast:SetWidth(W * 0.6)
     -- the auras over the line: debuffs from the left end, buffs from the diamond's right
     perHalf = math.max(1, math.floor((half - 4) / (math.max(s.auraSize, s.auraSize) + 2)))
@@ -284,24 +332,49 @@ local function Layout()
     if debuffs then
         local corner = IMF.AuraFlow(debuffs, "horizontal", "left", "up", perHalf, s.auraSize, 2)
         debuffs:ClearAllPoints()
-        debuffs:SetPoint(corner, axis, "CENTER", -(RADIUS + 4), ACROSS / 2 + 2)
+        debuffs:SetPoint(corner, axis, "CENTER", -(RADIUS + 4), above + 2)
     end
     if buffs then
         local corner = IMF.AuraFlow(buffs, "horizontal", "right", "up", perHalf, s.auraSize, 2)
         buffs:ClearAllPoints()
-        buffs:SetPoint(corner, axis, "CENTER", RADIUS + 4, ACROSS / 2 + 2)
+        buffs:SetPoint(corner, axis, "CENTER", RADIUS + 4, above + 2)
     end
     local height = top + ACROSS + 12 + s.nameSize + small + 4 + 24
+    if wide then height = top + above + ACROSS / 2 + 12 + 30 end
     local plateTop, plateBottom = T.PlateSpan(s, top, lh, under, hs, small)
     plate:Place(s.plate or "band", math.max(0, math.min(1, s.plateAlpha or 0.6)), 0, W, plateTop, plateBottom,
         true, true)
     frame:SetHeight(math.max(height, plateBottom))
 end
 
--- (the cast under the name, or under its kind when that shows)
+-- (the cast under the name, or under its kind when that shows; wide, under
+-- the level's badge)
 local function Stack(showKind)
     cast:ClearAllPoints()
-    cast:SetPoint("TOP", showKind and kind or name, "BOTTOM", 0, -16)
+    if frame.wide then
+        cast:SetPoint("TOP", axis, "CENTER", 0, -(ACROSS / 2 + 26))
+    else
+        cast:SetPoint("TOP", showKind and kind or name, "BOTTOM", 0, -16)
+    end
+end
+
+-- (wide: the kind clears the rank's dragon beside the diamond, and who it's
+-- targeting gets the rest of the row)
+local DRAGON_EDGE = ACROSS / 2 - 6 + 28 + 4
+local function Beside(rank, showKind)
+    if not frame.wide then return end
+    local lh = math.max(2, math.min(12, IMF.DB("target").lineHeight or 5))
+    local x = rank and math.max(RADIUS + 10, DRAGON_EDGE) or (RADIUS + 10)
+    kind:ClearAllPoints()
+    kind:SetPoint("BOTTOMLEFT", axis, "CENTER", x, lh / 2 + 4)
+    local used = 0
+    if showKind then
+        local ok, w = pcall(kind.GetStringWidth, kind)
+        if ok and Number(w) then used = w + 12 end
+    end
+    local room = frame.half + RADIUS - x - used
+    kind:SetWidth(math.max(20, frame.half + RADIUS - x))
+    tot:SetWidth(math.max(30, room))
 end
 
 ---------------------------------------------------------------------------
@@ -604,6 +677,7 @@ local function Refresh()
     local tint = t and { t[2], t[3], t[4] } or (rank and rank.tint) or GOLD
     rim:SetVertexColor(tint[1], tint[2], tint[3], (t or rank) and 1 or 0.5)
     Stack(not fight)
+    Beside(rank, not fight)
     local ok, index = pcall(GetRaidTargetIndex, unit)
     local set = ok and SetRaidTargetIconTexture and pcall(SetRaidTargetIconTexture, mark, index)
     mark:SetShown(set and true or false)

@@ -854,12 +854,7 @@ for _, k in ipairs(FACE_KEYS) do WATCHED[#WATCHED + 1] = k end
 local FADE_OUT, FADE_IN = 0.8, 0.12   -- (seconds from full to faded, and back)
 
 local function AnyPressed()
-    if not IsKeyDown then return false end
-    for _, k in ipairs(WATCHED) do
-        local ok, down = pcall(IsKeyDown, k)
-        if ok and down and not Secret(down) then return true end
-    end
-    return false
+    return IMF.PadPressed(WATCHED)
 end
 
 B.alpha, B.lastPress = 1, 0

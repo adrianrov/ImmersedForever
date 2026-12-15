@@ -55,7 +55,10 @@ IMF.RegisterDefaults({
         font = "friz", outline = "OUTLINE",
     },
     target = {
-        enabled = true, x = 0, y = 170, scale = 1.0, width = 340, showFor = "all", hideGame = true,
+        enabled = true, x = 0, y = 170, scale = 1.0, width = 420, showFor = "all", hideGame = true,
+        -- "wide": the name, kind and numbers beside the diamond, low;
+        -- "stacked": the name and kind hung under it
+        layout = "wide",
         font = "friz", outline = "", nameSize = 15, lineHeight = 5, compactInCombat = true, shimmer = true,
         nameFormat = "first",
         healthNumbers = true, healthPercent = true, showPower = true, powerNumbers = true, showCast = true,
@@ -87,6 +90,8 @@ IMF.RegisterDefaults({
         -- faded while nothing on it changes and nobody targets you (as the
         -- gamepad bar's idle fade)
         idleFade = true, idleDelay = 8, idleAlpha = 0.4, idleCombat = true,
+        -- (and a gamepad press wakes it, as it does the bar)
+        idlePress = true,
     },
     party = {
         enabled = true, x = 0, y = 0, placed = false, scale = 1.25, width = 190, portrait = "left",
@@ -160,6 +165,22 @@ BINDING_NAME_IMMERSEDFOREVER_TOGGLESIDEBAR = "Collapse / expand the sidebar"
 function IMF.CastInFrame()
     local p = IMF.DB("player")
     return p and p.enabled and p.castInFrame and true or false
+end
+
+-- Every gamepad button: D-pad, face, bumpers, triggers, stick clicks,
+-- Start / Select and the back paddles
+IMF.PAD_KEYS = { "PADDLEFT", "PADDUP", "PADDRIGHT", "PADDDOWN", "PAD1", "PAD2", "PAD3", "PAD4", "PAD5", "PAD6",
+    "PADLSHOULDER", "PADRSHOULDER", "PADLTRIGGER", "PADRTRIGGER", "PADLSTICK", "PADRSTICK", "PADFORWARD", "PADBACK",
+    "PADPADDLE1", "PADPADDLE2", "PADPADDLE3", "PADPADDLE4", "PADSOCIAL" }
+
+-- Any of these gamepad buttons held right now (all of IMF.PAD_KEYS by default)
+function IMF.PadPressed(keys)
+    if not IsKeyDown then return false end
+    for _, k in ipairs(keys or IMF.PAD_KEYS) do
+        local ok, down = pcall(IsKeyDown, k)
+        if ok and down and not Secret(down) then return true end
+    end
+    return false
 end
 
 ---------------------------------------------------------------------------
