@@ -277,7 +277,9 @@ function IMF.Lens.Options(root, rootLayout)
     Checkbox(cat, "player", "showXP", "Experience line")
     Dropdown(cat, "player", "xpText", "Experience text", { { "percent", "Percent (XP 5%)" },
         { "numbers", "Numbers (XP 450 / 9,000)" }, { "both", "Both (XP 450 / 9,000 (5%))" } })
-    Checkbox(cat, "player", "showRested", "Rested experience", "Adds \"+N rested\" while you have some.")
+    Checkbox(cat, "player", "showRested", "Rested experience",
+        "A line under the experience says \"+N rested\" while you have some, and how much of the level that is.")
+    Checkbox(cat, "player", "xpToGo", "Experience left to level", "On the same line: \"N to level\".")
     Header(layout, "Name")
     Checkbox(cat, "player", "showName", "Your name")
     Dropdown(cat, "player", "namePos", "Name position", { { "top", "Over the line" }, { "bottom", "Under the numbers" } })
@@ -319,6 +321,11 @@ function IMF.Lens.Options(root, rootLayout)
         "A dark plate behind the lines and their words, so they read over any ground.")
     Slider(cat, "player", "plateAlpha", "Backing darkness", 0.2, 1, 0.05, nil, 2)
     Slider(cat, "player", "numberSize", "Number size", 9, 20, 1, "Health; power and experience a point smaller.")
+    Checkbox(cat, "player", "idleFade", "Fade the frame when idle",
+        "Nothing on it changes for a while (health, power, experience, buffs, a cast) and nobody targets you, and it fades. The next change brings it back.")
+    Slider(cat, "player", "idleDelay", "Fade after (seconds)", 2, 30, 1)
+    Checkbox(cat, "player", "idleCombat", "Never in a fight", "Full while you're in combat; the wait starts when the fight ends.")
+    Slider(cat, "player", "idleAlpha", "Faded opacity", 0, 0.9, 0.05, "0 hides it until something changes.", 2)
     Slider(cat, "player", "width", "Width", 160, 600, 10)
     Dropdown(cat, "player", "font", "Font", function()
         local list = {}

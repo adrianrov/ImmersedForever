@@ -4,6 +4,9 @@ From 1.0.0 the whole suite (the core and every component) has one version and on
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
 ## Unreleased
+- **Lens: the player frame fades when idle.** Like the gamepad bar's idle fade: when nothing on it changes for 8 seconds (health, power, experience, level, your buffs and debuffs, a cast) and nobody has you targeted (your target, a nameplate's unit, or a foe with you on its threat list), it eases down to 40%, and the next change brings it straight back. Full in a fight. Under Player and pet > Look: **Fade the frame when idle**, **Fade after**, **Never in a fight**, **Faded opacity**.
+- **Lens: a second line for your experience.** The rested amount moved off the experience numbers onto its own line under them, with how much of the level it is, and what's left to the level: "+2,320 rested (10%) · 12,769 to level". **Experience left to level** on the Player and pet page turns that part off. With the name under the numbers in the middle shape, the name moves under this line.
+- Fixed (Lens): the experience text on the player frame ran into the portrait. It keeps to its side of the frame now, and when it's too long for it a shorter form is shown (numbers without the percent, then the percent alone).
 - Fixed (Signet): undercut auctions on the Auctions tab showed as blank bars, with no name or icon. The name now comes from the auction's own link first (with its suffix, "of the Gorilla"), then the item's info, and one still missing fills in as soon as the game has it.
 - Fixed (Signet): the auctioneer's portrait at the window's top left showed a few pixels past its gold ring. It's drawn 5 pixels smaller on every side.
 
