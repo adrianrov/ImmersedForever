@@ -72,7 +72,7 @@ IMF.RegisterDefaults({
         -- (dragged); its width and size in every place
         petAt = "corner", petWidth = 240, petScale = 1.3, petX = 30, petY = 30,
         debuffs = true, buffs = true, auraSize = 22, auraMax = 8,
-        numberLabels = "short", xpText = "both", showRested = true,
+        numberLabels = "short", xpText = "both", showRested = true, xpToGo = true,
         namePos = "top", nameFormat = "first",
         auraSides = "buffsLeft", auraAt = "top", auraOrder = "debuffsNear", hideGameAuras = false,
         buffAxis = "horizontal", buffGrowX = "auto", buffGrowY = "auto",
@@ -82,6 +82,9 @@ IMF.RegisterDefaults({
         -- the backing behind the lines and their words: "band", "box", "none";
         -- how dark it is; the numbers' size (power and experience a point less)
         plate = "band", plateAlpha = 0.6, numberSize = 13,
+        -- faded while nothing on it changes and nobody targets you (as the
+        -- gamepad bar's idle fade)
+        idleFade = true, idleDelay = 8, idleAlpha = 0.4, idleCombat = true,
     },
     party = {
         enabled = true, x = 0, y = 0, placed = false, scale = 1.25, width = 190, portrait = "left",

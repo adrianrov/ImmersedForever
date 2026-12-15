@@ -11,6 +11,12 @@ local N = {}
 IMF.WhatsNew = N
 
 N.entries = {
+    { version = "Unreleased", notes = {
+        { "Lens: the player frame fades when idle",
+            "Nothing on it changes for a while and nobody targets you, and it fades, like the gamepad bar. Player and pet > Look." },
+        { "Lens: rested and what's left on their own line",
+            "Under the experience numbers: \"+2,320 rested (10%) \194\183 12,769 to level\". The experience no longer runs into the portrait." },
+    } },
     { version = "1.18.0", notes = {
         { "Signet sees your reagent bag",
             "Its Sell list, and Satchel's junk and full bags picks, include what's in the reagent bag. /imf signet bags says why anything else isn't listed." },

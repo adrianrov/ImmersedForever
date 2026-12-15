@@ -238,6 +238,11 @@ function Block.New(parent, tileSize, opts)
     b.name = Words(opts.nameSize or 12)
     b.hpNum, b.hpPct = Words(11, "OUTLINE"), Words(11, "OUTLINE")
     b.ppNum, b.extra = Words(10, "OUTLINE"), Words(10, "OUTLINE")
+    -- (a line under the experience: rested, what's left to the level)
+    if opts.xp then b.more = Words(10, "OUTLINE") end
+    for _, fs in ipairs({ b.extra, b.more }) do
+        if fs.SetWordWrap then fs:SetWordWrap(false) end
+    end
     return b
 end
 
@@ -278,7 +283,7 @@ end
 function Block:Layout(side, W, s, top)
     local key = table.concat({ side, W, tostring(s.font), tostring(s.outline), tostring(s.showPower),
         tostring(s.showXP), tostring(s.namePos), top or 0, tostring(s.showName), tostring(s.plate),
-        tostring(s.plateAlpha), tostring(s.numberSize) }, "|")
+        tostring(s.plateAlpha), tostring(s.numberSize), tostring(self:MoreLine(s)) }, "|")
     if self.key == key then return end
     self.key = key
     local a = self.across
@@ -299,7 +304,7 @@ function Block:Layout(side, W, s, top)
     local hs = math.max(9, math.min(20, s.numberSize or 11))
     local ps = hs - 1
     for _, fs in ipairs({ self.hpNum, self.hpPct }) do IMF.SetFont(fs, file, hs, "OUTLINE") end
-    for _, fs in ipairs({ self.ppNum, self.extra }) do IMF.SetFont(fs, file, ps, "OUTLINE") end
+    for _, fs in ipairs({ self.ppNum, self.extra, self.more }) do IMF.SetFont(fs, file, ps, "OUTLINE") end
     IMF.SetFont(self.name, file, self.opts.nameSize or 12, outline)
     -- the numbers near the diamond (or the left end), the percent at the far end
     local under = -(lh / 2 + 3 + (showPower and (self.opts.powerH or 2) + 2 or 0) + (showXP and 4 or 0))
@@ -328,11 +333,35 @@ function Block:Layout(side, W, s, top)
         self.ppNum:SetPoint("TOPLEFT", self.hpNum, "BOTTOMLEFT", 0, -2)
         self.extra:SetPoint("TOPRIGHT", self.hpPct, "BOTTOMRIGHT", 0, -2)
     end
+    -- (the experience's words never run into the diamond: in the middle
+    -- they keep to their half, at a side to the far part of the line, the
+    -- power's numbers have the near part; too long, a shorter text is used)
+    self.textW = side == "center" and math.floor(W / 2 - self.radius - 4) or math.floor((W - a / 2 - r) * 0.62)
+    local moreLine = self:MoreLine(s)
+    for _, fs in ipairs({ self.extra, self.more }) do fs:SetWidth(self.textW) end
+    if self.more then
+        self.more:ClearAllPoints()
+        self.more:SetShown(moreLine)
+        if side == "right" then
+            self.more:SetPoint("TOPLEFT", self.extra, "BOTTOMLEFT", 0, -2)
+            self.more:SetJustifyH("LEFT")
+        else
+            self.more:SetPoint("TOPRIGHT", self.extra, "BOTTOMRIGHT", 0, -2)
+            self.more:SetJustifyH("RIGHT")
+        end
+    end
+    if side ~= "right" then self.extra:SetJustifyH("RIGHT") else self.extra:SetJustifyH("LEFT") end
+    local moreH = moreLine and (ps + 2) or 0
+    local words = -under + hs + ps + 5 + moreH
     -- the name: over the line (top) or under the numbers (bottom)
     local bottom = s.namePos == "bottom" and not self.opts.pet
     local nameH = (self.opts.nameSize or 12) + 4
+    -- (in the middle the name sits between the columns, or under them all
+    -- when the experience has its second line)
+    local nameY = a / 2 + 12
+    if moreLine then nameY = math.max(nameY, words) end
     if side == "center" then
-        if bottom then At(self.name, "TOP", 0, -(a / 2 + 12), "CENTER")
+        if bottom then At(self.name, "TOP", 0, -nameY, "CENTER")
         else At(self.name, "BOTTOM", 0, a / 2 + 2, "CENTER") end
     elseif bottom then
         self.name:ClearAllPoints()
@@ -342,7 +371,7 @@ function Block:Layout(side, W, s, top)
         if side == "left" then At(self.name, "BOTTOMLEFT", r, lh / 2 + 6, "LEFT")
         else At(self.name, "BOTTOMRIGHT", -r, lh / 2 + 6, "RIGHT") end
     end
-    self.height = top + a / 2 + math.max(a / 2 + 12, -under + hs + ps + 5) + (bottom and nameH or 0)
+    self.height = top + a / 2 + math.max(nameY, words) + (bottom and nameH or 0)
     if self.plate then
         -- (from over the health line, and the name when it's over it at a
         -- side, to under the words; down from the block's top)
@@ -350,9 +379,9 @@ function Block:Layout(side, W, s, top)
         local named = (s.showName or self.opts.pet) and true or false
         local plateTop = axisY - lh / 2 - 7
         if named and not bottom and side ~= "center" then plateTop = plateTop - nameH end
-        local plateBottom = axisY - under + hs + ps + 6
+        local plateBottom = axisY - under + hs + ps + 6 + moreH
         if named and bottom then
-            if side == "center" then plateBottom = math.max(plateBottom, axisY + a / 2 + 12 + nameH)
+            if side == "center" then plateBottom = math.max(plateBottom, axisY + nameY + nameH)
             else plateBottom = plateBottom + nameH + 3 end
         end
         plateBottom = plateBottom + 4
@@ -367,6 +396,13 @@ function Block:Layout(side, W, s, top)
     self.root:SetSize(W, self.height)
 end
 
+-- Whether the experience has its second line: it's showing, and there's
+-- rested or what's left to say (set by Refresh; a change lays it out again)
+function Block:MoreLine(s)
+    return (self.more and self.xpOn and s.showXP and (s.showRested or s.xpToGo)) and true or false
+end
+
+local Fit
 local function Short(v)
     if not Number(v) then return v end
     if AbbreviateLargeNumbers then return AbbreviateLargeNumbers(v) end
@@ -415,6 +451,40 @@ local function HealthText(self, unit, value, max, s, label)
         return
     else self.hpNum:SetText("") end
     if s.healthPercent and not together then Percent(self.hpPct, unit) else self.hpPct:SetText("") end
+end
+
+-- The experience's words, longest first: Fit shows the first that fits
+function P.XPTexts(s, cur, top)
+    local pct = math.floor(cur / top * 100)
+    local both = ("XP %s / %s (%d%%)"):format(Short(cur), Short(top), pct)
+    local numbers = ("XP %s / %s"):format(Short(cur), Short(top))
+    local percent = ("XP %d%%"):format(pct)
+    if s.xpText == "numbers" then return { numbers, percent } end
+    if s.xpText == "percent" then return { percent } end
+    return { both, numbers, percent }
+end
+
+-- Its second line: "+3,200 rested (14%)  ·  12,769 to level" (each part a
+-- setting; rested as a share of the level); shorter forms after it
+function P.MoreTexts(s, cur, top, rested)
+    local r = s.showRested and rested > 0 and ("+%s rested"):format(Short(rested)) or nil
+    local rPct = r and ("%s (%d%%)"):format(r, math.floor(rested / top * 100 + 0.5)) or nil
+    local go = s.xpToGo and top > cur and ("%s to level"):format(Short(top - cur)) or nil
+    local DOT = "  \194\183  "
+    if r and go then return { rPct .. DOT .. go, r .. DOT .. go, r } end
+    if r then return { rPct, r } end
+    return { go or "" }
+end
+
+-- (the first text that fits the width; the last whatever its size)
+Fit = function(fs, width, texts)
+    for i, text in ipairs(texts) do
+        fs:SetText(text)
+        if i == #texts or not width or width <= 0 then return text end
+        local measure = fs.GetUnboundedStringWidth or fs.GetStringWidth
+        local ok, w = pcall(measure, fs)
+        if not (ok and Number(w)) or w <= width then return text end
+    end
 end
 
 local function Label(s, short, long)
@@ -486,17 +556,15 @@ function Block:Refresh(unit, s)
             local isRested = Number(rested) and rested > 0
             local c = isRested and RESTED or XP
             ColorLine(self.xp, c[1], c[2], c[3])
-            local pct = math.floor(cur / top * 100)
-            local text
-            if s.xpText == "numbers" then text = ("XP %s / %s"):format(Short(cur), Short(top))
-            elseif s.xpText == "percent" then text = ("XP %d%%"):format(pct)
-            else text = ("XP %s / %s (%d%%)"):format(Short(cur), Short(top), pct) end
-            if s.showRested and isRested then text = text .. ("  +%s rested"):format(Short(rested)) end
-            self.extra:SetText(text)
+            Fit(self.extra, self.textW, P.XPTexts(s, cur, top))
             self.extra:SetTextColor(c[1], c[2], c[3])
+            Fit(self.more, self.textW, P.MoreTexts(s, cur, top, isRested and rested or 0))
+            self.more:SetTextColor(c[1], c[2], c[3])
         else
             self.extra:SetText("")
+            self.more:SetText("")
         end
+        self.xpOn = on and true or false
     end
     -- the diamond
     pcall(SetPortraitTexture, self.tile.face, unit)
@@ -1020,15 +1088,104 @@ local function Refresh()
     end
 end
 
+---------------------------------------------------------------------------
+-- Faded while idle (an option, like the gamepad bar's): nothing on the frame
+-- changes for a while (health, power, experience, level, your buffs, a
+-- cast) and nobody has you targeted, and it eases down; the next change
+-- brings it straight back. Values that are secret (in a fight) aren't
+-- compared: being targeted, or "Never in a fight", keeps it up there.
+---------------------------------------------------------------------------
+local FADE_OUT, FADE_IN = 0.8, 0.12   -- (seconds from full to faded, and back)
+P.alpha, P.lastChange = 1, 0
+
+-- The frame's alpha this frame: full while busy and for `idleDelay`
+-- seconds after, then eased to `idleAlpha`
+function P.IdleAlpha(s, elapsed, busy)
+    local now = GetTime()
+    local goal = 1
+    if s.idleFade and not IMF.unlocked then
+        if busy or (s.idleCombat and IMF.InCombat()) then P.lastChange = now end
+        if now - P.lastChange >= (s.idleDelay or 8) then
+            goal = math.max(0, math.min(1, s.idleAlpha or 0.4))
+        end
+    end
+    local a = P.alpha
+    if goal < a then a = math.max(goal, a - (elapsed or 0) * (1 - goal) / FADE_OUT)
+    elseif goal > a then a = math.min(goal, a + (elapsed or 0) / FADE_IN) end
+    P.alpha = a
+    return a
+end
+
+-- Full again (and the wait restarted): it just came up, or a setting changed
+function P.Wake()
+    P.alpha, P.lastChange = 1, GetTime()
+end
+
+-- What the frame shows, as one string; nil when any of it is secret
+local function Value(fn, ...)
+    if not fn then return 0 end
+    local ok, v = pcall(fn, ...)
+    if not ok then return 0 end
+    return v
+end
+function P.Snapshot(s)
+    local list = { Value(UnitHealth, "player"), Value(UnitHealthMax, "player"), Value(UnitPower, "player"),
+        Value(UnitPowerMax, "player"), Value(UnitXP, "player"), Value(UnitXPMax, "player"),
+        Value(GetXPExhaustion), Value(UnitLevel, "player") }
+    if s.showPet and Flag(UnitExists, "pet") then
+        list[#list + 1] = Value(UnitHealth, "pet")
+        list[#list + 1] = Value(UnitPower, "pet")
+    end
+    for i, v in ipairs(list) do
+        if Secret(v) then return nil end
+        list[i] = tostring(v)
+    end
+    return table.concat(list, "|")
+end
+
+-- Someone has you targeted: your target, a unit with a nameplate, or a
+-- foe that counts you on its threat list
+function P.Targeted()
+    if Flag(UnitIsUnit, "targettarget", "player") then return true end
+    local ok, t = pcall(UnitThreatSituation, "player")
+    if ok and t ~= nil then return true end
+    for i = 1, 40 do
+        local u = "nameplate" .. i
+        if Flag(UnitExists, u) and Flag(UnitIsUnit, u .. "target", "player") then return true end
+    end
+    return false
+end
+
+local lastSnap, auraChanged
+local auraEvents = CreateFrame("Frame")
+pcall(auraEvents.RegisterUnitEvent, auraEvents, "UNIT_AURA", "player")
+auraEvents:SetScript("OnEvent", function() auraChanged = true end)
+
+-- (each step: did anything change, or is anyone looking at you)
+local function Busy(s)
+    if not s.idleFade then return false end
+    local snap = P.Snapshot(s)
+    local changed = snap ~= nil and lastSnap ~= nil and snap ~= lastSnap
+    if snap ~= nil then lastSnap = snap end
+    local busy = changed or auraChanged or (cs.kind and true) or P.Targeted()
+    auraChanged = false
+    return busy and true or false
+end
+
 local guard = IMF.Guard("The player frame")
 local since = STEP
 frame:SetScript("OnUpdate", function(_, elapsed)
     guard(function()
         since = since + elapsed
+        local busy = false
         if since >= STEP then
             since = 0
             Refresh()
+            busy = Busy(IMF.DB("player"))
         end
+        local a = P.IdleAlpha(IMF.DB("player"), elapsed, busy)
+        frame:SetAlpha(a)
+        petHolder:SetAlpha(a)
         CastTick(elapsed, shownSide)
         ZzzTick(elapsed)
         BubbleTick(elapsed)
@@ -1071,6 +1228,7 @@ function P.Apply()
     IMF.Place(petHolder, "pet")
     you.key, pet.key, frame.auraKey = nil, nil, nil
     since = STEP
+    P.Wake()
     local on = s.enabled and true or false
     frame:SetShown(on)
     IMF.Fade(_G.PlayerFrame, on and s.hideGame and true or false)

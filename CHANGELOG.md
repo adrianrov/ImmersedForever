@@ -3,6 +3,11 @@
 From 1.0.0 the whole suite (the core and every component) has one version and one release.
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
+## Unreleased
+- **Lens: the player frame fades when idle.** Like the gamepad bar's idle fade: when nothing on it changes for 8 seconds (health, power, experience, level, your buffs and debuffs, a cast) and nobody has you targeted (your target, a nameplate's unit, or a foe with you on its threat list), it eases down to 40%, and the next change brings it straight back. Full in a fight. Under Player and pet > Look: **Fade the frame when idle**, **Fade after**, **Never in a fight**, **Faded opacity**.
+- **Lens: a second line for your experience.** The rested amount moved off the experience numbers onto its own line under them, with how much of the level it is, and what's left to the level: "+2,320 rested (10%) · 12,769 to level". **Experience left to level** on the Player and pet page turns that part off. With the name under the numbers in the middle shape, the name moves under this line.
+- Fixed (Lens): the experience text on the player frame ran into the portrait. It keeps to its side of the frame now, and when it's too long for it a shorter form is shown (numbers without the percent, then the percent alone).
+
 ## 1.18.0
 - Fixed (Signet, Satchel): items in the reagent bag were left out. Signet's Sell list (in every section) and Satchel's junk, tools and full bags picks only looked at the backpack and its four bags; the reagent bag is now read too, where the client has one. The Sell list also fills in items the game hadn't loaded yet as soon as it has them. `/imf signet bags` lists anything in your bags that isn't on the Sell list, and why (soulbound, the auction house won't take it, still loading...).
 - **Signet: Buy's categories open into their kinds.** A category that's a whole item class with no subcategories of the game's, as Containers was, now opens (right on the d-pad) into one per kind: Bag, Herb Bag, Enchanting Bag, Mining Bag and the rest, each searched on its own.
