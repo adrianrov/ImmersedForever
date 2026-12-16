@@ -4,6 +4,8 @@ From 1.0.0 the whole suite (the core and every component) has one version and on
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
 ## Unreleased
+- **Lens: the target frame's percent and threat swap places (Wide layout).** The health percent now sits beside the portrait, after the health numbers, and the threat ("Aggro 100%") moves to the right end of the row.
+- **Lens: the quest arrow steps out while you have a target**, so the target frame can sit in its place. It comes back when you clear your target. **Show it while you have a target** under Quest arrow keeps it up.
 - Fixed (Lens): the gamepad bar's L1 page (the game's party targeting) showed blank or wrong pictures. Your party members' portraits on the D-pad and yours on A were blank (a portrait can't be copied, so ours draws it again), and Y's raid marker showed the whole sheet of markers instead of the next one. Buttons the game turns off there (an empty party seat, no pet, nothing to mark) are dimmed as the game dims them instead of showing a bright arrow or letter.
 - Fixed (Lens): a white box still showed where the game's hidden party frames sit. The game's target outline on them, their highlight, and the game's raid-targeting prompt and cursor box are now hidden with them. And while ours stand in for them, **L1 + D-pad targets party members** (the game's party targeting) instead of moving the game's cursor over frames you can't see; it's on the Party page, and turning it off puts the game's setting back. `/imf party probe` lists these too.
 
