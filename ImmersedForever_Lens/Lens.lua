@@ -18,6 +18,7 @@ IMF.RegisterDefaults({
         color = "gold", textColor = "gold",
         showName = true, showYards = true, combatSmall = true, useTracked = true,
         font = "morpheus", nameSize = 15, yardsSize = 14, background = false, flourish = true,
+        withTarget = false,   -- (false: it steps out while you have a target)
     },
     banners = {
         enabled = true, zones = true, subzones = true, levels = true, quests = true, questLog = true, skills = true,

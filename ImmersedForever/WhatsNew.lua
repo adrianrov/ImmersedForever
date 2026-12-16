@@ -11,6 +11,12 @@ local N = {}
 IMF.WhatsNew = N
 
 N.entries = {
+    { version = "Unreleased", notes = {
+        { "Lens: target percent and threat swap places",
+            "In the Wide layout the health percent sits beside the portrait and the threat moves to the right end." },
+        { "Lens: the quest arrow steps out for a target",
+            "While you have a target the arrow hides, so the target frame can take its place. Quest arrow > Show it while you have a target keeps it up." },
+    } },
     { version = "1.19.1", notes = {
         { "Lens: a button press wakes the player frame",
             "Faded while idle, it comes back to full on any gamepad button, as the gamepad bar does. Player and pet > Look > Wake on a button press." },
