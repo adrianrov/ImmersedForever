@@ -104,6 +104,7 @@ IMF.RegisterDefaults({
     notices = {
         enabled = true, x = 0, y = 0, placed = false, scale = 1.0, buffs = true, debuffs = true,
         minDuration = 0, hold = 5, gap = 8, font = "morpheus", titleSize = 15, textSize = 12,
+        maxShown = 3, grow = "down",
     },
     tracker = {
         enabled = true, hideGame = true, dock = true, dockGap = 26, x = 0, y = -120, scale = 1.0,
