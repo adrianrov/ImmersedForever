@@ -3,6 +3,10 @@
 From 1.0.0 the whole suite (the core and every component) has one version and one release.
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
+## Unreleased
+- **Lens: the target frame's percent and threat swap places (Wide layout).** The health percent now sits beside the portrait, after the health numbers, and the threat ("Aggro 100%") moves to the right end of the row.
+- **Lens: the quest arrow steps out while you have a target**, so the target frame can sit in its place. It comes back when you clear your target. **Show it while you have a target** under Quest arrow keeps it up.
+
 ## 1.19.1
 - **Lens: a gamepad press wakes the player frame.** When the player frame has faded while idle, any gamepad button (D-pad, face buttons, bumpers, triggers, stick clicks, Start / Select, paddles) brings it straight back to full, as it does the gamepad bar, and the wait starts again. **Wake on a button press** under Player and pet > Look turns it off.
 - **Lens: the target frame is shorter and uses its width.** A new **Wide** layout (the default) puts everything beside the portrait instead of under it: the name left of the diamond and its kind and who it's targeting right of it, over the health line; the health numbers, threat, power and percent in one row under it. The backing is about the diamond's height now, and the frame starts wider (420, was 340). The first look is still there as **Stacked** under Target frame > Look > **Layout**.
