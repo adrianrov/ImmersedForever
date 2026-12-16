@@ -30,33 +30,62 @@ IMF.CardStack = Stack
 
 -- side: "left" (the stack left of an anchor, cards' diamonds on their right,
 -- nearest you) or "right"; max: how many at once; place: the section its
--- place and size are kept in, when not section's (the tracker's alerts)
+-- place and size are kept in, when not section's (the tracker's alerts).
+-- Two choices a stack can take from its section, when it is given them:
+--   * maxField: the section's field for how many show at once (else max)
+--   * queue: the ones over that wait their turn, their time not running,
+--     and show as one before them goes (else they're dropped, oldest first)
+-- and the section's grow ("down", the default, or "up"): which way the
+-- cards after the first go from the anchor.
+Stack.CAP = 8   -- (the most cards a stack can show at once)
+
 function Stack.New(name, section, side, max, place)
-    local self = setmetatable({ section = section, place = place or section, side = side, max = max or 3,
+    local self = setmetatable({ name = name, section = section, place = place or section, side = side, max = max or 3,
         items = {}, cards = {} }, Stack)
     self.anchor = CreateFrame("Frame", name, UIParent)
     self.anchor:SetSize(260, 40)
     self.anchor:SetFrameStrata("LOW")
-    for i = 1, self.max do
-        local c = IMF.Card.New(name .. "Card" .. i, { seamless = true })
-        c:SetSide(side == "left" and "right" or "left")
+    for i = 1, self.max do self:Card(i) end
+    return self
+end
+
+function Stack:Card(i)
+    local c = self.cards[i]
+    if not c then
+        c = IMF.Card.New(self.name .. "Card" .. i, { seamless = true })
+        c:SetSide(self.side == "left" and "right" or "left")
         self.cards[i] = c
     end
-    return self
+    return c
+end
+
+-- How many show at once now
+function Stack:Max()
+    local n = self.maxField and tonumber(IMF.DB(self.section)[self.maxField]) or self.max
+    return math.max(1, math.min(Stack.CAP, math.floor(n or self.max)))
 end
 
 -- content: a card's content (Card.lua) with a key; hold in seconds. The same
 -- key showing or waiting: changed in place, its time renewed.
 function Stack:Push(content, hold)
-    local until_ = GetTime() + (hold or 4)
-    for _, it in ipairs(self.items) do
+    hold = hold or 4
+    local max = self:Max()
+    for i, it in ipairs(self.items) do
         if it.content.key == content.key then
-            it.content, it.untilT = content, until_
+            it.content, it.hold = content, hold
+            if not self.queue or i <= max then it.untilT = GetTime() + hold end
             return
         end
     end
-    table.insert(self.items, { content = content, untilT = until_ })
-    while #self.items > self.max * 2 do table.remove(self.items, 1) end
+    -- (waiting: its time starts once it shows)
+    local item = { content = content, hold = hold }
+    if not self.queue or #self.items < max then item.untilT = GetTime() + hold end
+    table.insert(self.items, item)
+    local keep = self.queue and (max + 20) or max * 2
+    while #self.items > keep do
+        -- (too many: the oldest waiting one goes, or the oldest)
+        table.remove(self.items, self.queue and max + 1 or 1)
+    end
 end
 
 function Stack:Clear() self.items = {} end
@@ -64,14 +93,25 @@ function Stack:Clear() self.items = {} end
 function Stack:Update(elapsed)
     local s = IMF.DB(self.section)
     local now = GetTime()
+    local max = self:Max()
     for i = #self.items, 1, -1 do
-        if self.items[i].untilT <= now then table.remove(self.items, i) end
+        local t = self.items[i].untilT
+        if t and t <= now then table.remove(self.items, i) end
+    end
+    if self.queue then
+        -- (the ones now in view start their time; ones pushed out of view wait)
+        for i, it in ipairs(self.items) do
+            if i <= max then it.untilT = it.untilT or (now + (it.hold or 4))
+            else it.untilT = nil end
+        end
     end
     local file = IMF.FontFile(s.font)
     local prev
     local edge = self.side == "left" and "RIGHT" or "LEFT"
-    for i, c in ipairs(self.cards) do
-        local it = self.items[i]
+    local up = s.grow == "up"
+    for i = 1, math.max(max, #self.cards) do
+        local c = self:Card(i)
+        local it = i <= max and self.items[i] or nil
         -- (a live content: its words may change each frame, as a time running down)
         local content = it and (type(it.content.live) == "function" and it.content.live(it.content) or it.content) or nil
         c:Fonts(file, s.titleSize or 15, IMF.FONT_PLAIN, s.textSize or 12)
@@ -79,7 +119,8 @@ function Stack:Update(elapsed)
         local p = c.panel
         p:SetScale(IMF.DB(self.place).scale or 1)
         p:ClearAllPoints()
-        if prev then p:SetPoint("TOP" .. edge, prev, "BOTTOM" .. edge, 0, -(s.gap or 8))
+        if prev and up then p:SetPoint("BOTTOM" .. edge, prev, "TOP" .. edge, 0, s.gap or 8)
+        elseif prev then p:SetPoint("TOP" .. edge, prev, "BOTTOM" .. edge, 0, -(s.gap or 8))
         else p:SetPoint("TOP" .. edge, self.anchor, "TOP" .. edge, 0, 0) end
         if c:Active() then prev = p end
     end
@@ -89,6 +130,7 @@ end
 -- Buff and debuff notices
 ---------------------------------------------------------------------------
 local auras = Stack.New("ImmersedForeverAuraNotices", "notices", "left", 3)
+auras.maxField, auras.queue = "maxShown", true
 NT.stack = auras
 IMF.Movable(auras.anchor, "notices", "Buff notices")
 
