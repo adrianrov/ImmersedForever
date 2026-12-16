@@ -24,7 +24,10 @@ local POWER_COLORS = { MANA = { 0.25, 0.55, 1 }, RAGE = { 1, 0.2, 0.2 }, ENERGY 
     FOCUS = { 1, 0.5, 0.25 }, RUNIC_POWER = { 0, 0.82, 1 }, HAPPINESS = { 0.3, 0.9, 0.3 } }
 local POWER_LABEL = { MANA = { "MP", "Mana" }, RAGE = { "RP", "Rage" }, ENERGY = { "EP", "Energy" },
     FOCUS = { "FP", "Focus" }, RUNIC_POWER = { "RP", "Runic" } }
-local XP, RESTED = { 0.6, 0.35, 0.9 }, { 0.3, 0.55, 1 }
+-- (experience stays purple, rested or not: blue read as a second mana line.
+-- Rested is a paler purple stretch past what you have, as the game draws it)
+local XP, RESTED = { 0.62, 0.32, 0.92 }, { 0.82, 0.62, 1, 0.45 }
+local XP_BUBBLES = 10     -- (the line cut in tenths, as the game's bar is)
 local STATE = { combat = { 1, 0.3, 0.25 }, resting = { 0.4, 0.8, 1 } }
 local CAST_COLORS = { cast = { 1, 0.75, 0.2 }, channel = { 0.3, 0.9, 0.4 }, interrupted = { 1, 0.2, 0.2 } }
 local STEP = 0.1
@@ -55,10 +58,50 @@ local function Line(parent, height)
         bar:SetReverseFill(reverse)   -- (each half fills away from the diamond)
         bar:SetMinMaxValues(0, 1)
         bar:SetValue(1)
-        halves[i] = { holder = holder, bar = bar }
+        halves[i] = { holder = holder, bar = bar, reverse = reverse }
     end
     return halves
 end
+
+-- The experience line's extras: the rested stretch under the bar, and dark
+-- notches cutting it in tenths (a look no other line has)
+local function XPExtras(halves)
+    for _, h in ipairs(halves) do
+        local rested = CreateFrame("StatusBar", nil, h.holder)
+        rested:SetAllPoints()
+        rested:SetStatusBarTexture(IMF.WHITE)
+        rested:SetReverseFill(h.reverse)
+        rested:SetMinMaxValues(0, 1)
+        rested:SetValue(0)
+        rested:SetStatusBarColor(RESTED[1], RESTED[2], RESTED[3], RESTED[4])
+        local level = h.holder:GetFrameLevel()
+        rested:SetFrameLevel(level + 1)
+        h.bar:SetFrameLevel(level + 2)
+        h.rested = rested
+        local notches = CreateFrame("Frame", nil, h.holder)
+        notches:SetAllPoints()
+        notches:SetFrameLevel(level + 3)
+        h.notches = {}
+        for n = 1, XP_BUBBLES - 1 do
+            local t = notches:CreateTexture(nil, "OVERLAY")
+            t:SetColorTexture(0, 0, 0, 0.85)
+            t:SetWidth(1)
+            h.notches[n] = t
+        end
+        local function Place()
+            local w = h.holder:GetWidth()
+            if not Number(w) or w <= 0 then return end
+            for n, t in ipairs(h.notches) do
+                t:ClearAllPoints()
+                t:SetPoint("TOP", h.holder, "TOPLEFT", math.floor(w * n / XP_BUBBLES + 0.5), 0)
+                t:SetPoint("BOTTOM", h.holder, "BOTTOMLEFT", math.floor(w * n / XP_BUBBLES + 0.5), 0)
+            end
+        end
+        h.holder:SetScript("OnSizeChanged", Place)
+        Place()
+    end
+end
+P.XP_BUBBLES = XP_BUBBLES
 
 local function Both(halves, method, ...)
     for _, h in ipairs(halves) do
@@ -117,7 +160,10 @@ function Block.New(parent, tileSize, opts)
     b.axis:SetSize(1, 1)
     b.health = Line(b.root, opts.lineH or 5)
     b.power = Line(b.root, opts.powerH or 2)
-    if opts.xp then b.xp = Line(b.root, 2) end
+    if opts.xp then
+        b.xp = Line(b.root, opts.xpH or 3)
+        XPExtras(b.xp)
+    end
     if opts.cast then
         b.cast = Line(b.root, 3)
         for _, h in ipairs(b.cast) do
@@ -218,7 +264,7 @@ function Block:Layout(side, W, s, top)
     for _, fs in ipairs({ self.ppNum, self.extra, self.more }) do IMF.SetFont(fs, file, ps, "OUTLINE") end
     IMF.SetFont(self.name, file, self.opts.nameSize or 12, outline)
     -- the numbers near the diamond (or the left end), the percent at the far end
-    local under = -(lh / 2 + 3 + (showPower and (self.opts.powerH or 2) + 2 or 0) + (showXP and 4 or 0))
+    local under = -(lh / 2 + 3 + (showPower and (self.opts.powerH or 2) + 2 or 0) + (showXP and (self.opts.xpH or 3) + 2 or 0))
     local function At(fs, point, xo, yo, justify)
         fs:ClearAllPoints()
         fs:SetPoint(point, self.axis, "CENTER", xo, yo)
@@ -377,6 +423,12 @@ end
 
 -- Its second line: "+3,200 rested (14%)  ·  12,769 to level" (each part a
 -- setting; rested as a share of the level); shorter forms after it
+-- Where the rested stretch ends: past what you have, never past the level
+function P.RestedTo(cur, top, rested)
+    if not (Number(rested) and rested > 0) then return 0 end
+    return math.min(top, cur + rested)
+end
+
 function P.MoreTexts(s, cur, top, rested)
     local r = s.showRested and rested > 0 and ("+%s rested"):format(Short(rested)) or nil
     local rPct = r and ("%s (%d%%)"):format(r, math.floor(rested / top * 100 + 0.5)) or nil
@@ -454,7 +506,8 @@ function Block:Refresh(unit, s)
     end
     ShowLine(self.power, hasPower)
     if not hasPower then self.ppNum:SetText("") end
-    -- experience (yours, not at the top level): purple, blue while rested
+    -- experience (yours, not at the top level): purple, notched in tenths,
+    -- rested a paler stretch after it
     if self.xp then
         local cur, top = UnitXP and UnitXP(unit), UnitXPMax and UnitXPMax(unit)
         local on = s.showXP and Number(cur) and Number(top) and top > 0
@@ -465,8 +518,15 @@ function Block:Refresh(unit, s)
             Both(self.xp, "SetValue", cur)
             local rested = GetXPExhaustion and GetXPExhaustion()
             local isRested = Number(rested) and rested > 0
-            local c = isRested and RESTED or XP
+            local c = XP
             ColorLine(self.xp, c[1], c[2], c[3])
+            local upTo = P.RestedTo(cur, top, (s.showRested and isRested) and rested or 0)
+            for _, h in ipairs(self.xp) do
+                if h.rested then
+                    Try(h.rested.SetMinMaxValues, h.rested, 0, top)
+                    Try(h.rested.SetValue, h.rested, upTo)
+                end
+            end
             Fit(self.extra, self.textW, P.XPTexts(s, cur, top))
             self.extra:SetTextColor(c[1], c[2], c[3])
             Fit(self.more, self.textW, P.MoreTexts(s, cur, top, isRested and rested or 0))

@@ -2,7 +2,7 @@
 ## Title: Immersed Forever: Sextant
 ## Notes: The game's minimap, made for the Steam Deck: square and bigger in the bottom-right corner, the zone over it, the clock and your coordinates under it in large text, a rail of diamond tiles beside it (tracking, calendar, mail, the queue, every add-on's minimap button in one tray), zoom from the pad and an auto zoom-out.
 ## Author: adrianrov
-## Version: 1.20.0
+## Version: 1.20.1
 ## Dependencies: ImmersedForever
 ## OptionalDeps: ImmersedForever_Lens
 ## X-License: MIT

@@ -293,7 +293,7 @@ function IMF.Lens.Options(root, rootLayout)
     Dropdown(cat, "player", "xpText", "Experience text", { { "percent", "Percent (XP 5%)" },
         { "numbers", "Numbers (XP 450 / 9,000)" }, { "both", "Both (XP 450 / 9,000 (5%))" } })
     Checkbox(cat, "player", "showRested", "Rested experience",
-        "A line under the experience says \"+N rested\" while you have some, and how much of the level that is.")
+        "A line under the experience says \"+N rested\" while you have some, and how much of the level that is; the line shows it as a paler stretch after your experience.")
     Checkbox(cat, "player", "xpToGo", "Experience left to level", "On the same line: \"N to level\".")
     Header(layout, "Name")
     Checkbox(cat, "player", "showName", "Your name")

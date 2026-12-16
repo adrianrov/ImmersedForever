@@ -502,20 +502,12 @@ function PF.PadTargeting()
     end
 end
 
--- The game's raid-targeting prompt and cursor box (Blizzard_GamepadTargeting):
--- at 0 with its frames
-local GAME_PICKER = { "RaidTargetingFreeSelection" }
-
+-- The game's free-selection cursor (Blizzard_GamepadTargeting's
+-- RaidTargetingFreeSelection) is left alone: it's very likely what R3's ping
+-- aims with, and with it at 0 pinging looked dead (1.20.0). Only the box over the hidden frames fades.
 local function HideRaidBits()
     local s = IMF.DB("party")
     local hide = Hiding()
-    for _, n in ipairs(GAME_PICKER) do
-        local f = _G[n]
-        if f then IMF.FadeFor(f, "party", hide) end
-    end
-    local picker = _G.RaidTargetingFreeSelection
-    local legend = picker and picker.raidTargetingFooter and picker.raidTargetingFooter.inputLegend
-    if type(legend) == "table" then IMF.FadeFor(legend, "party", hide) end
     local group = _G.GamepadGroupTargetingFrame
     if group and group.TargetHighlight then IMF.FadeFor(group.TargetHighlight, "party", hide) end
     for _, n in ipairs(GAME_RAID) do
@@ -549,6 +541,11 @@ function PF.Probe(say)
         tostring(s.hideGame), tostring(s.gameMenu), tostring(IsInRaid and IsInRaid() or false)))
     say(("  party targeting on L1 (%s): %s, ours turned it on %s"):format(PARTY_CVAR, tostring(CVar(PARTY_CVAR)),
         tostring(s.padTargetingWas ~= nil)))
+    -- (what R3 does now, overrides counted: a ping that won't start)
+    if GetBindingAction then
+        local ok, action = pcall(GetBindingAction, "PADRSTICK", true)
+        say(("  R3 does: %s"):format(ok and tostring(action ~= "" and action or "nothing") or "?"))
+    end
     for _, n in ipairs({ "CompactRaidFrameManager", "CompactRaidFrameContainer", "CompactPartyFrame", "PartyFrame",
         "RaidTargetingFreeSelection", "SmartNavigation" }) do
         local f = _G[n]

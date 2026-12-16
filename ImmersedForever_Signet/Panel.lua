@@ -98,10 +98,12 @@ tabsLine:SetPoint("TOPRIGHT", -PAD, -8)
 tabsLine:SetHeight(28)
 local tabText = Text(tabsLine, 17, "GameFontNormal")
 tabText:SetPoint("CENTER")
--- (the full scan: a button on the right, its age on the left, on every tab)
-local scanButton = CreateFrame("Button", nil, tabsLine)
-scanButton:SetSize(150, 24)
-scanButton:SetPoint("RIGHT", tabsLine, "RIGHT", 0, 0)
+-- (the full scan: a button under the tabs on the right, its age left of it,
+-- on every tab; the tabs line is the tabs' alone)
+local SCAN_H = 24
+local scanButton = CreateFrame("Button", nil, frame)
+scanButton:SetSize(150, SCAN_H)
+scanButton:SetPoint("TOPRIGHT", tabsLine, "BOTTOMRIGHT", 0, -2)
 scanButton:RegisterForClicks("LeftButtonUp")
 scanButton.edge = scanButton:CreateTexture(nil, "BACKGROUND")
 scanButton.edge:SetAllPoints()
@@ -120,8 +122,8 @@ scanButton:SetScript("OnClick", function()
     local ok, why = SG.Market.FullScan()
     if P.Banner then P.Banner(ok and "info" or "warn", ok and "Reading every listing's price..." or why) end
 end)
-local scanText = Text(tabsLine, 12)
-scanText:SetPoint("TOPRIGHT", scanButton, "BOTTOMRIGHT", 0, -4)
+local scanText = Text(frame, 12)
+scanText:SetPoint("RIGHT", scanButton, "LEFT", -8, 0)
 scanText:SetJustifyH("RIGHT")
 scanText:SetTextColor(0.7, 0.7, 0.7)
 local function Ago(sec)
@@ -141,11 +143,11 @@ local function ScanLine()
     local wait = SG.Market.FullScanWait()
     return ("Last scan %s%s"):format(Ago(time() - last), wait > 0 and (" · next in " .. math.ceil(wait / 60) .. " min") or "")
 end
--- Where the tabs start, from the line's centre: centred, but ending 8
--- short of the scan button on the right, and never off the left edge
+-- Where the tabs start, from the line's centre: centred, never off the left
+-- edge (buttonW: room kept on the right, none now the scan button is below)
 function P.TabsStart(total, lineW, buttonW)
     local x = -total / 2
-    local maxRight = lineW / 2 - buttonW - 8
+    local maxRight = lineW / 2 - (buttonW or 0)
     if x + total > maxRight then x = maxRight - total end
     return math.max(-lineW / 2, x)
 end
@@ -316,7 +318,7 @@ local budgetBoxes = P.MoneyBoxes(chips)
 budgetBoxes:SetPoint("LEFT", budgetLabel, "RIGHT", 10, 0)
 local budgetText = Text(chips, 14)
 budgetText:SetPoint("LEFT", budgetBoxes, "RIGHT", 6, 0)
-budgetText:SetPoint("RIGHT", chips, "RIGHT", -2, 0)
+budgetText:SetPoint("RIGHT", scanText, "LEFT", -8, 0)
 budgetText:SetJustifyH("LEFT")
 budgetText:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
 -- (typed: a limit of your own)
@@ -429,7 +431,8 @@ local function PlaceList(tab)
     local above = noChips and tabsLine or chips
     local w = tab and (tab.PaneWidth and tab.PaneWidth() or tab.paneWidth)
     list:ClearAllPoints()
-    list:SetPoint("TOPLEFT", above, "BOTTOMLEFT", -4, noChips and -22 or -4)
+    -- (no chips: room for the scan row first)
+    list:SetPoint("TOPLEFT", above, "BOTTOMLEFT", -4, noChips and -(SCAN_H + 8) or -4)
     list:SetPoint("BOTTOM", frame, "BOTTOM", 0, P.FootHeight and P.FootHeight() or 112)
     if w then
         list:SetPoint("RIGHT", frame, "RIGHT", -(PAD + w + 8), 0)
@@ -1069,11 +1072,11 @@ function P.Render()
         total = total + widths[i]
         b.go = piece[2]
     end
-    -- (centred, unless that runs into the scan button: then moved left of it)
+    -- (centred on the whole line, kept inside it)
     local x = -total / 2
     local lineW = tabsLine:GetWidth()
     if IMF.Number(lineW) and lineW > 0 then
-        x = P.TabsStart(total, lineW, scanButton:GetWidth() or 150)
+        x = P.TabsStart(total, lineW, 0)
     end
     for i = 1, #pieces do
         local b = tabParts[i]
