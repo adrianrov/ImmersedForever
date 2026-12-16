@@ -421,9 +421,20 @@ local function Hiding()
     local inRaid = IsInRaid and IsInRaid() or false
     return (s.enabled and s.hideGame and not inRaid) and true or false
 end
+-- (the outline ignores its frame's alpha, so it gets a fade of its own: a
+-- plain SetAlpha didn't hold. The frame's mouse/gamepad highlight too: the
+-- game's gamepad cursor locks it on the one it picks)
 local function Outline(f, hide)
-    local h = type(f) == "table" and f.selectionHighlight
-    if type(h) == "table" and h.SetAlpha then pcall(h.SetAlpha, h, hide and 0 or 1) end
+    if type(f) ~= "table" then return end
+    local h = f.selectionHighlight
+    if type(h) == "table" and h.SetAlpha then
+        pcall(h.SetAlpha, h, hide and 0 or 1)
+        IMF.FadeFor(h, "party", hide)
+    end
+    if f.GetHighlightTexture then
+        local ok, hl = pcall(f.GetHighlightTexture, f)
+        if ok and type(hl) == "table" then IMF.FadeFor(hl, "party", hide) end
+    end
 end
 local function Collect()
     for _, prefix in ipairs({ "CompactPartyFrameMember", "CompactRaidFrame" }) do
@@ -459,9 +470,54 @@ local function Hook()
     end)
 end
 
+-- L1's D-pad: the game either targets party1-4 straight away (its party
+-- targeting) or moves a cursor over its raid-style frames, which are hidden
+-- while ours show: a box sliding over nothing. So while ours stand in for
+-- them, party targeting is on (the game's setting; what it was is put back
+-- when ours stop standing in). Out of a fight only: the game rebuilds its
+-- secure buttons when it changes.
+local PARTY_CVAR = "GamepadUsePartyTargeting"
+local function CVar(name)
+    local get = C_CVar and C_CVar.GetCVar or GetCVar
+    if not get then return nil end
+    local ok, v = pcall(get, name)
+    if ok and type(v) == "string" then return v end
+end
+local function SetCVarSafe(name, v)
+    local set = C_CVar and C_CVar.SetCVar or SetCVar
+    if set then pcall(set, name, v) end
+end
+function PF.PadTargeting()
+    if InCombatLockdown and InCombatLockdown() then return end
+    local s = IMF.DB("party")
+    local cur = CVar(PARTY_CVAR)
+    if cur == nil then return end
+    local want = s.enabled and s.hideGame and s.padTargeting
+    if want and cur == "0" then
+        s.padTargetingWas = cur
+        SetCVarSafe(PARTY_CVAR, "1")
+    elseif not want and s.padTargetingWas then
+        if cur ~= s.padTargetingWas then SetCVarSafe(PARTY_CVAR, s.padTargetingWas) end
+        s.padTargetingWas = nil
+    end
+end
+
+-- The game's raid-targeting prompt and cursor box (Blizzard_GamepadTargeting):
+-- at 0 with its frames
+local GAME_PICKER = { "RaidTargetingFreeSelection" }
+
 local function HideRaidBits()
     local s = IMF.DB("party")
     local hide = Hiding()
+    for _, n in ipairs(GAME_PICKER) do
+        local f = _G[n]
+        if f then IMF.FadeFor(f, "party", hide) end
+    end
+    local picker = _G.RaidTargetingFreeSelection
+    local legend = picker and picker.raidTargetingFooter and picker.raidTargetingFooter.inputLegend
+    if type(legend) == "table" then IMF.FadeFor(legend, "party", hide) end
+    local group = _G.GamepadGroupTargetingFrame
+    if group and group.TargetHighlight then IMF.FadeFor(group.TargetHighlight, "party", hide) end
     for _, n in ipairs(GAME_RAID) do
         local f = _G[n]
         if f then IMF.FadeFor(f, "party", hide) end
@@ -482,6 +538,7 @@ roster:RegisterEvent("PLAYER_ENTERING_WORLD")
 roster:RegisterEvent("PLAYER_TARGET_CHANGED")
 roster:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_TARGET_CHANGED" then guard(PF.Outlines) else guard(HideRaidBits) end
+    if event == "PLAYER_ENTERING_WORLD" then guard(PF.PadTargeting) end
 end)
 
 -- /imf party probe (and the report): the game's party pieces, what shows
@@ -490,7 +547,10 @@ function PF.Probe(say)
     local s = IMF.DB("party")
     say(("ours on %s, hide the game's %s, game's menu %s, in a raid %s"):format(tostring(s.enabled),
         tostring(s.hideGame), tostring(s.gameMenu), tostring(IsInRaid and IsInRaid() or false)))
-    for _, n in ipairs({ "CompactRaidFrameManager", "CompactRaidFrameContainer", "CompactPartyFrame", "PartyFrame" }) do
+    say(("  party targeting on L1 (%s): %s, ours turned it on %s"):format(PARTY_CVAR, tostring(CVar(PARTY_CVAR)),
+        tostring(s.padTargetingWas ~= nil)))
+    for _, n in ipairs({ "CompactRaidFrameManager", "CompactRaidFrameContainer", "CompactPartyFrame", "PartyFrame",
+        "RaidTargetingFreeSelection", "SmartNavigation" }) do
         local f = _G[n]
         if f then
             local ok, shown, alpha = pcall(function() return f:IsVisible(), f:GetEffectiveAlpha() end)
@@ -507,8 +567,10 @@ function PF.Probe(say)
             local name = f.GetName and f:GetName() or "?"
             local parent = f.GetParent and f:GetParent()
             local pname = parent and parent.GetName and parent:GetName() or "?"
-            return ("  %s (in %s) unit %s, outline shown %s, its alpha %s"):format(tostring(name), tostring(pname),
-                tostring(f.unit), tostring(h and h:IsVisible()), tostring(h and h:GetEffectiveAlpha()))
+            local hl = f.GetHighlightTexture and f:GetHighlightTexture()
+            return ("  %s (in %s) unit %s, outline shown %s, its alpha %s, highlight %s"):format(tostring(name),
+                tostring(pname), tostring(f.unit), tostring(h and h:IsVisible()), tostring(h and h:GetEffectiveAlpha()),
+                tostring(hl and hl:IsVisible() and hl:GetEffectiveAlpha()))
         end)
         count = count + 1
         if count <= 12 then say(ok and line or "  (one unreadable)") end
@@ -535,6 +597,7 @@ function PF.Apply()
         if f then IMF.FadeFor(f, "party", (s.enabled and s.hideGame) and true or false) end
     end
     HideRaidBits()
+    PF.PadTargeting()
     Layout()
     since = STEP
 end

@@ -11,6 +11,12 @@ local N = {}
 IMF.WhatsNew = N
 
 N.entries = {
+    { version = "Unreleased", notes = {
+        { "Lens: L1's party buttons fixed",
+            "Party portraits show on the D-pad and yours on A, Y shows the next raid marker, and buttons with nothing to do are dimmed." },
+        { "Lens: no more white box by the party frames",
+            "The game's hidden party frames no longer draw their target outline. L1 + D-pad targets party members (Party page)." },
+    } },
     { version = "1.19.1", notes = {
         { "Lens: a button press wakes the player frame",
             "Faded while idle, it comes back to full on any gamepad button, as the gamepad bar does. Player and pet > Look > Wake on a button press." },
