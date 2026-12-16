@@ -21,6 +21,7 @@ Check.lua
 Options.lua
 Profiles.lua
 Deck.lua
+Shoot.lua
 Menu.lua
 Setup.lua
 QuickMenu.lua

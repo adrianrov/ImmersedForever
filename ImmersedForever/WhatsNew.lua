@@ -11,6 +11,10 @@ local N = {}
 IMF.WhatsNew = N
 
 N.entries = {
+    { version = "Unreleased", notes = {
+        { "X shoots the wand",
+            "With a wand in your ranged slot, X on an enemy you target shoots it, and pressing X again keeps shooting. Or X keeps attacking with your weapon. Off to start: the core's Controller page, or /imf wand." },
+    } },
     { version = "1.19.1", notes = {
         { "Lens: a button press wakes the player frame",
             "Faded while idle, it comes back to full on any gamepad button, as the gamepad bar does. Player and pet > Look > Wake on a button press." },

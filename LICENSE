@@ -24,7 +24,7 @@ SOFTWARE.
 Portions of this software (the quest arrow's gem, the quest lookup, the
 nameplates and the cast bar's approach, the recipe tables in
 ImmersedForever/Data/Recipes.lua, the item-verdict rules' order, the gear
-weights) are adapted from Improved Forever
+weights, X shooting the wand in ImmersedForever/Shoot.lua) are adapted from Improved Forever
 (https://github.com/markgravity/ImprovedForever), used under its MIT License:
 
 MIT License

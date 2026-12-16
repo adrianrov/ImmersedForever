@@ -409,6 +409,17 @@ local function AttackIcon()
     return Try1(get, id)
 end
 local function InteractIcon(t)
+    -- (X shoots the wand at this target: core Shoot.lua)
+    if IMF.Shoot then
+        local ok, tex, firing = pcall(IMF.Shoot.Icon)
+        if ok and tex then
+            t.icon:SetTexture(tex)
+            t.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+            t.shooting = firing
+            return true
+        end
+    end
+    t.shooting = nil
     local softExists = Try1(UnitExists, "softinteract") or Try1(UnitIsGameObject, "softinteract")
     local softNear = Try1(UnitIsInInteractRange, "softinteract")
     local target = Try1(UnitExists, "target")
@@ -475,7 +486,7 @@ local function Mirror(t, native, interact)
         t.count:SetText("")
         -- (lit while you auto-attack, as the game flashes its own)
         local checked = native.CheckedTexture
-        local on = type(checked) == "table" and checked.IsShown and checked:IsShown()
+        local on = t.shooting or (type(checked) == "table" and checked.IsShown and checked:IsShown())
         t.lit:SetAlpha(on and 0.35 or 0)
         return
     end

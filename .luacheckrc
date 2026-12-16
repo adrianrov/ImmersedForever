@@ -93,6 +93,9 @@ read_globals = {
     "EnumerateFrames", "DoReadyCheck", "SetRaidTarget", "UnitSetRole", "ConvertToRaid",
     "LeaveParty", "C_PartyInfo",
     "IsInGuild", "ClearOverrideBindings", "GetCursorPosition", "IsMouseButtonDown",
+    -- (core Shoot.lua: X shoots the wand; the names Improved Forever uses on Forever)
+    "GetInventoryItemID", "GetSpellTexture", "IsAutoRepeatSpell", "SecureHandlerWrapScript",
+    "SecureHandlerExecute", "GamepadSharedUtility",
 }
 
 files["tests/"] = { std = "+busted", globals = { "_G" }, allow_defined_top = true, read_globals = {} }
