@@ -14,6 +14,10 @@ N.entries = {
     { version = "Unreleased", notes = {
         { "X shoots the wand",
             "With a wand in your ranged slot, X on an enemy you target shoots it, and pressing X again keeps shooting. Or X keeps attacking with your weapon. Off to start: the core's Controller page, or /imf wand." },
+        { "Lens: target percent and threat swap places",
+            "In the Wide layout the health percent sits beside the portrait and the threat moves to the right end." },
+        { "Lens: the quest arrow steps out for a target",
+            "While you have a target the arrow hides, so the target frame can take its place. Quest arrow > Show it while you have a target keeps it up." },
     } },
     { version = "1.19.1", notes = {
         { "Lens: a button press wakes the player frame",

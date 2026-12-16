@@ -3,7 +3,8 @@
 -- it and the yards left under it. Green when you head its way, through
 -- yellow and orange to red turned away (or one colour of your choice). In a
 -- fight: the gem alone, small and plain. Gone on a flight path, while dead,
--- in an instance, and once you're there.
+-- in an instance, and once you're there. It steps out while you have a
+-- target (arrow.withTarget keeps it).
 local IMF = ImmersedForever
 local Geo, Gem = IMF.Geo, IMF.Gem
 
@@ -108,7 +109,9 @@ local function Tick(elapsed)
         since = 0
         Read()
     end
-    local goal = goalAngle and 1 or 0
+    -- (with a target, it steps out for the target frame unless kept: withTarget)
+    local stepOut = not s.withTarget and not IMF.unlocked and IMF.Flag(UnitExists, "target")
+    local goal = (goalAngle and not stepOut) and 1 or 0
     local k = math.min(1, elapsed * FADE)
     shown.alpha = shown.alpha + (goal - shown.alpha) * k
     if goalAngle then

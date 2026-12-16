@@ -56,3 +56,7 @@ T.test("target plate (wide): a big name lifts the axis", function()
     local s = { nameSize = 24, layout = "wide" }
     T.near(TF.Above(s, 5), 2.5 + 3 + 24 + 5, 1e-6, "the name's row")
 end)
+
+T.test("quest arrow: steps out for a target by default", function()
+    T.eq(IMF.DB("arrow").withTarget, false, "withTarget")
+end)
