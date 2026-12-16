@@ -47,6 +47,8 @@ function IMF.Lens.Options(root, rootLayout)
     Checkbox(cat, "arrow", "showName", "Show the quest's name")
     Checkbox(cat, "arrow", "showYards", "Show the yards left")
     Checkbox(cat, "arrow", "combatSmall", "Small and plain in a fight", "The words hide and the gem shrinks.")
+    Checkbox(cat, "arrow", "withTarget", "Show it while you have a target",
+        "Off: the arrow steps out while you have a target, so the target frame can sit in its place.")
     Checkbox(cat, "arrow", "useTracked", "Point at a tracked quest when none is focused")
     Header(layout, "Text")
     Dropdown(cat, "arrow", "font", "Font", FontList)

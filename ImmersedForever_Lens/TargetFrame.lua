@@ -6,7 +6,7 @@
 --                Name <portrait> Elite Beast   Targeting: YOU
 --   ============== <portrait> ==============          health, out from the middle
 --   ------------------ <portrait> ----------------          power, under it
---   12.3K / 20K   Aggro 100% (12) 540 / 1000          62%
+--   12.3K / 20K        62% (12) 540 / 1000   Aggro 100%
 --        [icon] ----- Fireball ----- 1.4               cast
 --
 -- "stacked", the first look, hangs the words under it:
@@ -285,11 +285,11 @@ local function Layout()
     local inner = RADIUS + 10   -- (the words' edge beside the diamond)
     for _, fs in ipairs({ hpLeft, hpRight, threat, ppRight, name, kind, tot }) do fs:ClearAllPoints() end
     hpLeft:SetPoint("TOPLEFT", axis, "CENTER", -W / 2, under)
-    hpRight:SetPoint("TOPRIGHT", axis, "CENTER", W / 2, under)
     if wide then
-        -- one row under the line: health, threat | power, percent
+        -- one row under the line: health, percent | power, threat
+        hpRight:SetPoint("TOPRIGHT", axis, "CENTER", -inner, under)
         threat:SetJustifyH("RIGHT")
-        threat:SetPoint("TOPRIGHT", axis, "CENTER", -inner, under)
+        threat:SetPoint("TOPRIGHT", axis, "CENTER", W / 2, under)
         ppRight:SetJustifyH("LEFT")
         ppRight:SetPoint("TOPLEFT", axis, "CENTER", inner, under)
         -- one row over it: the name left of the diamond, what it is and who
@@ -307,6 +307,7 @@ local function Layout()
         Try(tot.SetWordWrap, tot, false)
         tot:SetPoint("BOTTOMRIGHT", axis, "CENTER", W / 2, over + 1)
     else
+        hpRight:SetPoint("TOPRIGHT", axis, "CENTER", W / 2, under)
         threat:SetJustifyH("LEFT")
         threat:SetPoint("TOPLEFT", hpLeft, "BOTTOMLEFT", 0, -2)
         ppRight:SetJustifyH("RIGHT")

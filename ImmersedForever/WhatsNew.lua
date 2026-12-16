@@ -16,6 +16,10 @@ N.entries = {
             "The rest wait their turn and show as one before them goes. Buff notices > Most shown at once." },
         { "Lens: buff notices can stack up",
             "New ones above the first instead of under it. Buff notices > Stack." },
+        { "Lens: target percent and threat swap places",
+            "In the Wide layout the health percent sits beside the portrait and the threat moves to the right end." },
+        { "Lens: the quest arrow steps out for a target",
+            "While you have a target the arrow hides, so the target frame can take its place. Quest arrow > Show it while you have a target keeps it up." },
     } },
     { version = "1.19.1", notes = {
         { "Lens: a button press wakes the player frame",
