@@ -101,6 +101,7 @@ IMF.RegisterDefaults({
         font = "friz", outline = "", lowHealth = true, rangeFade = true, roles = true,
         debuffs = "dispel", inRaid = false, hideGame = true,
         targetGlow = true, targetColor = "gold", gameMenu = true, partyMenu = true,
+        padTargeting = true,
     },
     notices = {
         enabled = true, x = 0, y = 0, placed = false, scale = 1.0, buffs = true, debuffs = true,

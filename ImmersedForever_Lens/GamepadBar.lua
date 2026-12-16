@@ -366,14 +366,30 @@ end
 
 local function Has(v) return Secret(v) or (v ~= nil and v ~= "") end
 
+-- The unit a targeting button stands for (L1's party page: party1-4 on
+-- the D-pad, you on A, your pet on X, your target's target on B; the game
+-- draws their portraits, which can't be copied, only drawn again)
+local function TargetUnit(native)
+    if not native.GetAttribute then return nil end
+    local ok, kind, unit = pcall(function() return native:GetAttribute("type"), native:GetAttribute("unit") end)
+    if not ok or kind ~= "target" or type(unit) ~= "string" or Secret(unit) then return nil end
+    local okE, exists = pcall(UnitExists, unit)
+    if okE and exists and not Secret(exists) then return unit end
+end
+
+-- What a button shows: has, texture, atlas, the game's icon (an action),
+-- a unit (a portrait), the game's special icon (its crop: a raid marker
+-- is one corner of a sheet of them)
 local function Picture(native)
     if not (native and native:IsShown()) then return false end
     local special = native.SpecialActionIcon
     if type(special) == "table" and special.IsShown and special:IsShown() then
         local atlas = special.GetAtlas and special:GetAtlas()
         if Has(atlas) then return true, nil, atlas end
+        local unit = TargetUnit(native)
+        if unit then return true, nil, nil, nil, unit, special end
         local texture = special:GetTexture()
-        if Has(texture) then return true, texture end
+        if Has(texture) then return true, texture, nil, nil, nil, special end
     end
     local icon = native.icon
     if not (type(icon) == "table" and icon:IsShown()) then return false end
@@ -466,9 +482,37 @@ local function Flag(fn, ...)
     return ok and not Secret(v) and v and true or false
 end
 
+-- A portrait drawn again only when the unit (or who it is) changes, or
+-- every few seconds (a portrait is a small render, not a texture)
+local function Portrait(t, unit)
+    local okG, guid = pcall(UnitGUID, unit)
+    local who = unit .. "|" .. ((okG and type(guid) == "string" and not Secret(guid)) and guid or "?")
+    local now = GetTime()
+    if t.portrait == who and now - (t.portraitAt or 0) < 3 then return end
+    t.portrait, t.portraitAt = who, now
+    t.icon:SetTexCoord(0, 1, 0, 1)
+    if not (SetPortraitTexture and pcall(SetPortraitTexture, t.icon, unit)) then t.icon:SetTexture(nil) end
+end
+
+-- The icon's crop: the game's own where it set one (a raid marker, one
+-- corner of the sheet), else an icon's border trimmed
+local function Crop(tex, special)
+    if special and special.GetTexCoord then
+        local ok, a, b, c, d, e, f, g, h = pcall(special.GetTexCoord, special)
+        if ok and Number(a) and Number(h) and not (a == 0 and b == 0 and c == 0 and d == 1 and e == 1 and f == 0
+            and g == 1 and h == 1) then
+            tex:SetTexCoord(a, b, c, d, e, f, g, h)
+            return
+        end
+    end
+    tex:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+end
+
 local function Mirror(t, native, interact)
     if interact and native and native:IsShown() and InteractIcon(t) then
         if t.empty then t.empty:SetAlpha(0) end
+        t:SetAlpha(1)
+        t.portrait = nil
         t.icon:SetVertexColor(1, 1, 1)
         t.icon:SetDesaturated(false)
         t.timer:SetText("")
@@ -479,8 +523,13 @@ local function Mirror(t, native, interact)
         t.lit:SetAlpha(on and 0.35 or 0)
         return
     end
-    local has, texture, atlas, icon = Picture(native)
+    local has, texture, atlas, icon, unit, special = Picture(native)
     if t.empty then t.empty:SetAlpha(has and 0 or 0.7) end
+    -- (a button the game turned off: dimmed as the game dims it, e.g. an
+    -- empty party seat, no pet, no target to mark)
+    local okA, alpha = pcall(function() return native and native:GetAlpha() end)
+    t:SetAlpha((okA and Number(alpha) and alpha < 0.9) and 0.35 or 1)
+    if not unit then t.portrait = nil end
     if not has then
         t.icon:SetTexture(nil)
         if t.cd then t.cd:Clear() end
@@ -491,9 +540,11 @@ local function Mirror(t, native, interact)
     end
     if atlas then
         t.icon:SetAtlas(atlas)
+    elseif unit then
+        Portrait(t, unit)
     else
         t.icon:SetTexture(texture)
-        t.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+        Crop(t.icon, special)
     end
     -- its colour: the game's (unusable), red out of range, dark cooling down
     if icon then
@@ -552,6 +603,8 @@ local function Mirror(t, native, interact)
     local on = action and (Flag(IsCurrentAction, action) or Flag(IsAutoRepeatAction, action))
     t.lit:SetAlpha(on and 0.35 or 0)
 end
+
+B.Picture, B.Mirror = Picture, Mirror   -- (for the tests)
 
 -- Pressed: the tile dips while its button is held (only watched)
 -- Pressed: the tile shrinks or grows (or neither), and its border lights
@@ -833,10 +886,13 @@ local function FillPreviews(pu, s)
         local up = bar ~= nil and pu.activeBar == bar
         p:SetAlpha(up and 1 or 0.7)
         for i, t in ipairs(p.tiles) do
-            local has, texture, atlas = Picture(Native(bar, i))
+            local has, texture, atlas, _, unit, special = Picture(Native(bar, i))
             t.icon:SetTexture(nil)
             if has and atlas then pcall(t.icon.SetAtlas, t.icon, atlas)
-            elseif has then IMF.Try(t.icon.SetTexture, t.icon, texture) t.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93) end
+            elseif has and unit then
+                t.icon:SetTexCoord(0, 1, 0, 1)
+                if SetPortraitTexture then pcall(SetPortraitTexture, t.icon, unit) end
+            elseif has then IMF.Try(t.icon.SetTexture, t.icon, texture) Crop(t.icon, special) end
             t.glow:SetVertexColor(GOLD[1], GOLD[2], GOLD[3])
             t.glow:SetAlpha(up and 0.25 or 0)
         end
