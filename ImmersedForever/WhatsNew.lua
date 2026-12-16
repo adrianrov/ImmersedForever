@@ -11,11 +11,11 @@ local N = {}
 IMF.WhatsNew = N
 
 N.entries = {
-    { version = "Unreleased", notes = {
+    { version = "1.20.0", notes = {
         { "X shoots the wand",
             "With a wand in your ranged slot, X on an enemy you target shoots it, and pressing X again keeps shooting. Or X keeps attacking with your weapon. Off to start: the core's Controller page, or /imf wand." },
         { "Lens: at most 3 buff notices at once",
-            "The rest wait their turn and show as one before them goes. Buff notices > Most shown at once." },
+            "The rest wait their turn and come in as one of those showing goes. Buff notices > Most shown at once." },
         { "Lens: buff notices can stack up",
             "New ones above the first instead of under it. Buff notices > Stack." },
         { "Lens: target percent and threat swap places",
