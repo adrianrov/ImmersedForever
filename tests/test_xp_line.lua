@@ -1,5 +1,6 @@
--- The experience line: purple whether rested or not (blue read as mana), the
--- rested stretch drawn past what you have, never past the level
+-- The experience line: purple, the rested colour while rested (teal by
+-- default: blue read as mana), the rested stretch drawn past what you have,
+-- never past the level
 local T = ...
 local IMF = T.IMF
 local P = IMF.PlayerFrame
@@ -9,6 +10,14 @@ T.test("the rested stretch ends past your experience, at most at the level", fun
     T.eq(P.RestedTo(100, 1000, nil), 0, "unknown rest: none drawn")
     T.eq(P.RestedTo(100, 1000, 300), 400, "past what you have")
     T.eq(P.RestedTo(900, 1000, 300), 1000, "capped at the level")
+end)
+
+T.test("rested has its own colour, teal unless picked", function()
+    local teal = P.RestedColor("teal")
+    T.eq(P.RestedColor(nil), teal, "default teal")
+    T.eq(P.RestedColor("nope"), teal, "unknown: teal")
+    T.ok(P.RestedColor("blue") ~= teal, "blue still there")
+    T.eq(IMF.DEFAULTS.player.restedColor, "teal", "the setting starts teal")
 end)
 
 T.test("the experience line is cut in tenths", function()

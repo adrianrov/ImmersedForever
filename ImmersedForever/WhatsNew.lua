@@ -14,8 +14,8 @@ N.entries = {
     { version = "1.20.1", notes = {
         { "Signet: room for every tab",
             "The Scan auction house button moved under the tabs, on the right, so the tabs have the whole top line." },
-        { "Lens: experience stays purple",
-            "Rested no longer turns it blue like mana: it's cut in tenths, and rested shows as a paler stretch after it." },
+        { "Lens: rested experience in teal",
+            "No longer blue like mana (Player and pet > Rested colour has Blue, Gold, Pink). Cut in tenths; the rested bonus is a paler stretch after it." },
         { "R3 pings again",
             "The game's ping cursor was being hidden with its party frames." },
     } },

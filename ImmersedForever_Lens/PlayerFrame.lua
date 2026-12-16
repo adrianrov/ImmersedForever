@@ -24,9 +24,23 @@ local POWER_COLORS = { MANA = { 0.25, 0.55, 1 }, RAGE = { 1, 0.2, 0.2 }, ENERGY 
     FOCUS = { 1, 0.5, 0.25 }, RUNIC_POWER = { 0, 0.82, 1 }, HAPPINESS = { 0.3, 0.9, 0.3 } }
 local POWER_LABEL = { MANA = { "MP", "Mana" }, RAGE = { "RP", "Rage" }, ENERGY = { "EP", "Energy" },
     FOCUS = { "FP", "Focus" }, RUNIC_POWER = { "RP", "Runic" } }
--- (experience stays purple, rested or not: blue read as a second mana line.
--- Rested is a paler purple stretch past what you have, as the game draws it)
-local XP, RESTED = { 0.62, 0.32, 0.92 }, { 0.82, 0.62, 1, 0.45 }
+-- (experience purple; while rested the line takes the rested colour, teal by
+-- default: the old blue read as a second mana line. The rested bonus is a
+-- paler stretch of that colour past what you have, as the game draws it)
+local XP = { 0.62, 0.32, 0.92 }
+P.RESTED_COLORS = {
+    { "teal", "Teal", { 0.15, 0.85, 0.72 } },
+    { "blue", "Blue (as mana)", { 0.3, 0.55, 1 } },
+    { "gold", "Gold", { 1, 0.72, 0.2 } },
+    { "pink", "Pink", { 1, 0.45, 0.78 } },
+}
+function P.RestedColor(key)
+    for _, c in ipairs(P.RESTED_COLORS) do
+        if c[1] == key then return c[3] end
+    end
+    return P.RESTED_COLORS[1][3]
+end
+local RESTED_ALPHA = 0.4
 local XP_BUBBLES = 10     -- (the line cut in tenths, as the game's bar is)
 local STATE = { combat = { 1, 0.3, 0.25 }, resting = { 0.4, 0.8, 1 } }
 local CAST_COLORS = { cast = { 1, 0.75, 0.2 }, channel = { 0.3, 0.9, 0.4 }, interrupted = { 1, 0.2, 0.2 } }
@@ -73,7 +87,6 @@ local function XPExtras(halves)
         rested:SetReverseFill(h.reverse)
         rested:SetMinMaxValues(0, 1)
         rested:SetValue(0)
-        rested:SetStatusBarColor(RESTED[1], RESTED[2], RESTED[3], RESTED[4])
         local level = h.holder:GetFrameLevel()
         rested:SetFrameLevel(level + 1)
         h.bar:SetFrameLevel(level + 2)
@@ -506,8 +519,8 @@ function Block:Refresh(unit, s)
     end
     ShowLine(self.power, hasPower)
     if not hasPower then self.ppNum:SetText("") end
-    -- experience (yours, not at the top level): purple, notched in tenths,
-    -- rested a paler stretch after it
+    -- experience (yours, not at the top level): purple, the rested colour
+    -- while rested, notched in tenths, the bonus a paler stretch after it
     if self.xp then
         local cur, top = UnitXP and UnitXP(unit), UnitXPMax and UnitXPMax(unit)
         local on = s.showXP and Number(cur) and Number(top) and top > 0
@@ -518,11 +531,12 @@ function Block:Refresh(unit, s)
             Both(self.xp, "SetValue", cur)
             local rested = GetXPExhaustion and GetXPExhaustion()
             local isRested = Number(rested) and rested > 0
-            local c = XP
+            local c = isRested and P.RestedColor(s.restedColor) or XP
             ColorLine(self.xp, c[1], c[2], c[3])
             local upTo = P.RestedTo(cur, top, (s.showRested and isRested) and rested or 0)
             for _, h in ipairs(self.xp) do
                 if h.rested then
+                    Try(h.rested.SetStatusBarColor, h.rested, c[1], c[2], c[3], RESTED_ALPHA)
                     Try(h.rested.SetMinMaxValues, h.rested, 0, top)
                     Try(h.rested.SetValue, h.rested, upTo)
                 end

@@ -5,7 +5,7 @@ Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries be
 
 ## 1.20.1
 - **Signet: the tabs have the whole top line.** With seven tabs they were crowding the **Scan auction house** button. The button (and when the last scan ran) now sits just under the tabs on the right, on every tab, and the tabs are centred across the full width.
-- **Lens: the experience line no longer looks like a second mana bar.** While rested it turned blue, next to the blue mana line. It now stays purple, rested or not, is cut into tenths like the game's experience bar, is a pixel thicker, and the rested part shows as a paler purple stretch past what you have (as far as the rested bonus reaches, never past the level). Its words stay purple too.
+- **Lens: the experience line no longer looks like a second mana bar.** While rested it turned blue, next to the blue mana line. It still changes colour while you're rested, but to **teal** now; **Rested colour** under Player and pet picks Teal, Blue (as before), Gold or Pink. The line is also cut into tenths like the game's experience bar and is a pixel thicker, and the rested bonus shows as a paler stretch of that colour past what you have (never past the level). Its words take the same colour.
 - **Fixed (Lens): R3 couldn't start a ping.** 1.20.0 faded the game's free-selection cursor along with its hidden party frames, and that cursor is very likely what the ping aims with. It's left alone now; only the box over the hidden frames still fades. `/imf party probe` also says what R3 is bound to right now.
 
 ## 1.20.0
