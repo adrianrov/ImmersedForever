@@ -12,6 +12,10 @@ IMF.WhatsNew = N
 
 N.entries = {
     { version = "Unreleased", notes = {
+        { "Lens: at most 3 buff notices at once",
+            "The rest wait their turn and show as one before them goes. Buff notices > Most shown at once." },
+        { "Lens: buff notices can stack up",
+            "New ones above the first instead of under it. Buff notices > Stack." },
         { "Lens: target percent and threat swap places",
             "In the Wide layout the health percent sits beside the portrait and the threat moves to the right end." },
         { "Lens: the quest arrow steps out for a target",

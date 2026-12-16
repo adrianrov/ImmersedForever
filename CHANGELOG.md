@@ -4,6 +4,8 @@ From 1.0.0 the whole suite (the core and every component) has one version and on
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
 ## Unreleased
+- **Lens: buff and debuff notices show 3 at once, the rest wait their turn.** A new one when three already show waits, its time not running yet, and comes in as soon as one of them goes. **Most shown at once** (1 to 8, 3 to start) under Lens > Buff notices.
+- **Lens: buff and debuff notices can stack up.** **Stack** under Lens > Buff notices: **Down** (as before, new ones under the first) or **Up** (new ones above it).
 - **Lens: the target frame's percent and threat swap places (Wide layout).** The health percent now sits beside the portrait, after the health numbers, and the threat ("Aggro 100%") moves to the right end of the row.
 - **Lens: the quest arrow steps out while you have a target**, so the target frame can sit in its place. It comes back when you clear your target. **Show it while you have a target** under Quest arrow keeps it up.
 
