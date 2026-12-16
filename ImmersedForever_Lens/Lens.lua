@@ -78,7 +78,7 @@ IMF.RegisterDefaults({
         -- (dragged); its width and size in every place
         petAt = "corner", petWidth = 240, petScale = 1.3, petX = 30, petY = 30,
         debuffs = true, buffs = true, auraSize = 22, auraMax = 8,
-        numberLabels = "short", xpText = "both", showRested = true, xpToGo = true,
+        numberLabels = "short", xpText = "both", showRested = true, restedColor = "teal", xpToGo = true,
         namePos = "top", nameFormat = "first",
         auraSides = "buffsLeft", auraAt = "top", auraOrder = "debuffsNear", hideGameAuras = false,
         buffAxis = "horizontal", buffGrowX = "auto", buffGrowY = "auto",

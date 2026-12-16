@@ -37,7 +37,7 @@ read_globals = {
     "C_IncomingSummon", "C_InputInterfaceStyle", "C_Item", "C_Map", "C_MerchantFrame", "C_Minimap",
     "C_NamePlate", "C_PetInfo", "C_QuestLog", "C_SpecializationInfo", "C_Spell", "C_SuperTrack",
     "C_TaxiMap", "C_Texture", "C_Timer", "C_TooltipInfo", "C_TradeSkillUI", "C_UnitAuras",
-    "C_XMLUtil", "seterrorhandler", "geterrorhandler", "debugstack", "CanGuildBankRepair", "CanMerchantRepair", "ChatFontNormal",
+    "C_XMLUtil", "GetBindingAction", "seterrorhandler", "geterrorhandler", "debugstack", "CanGuildBankRepair", "CanMerchantRepair", "ChatFontNormal",
     "ClearOverrideBindings", "ContainerFrameCombinedBags", "CreateColor", "CreateFrame",
     "CreateSettingsButtonInitializer", "CreateSettingsListSectionHeaderInitializer", "CreateVector2D", "CurveConstants", "DEAD",
     "EditModeManagerFrame", "Enum", "EventRegistry", "GameTooltip", "GetActionCooldown",

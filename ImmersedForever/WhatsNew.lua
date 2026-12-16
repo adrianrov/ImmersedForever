@@ -11,6 +11,14 @@ local N = {}
 IMF.WhatsNew = N
 
 N.entries = {
+    { version = "1.20.1", notes = {
+        { "Signet: room for every tab",
+            "The Scan auction house button moved under the tabs, on the right, so the tabs have the whole top line." },
+        { "Lens: rested experience in teal",
+            "No longer blue like mana (Player and pet > Rested colour has Blue, Gold, Pink). Cut in tenths; the rested bonus is a paler stretch after it." },
+        { "R3 pings again",
+            "The game's ping cursor was being hidden with its party frames." },
+    } },
     { version = "1.20.0", notes = {
         { "X shoots the wand",
             "With a wand in your ranged slot, X on an enemy you target shoots it, and pressing X again keeps shooting. Or X keeps attacking with your weapon. Off to start: the core's Controller page, or /imf wand." },
