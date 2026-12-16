@@ -407,6 +407,11 @@ function O.Build()
         local ok, err = pcall(IMF.Deck.Page, root)
         if not ok then IMF.Print("Steam Deck page: " .. tostring(err)) end
     end
+    -- (the controller: X shoots the wand, X keeps attacking)
+    if IMF.Shoot and IMF.Shoot.Page then
+        local ok, err = pcall(IMF.Shoot.Page, root)
+        if not ok then IMF.Print("Controller page: " .. tostring(err)) end
+    end
     -- (profiles, export and import)
     if IMF.Profiles and IMF.Profiles.Page then
         local ok, err = pcall(IMF.Profiles.Page, root)

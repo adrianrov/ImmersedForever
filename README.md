@@ -273,6 +273,14 @@ such as FlickChat or Improved Forever's chat.
   the Deck in one place (UI size, the controller, soft targeting, auto loot, camera speeds). **Set up
   for the Deck** changes what differs from its picks and says which; **Put back** restores the game's
   values from before any change made there. With a short Steam Input guide.
+- **Controller page** (its own settings page): **X shoots the wand**: with a wand in your ranged
+  slot, X on a living enemy you target shoots it instead of swinging your melee weapon, and pressing
+  it again keeps shooting (`/imf wand` toggles it; `/imf wand log` says what X does now). **Only in
+  a fight** keeps X the game's press out of one, so looting beside a mob you still target never pulls
+  it. **X keeps attacking**: X starts the melee attack and a second press never stops it. Loot, NPCs
+  and objects stay the game's X, L2 / R2 + X stay the crossbar's, and a window of ours that uses X
+  gets it while it's up. Lens draws Shoot's icon on X's tile while X would shoot. Adapted from
+  Improved Forever's Square shoots the wand (MIT); it steps aside while that one is on.
 - **Profiles** (its own settings page, or `/imf profile`): every character uses the Shared settings
   until you give it its own (a copy of what you use now). **Export** makes a line of text with every
   setting you changed, positions included, to share; **Import** takes one (paste with Ctrl+V). Your
