@@ -7,7 +7,7 @@ T.test("target plate: on by default, the player frame's look and numbers", funct
     local s = IMF.DB("target")
     T.eq(s.plate, "band", "plate")
     T.eq(s.plateAlpha, 0.6, "plateAlpha")
-    T.eq(s.numberSize, 13, "numberSize")
+    T.eq(s.numberSize, 11, "numberSize (smaller than the player's, so the Wide row fits)")
 end)
 
 T.test("target plate (stacked): from over the health line to under the name and kind", function()
