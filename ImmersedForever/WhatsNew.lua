@@ -11,6 +11,10 @@ local N = {}
 IMF.WhatsNew = N
 
 N.entries = {
+    { version = "Unreleased", notes = {
+        { "Signet: a Crates tab",
+            "Waylaid Crates: what filling each costs you against the Merchant's Favor it gives, the cheapest first, counting the crates and materials you carry. A opens a crate's bundles; Buy all buys the crate and its cheapest bundle. R3 checks prices." },
+    } },
     { version = "1.20.1", notes = {
         { "Signet: room for every tab",
             "The Scan auction house button moved under the tabs, on the right, so the tabs have the whole top line." },

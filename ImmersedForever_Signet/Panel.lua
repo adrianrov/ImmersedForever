@@ -1062,19 +1062,27 @@ function P.Render()
     local pieces = { { Glyph("PADLSHOULDER", 28), function() P.Click("tabPrev") end } }
     for i, part in ipairs(parts) do pieces[#pieces + 1] = { part, function() P.SetTab(i) end } end
     pieces[#pieces + 1] = { Glyph("PADRSHOULDER", 28), function() P.Click("tabNext") end }
-    local total, widths = 0, {}
-    for i, piece in ipairs(pieces) do
-        local b = TabPart(i)
-        b.text:SetText(piece[1])
-        local w = b.text:GetStringWidth()
-        if not IMF.Number(w) or w <= 0 then w = 60 end
-        widths[i] = w + 18
-        total = total + widths[i]
-        b.go = piece[2]
+    local lineW = tabsLine:GetWidth()
+    local total, widths
+    -- (the names a size smaller while they'd overflow the line: eight tabs
+    -- in the narrow window beside the auction house)
+    for size = 17, 12, -1 do
+        total, widths = 0, {}
+        for i, piece in ipairs(pieces) do
+            local b = TabPart(i)
+            local file, _, flags = b.text:GetFont()
+            if file then b.text:SetFont(file, size, flags) end
+            b.text:SetText(piece[1])
+            local w = b.text:GetStringWidth()
+            if not IMF.Number(w) or w <= 0 then w = 60 end
+            widths[i] = w + math.floor(size)
+            total = total + widths[i]
+            b.go = piece[2]
+        end
+        if not (IMF.Number(lineW) and lineW > 0) or total <= lineW then break end
     end
     -- (centred on the whole line, kept inside it)
     local x = -total / 2
-    local lineW = tabsLine:GetWidth()
     if IMF.Number(lineW) and lineW > 0 then
         x = P.TabsStart(total, lineW, 0)
     end

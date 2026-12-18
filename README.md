@@ -116,14 +116,14 @@ the pad, each button meaning the same thing on every tab:
 | L1 / R1 | The tabs |
 | D-pad up / down | Move |
 | L2 / R2 | The previous / next group (slot, kind, category), else a page |
-| D-pad left / right | The row's number: how many (Consumables, Buy, Crafting), the price (Sell); on Upgrades' overview, the slot's option |
+| D-pad left / right | The row's number: how many (Consumables, Buy, Crafting, Crates), the price (Sell); on Upgrades' overview, the slot's option |
 | A | Open or fold a row, or **Buy... / Post... / Cancel...**: the confirm window, where A does it |
 | B | Back one step (an editor, the filters, an item's listings), then out of Signet |
-| X | Type or set an exact value: a name or a bid (Buy), the price (Sell); Sort on Upgrades, order on Crafting |
+| X | Type or set an exact value: a name or a bid (Buy), the price (Sell); Sort on Upgrades, order on Crafting and Crates |
 | Y | Money: the budget (Upgrades, Consumables, Buy), the price preset (Sell) |
 | View | The item's tooltip, on and off |
 | L3 | Filters and options (on Upgrades, whom it shops for too) |
-| R3 | Search again (on Sell, a full price scan; on Auctions, look at your auctions again; on Crafting, check prices) |
+| R3 | Search again (on Sell, a full price scan; on Auctions, look at your auctions again; on Crafting and Crates, check prices) |
 
 - **Prices of its own**: every search adds the lowest buyouts it sees to Immersed Forever's own price
   book, and R3 on Sell reads every listing's price (one full scan every 15 minutes). Auctionator's
@@ -185,6 +185,14 @@ the pad, each button meaning the same thing on every tab:
   you're missing. X changes the order (profit, profit for each gold, name); R3 checks prices on
   the auction house, what has none first; L3 also groups by profession and hides what doesn't
   profit.
+- **Crates**: Waylaid Crates and Merchant's Favor, after Crafting. Each crate with what filling
+  it costs you (the crate unless you carry one, and its cheapest bundle less what you carry), the
+  Favor it gives and the **gold a Favor**, the cheapest first; crates in your bags come first, and
+  sealed ones get a reminder of where to hand them in. A opens a crate's bundles (A on one buys
+  what's missing of it); **Buy all** buys the crate and its cheapest bundle one after another, and
+  **Fill every crate you carry** does it for all of yours. Left / right how many crates to fill;
+  X the order; R3 checks prices; L3 filters (your level, gathered or crafted, what you carry free
+  or at its price).
 - **Buying ends in a banner**: bought, not bought and why, or no answer (check your mail).
 - **The mouse works too**: the hints along the bottom are buttons, tabs and rows are clickable, the
   wheel scrolls.
