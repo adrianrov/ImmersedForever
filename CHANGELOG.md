@@ -4,6 +4,8 @@ From 1.0.0 the whole suite (the core and every component) has one version and on
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
 ## Unreleased
+- **Lens: your buffs and debuffs wrap to a second line instead of being cut off.** Past 8 they were left out; now each of buffs and debuffs fills **Icons per line** (8 to start) and then wraps to the next line, up to **Lines** (2 to start, 1 to 5), as the game's own buff frame does with its icons per row and rows. Which way they wrap is the **grow up or down** setting they already had (over the line they wrap upward). The old **Most icons** setting is gone; lines times icons per line is the most. In the middle with your name over the portrait, the name moves up above the buffs once they can take two lines, so they never run into it (or put it under the numbers).
+- **Lens: see where your buffs and debuffs go while the layout is unlocked.** In Edit layout every place is filled with a numbered stand-in (buffs gold-edged, debuffs red), laid out exactly as yours would flow, so you can set the lines, size and direction before you play. Yours come back when you lock it.
 - **Lens: the target frame's health numbers no longer run into the percent (Wide layout).** The percent stays beside the portrait, with a small gold dot before it, and the health numbers sit just left of the dot, growing away from it, so they can't overlap however long they get. The numbers are a little smaller (**Number size** now starts at 11, was 13) and so is the target's name (**Name size** starts at 13, was 15). If you had moved either slider, yours is kept.
 
 ## 1.20.1

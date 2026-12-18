@@ -12,6 +12,10 @@ IMF.WhatsNew = N
 
 N.entries = {
     { version = "Unreleased", notes = {
+        { "Lens: buffs wrap to a second line",
+            "Past 8 they were cut off; now they fill Icons per line, then wrap, up to Lines (2 to start), as the game's buff frame does." },
+        { "Lens: preview your buffs in Edit layout",
+            "Every place shows a numbered stand-in while the layout is unlocked, so you see how they'll stack." },
         { "Lens: target numbers no longer overlap",
             "In the Wide layout the health numbers and the percent sit side by side with a dot between them. Both, and the target's name, are a little smaller." },
     } },
