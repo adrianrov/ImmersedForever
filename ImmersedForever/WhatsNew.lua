@@ -11,6 +11,12 @@ local N = {}
 IMF.WhatsNew = N
 
 N.entries = {
+    { version = "Unreleased", notes = {
+        { "Lens: buffs wrap to a second line",
+            "Past 8 they were cut off; now they fill Icons per line, then wrap, up to Lines (2 to start), as the game's buff frame does." },
+        { "Lens: preview your buffs in Edit layout",
+            "Every place shows a numbered stand-in while the layout is unlocked, so you see how they'll stack." },
+    } },
     { version = "1.20.1", notes = {
         { "Signet: room for every tab",
             "The Scan auction house button moved under the tabs, on the right, so the tabs have the whole top line." },

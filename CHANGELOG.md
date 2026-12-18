@@ -3,6 +3,10 @@
 From 1.0.0 the whole suite (the core and every component) has one version and one release.
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
+## Unreleased
+- **Lens: your buffs and debuffs wrap to a second line instead of being cut off.** Past 8 they were left out; now each of buffs and debuffs fills **Icons per line** (8 to start) and then wraps to the next line, up to **Lines** (2 to start, 1 to 5), as the game's own buff frame does with its icons per row and rows. Which way they wrap is the **grow up or down** setting they already had (over the line they wrap upward). The old **Most icons** setting is gone; lines times icons per line is the most. In the middle with your name over the portrait, the name moves up above the buffs once they can take two lines, so they never run into it (or put it under the numbers).
+- **Lens: see where your buffs and debuffs go while the layout is unlocked.** In Edit layout every place is filled with a numbered stand-in (buffs gold-edged, debuffs red), laid out exactly as yours would flow, so you can set the lines, size and direction before you play. Yours come back when you lock it.
+
 ## 1.20.1
 - **Signet: the tabs have the whole top line.** With seven tabs they were crowding the **Scan auction house** button. The button (and when the last scan ran) now sits just under the tabs on the right, on every tab, and the tabs are centred across the full width.
 - **Lens: the experience line no longer looks like a second mana bar.** While rested it turned blue, next to the blue mana line. It still changes colour while you're rested, but to **teal** now; **Rested colour** under Player and pet picks Teal, Blue (as before), Gold or Pink. The line is also cut into tenths like the game's experience bar and is a pixel thicker, and the rested bonus shows as a paler stretch of that colour past what you have (never past the level). Its words take the same colour.

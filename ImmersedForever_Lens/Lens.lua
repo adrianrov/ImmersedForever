@@ -77,7 +77,9 @@ IMF.RegisterDefaults({
         -- edges), "side" (beside you, on your health line), "below", "free"
         -- (dragged); its width and size in every place
         petAt = "corner", petWidth = 240, petScale = 1.3, petX = 30, petY = 30,
-        debuffs = true, buffs = true, auraSize = 22, auraMax = 8,
+        -- your buffs and debuffs: auraPerLine icons a line, auraRows lines
+        -- (as the game's own: past that they're left out)
+        debuffs = true, buffs = true, auraSize = 22, auraRows = 2,
         numberLabels = "short", xpText = "both", showRested = true, restedColor = "teal", xpToGo = true,
         namePos = "top", nameFormat = "first",
         auraSides = "buffsLeft", auraAt = "top", auraOrder = "debuffsNear", hideGameAuras = false,
