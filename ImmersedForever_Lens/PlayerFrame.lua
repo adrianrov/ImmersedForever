@@ -250,8 +250,8 @@ local function LayLine(b, halves, side, W, rel, gap, over)
 end
 
 -- Lays the block out; `top` is the room over the diamond (auras, the icon)
-function Block:Layout(side, W, s, top)
-    local key = table.concat({ side, W, tostring(s.font), tostring(s.outline), tostring(s.showPower),
+function Block:Layout(side, W, s, top, nameLift)
+    local key = table.concat({ side, W, tostring(nameLift), tostring(s.font), tostring(s.outline), tostring(s.showPower),
         tostring(s.showXP), tostring(s.namePos), top or 0, tostring(s.showName), tostring(s.plate),
         tostring(s.plateAlpha), tostring(s.numberSize), tostring(self:MoreLine(s)) }, "|")
     if self.key == key then return end
@@ -332,7 +332,7 @@ function Block:Layout(side, W, s, top)
     if moreLine then nameY = math.max(nameY, words) end
     if side == "center" then
         if bottom then At(self.name, "TOP", 0, -nameY, "CENTER")
-        else At(self.name, "BOTTOM", 0, a / 2 + 2, "CENTER") end
+        else At(self.name, "BOTTOM", 0, math.max(a / 2 + 2, nameLift or 0), "CENTER") end
     elseif bottom then
         self.name:ClearAllPoints()
         if side == "left" then self.name:SetPoint("TOPLEFT", self.ppNum, "BOTTOMLEFT", 0, -3)
@@ -893,96 +893,241 @@ end
 -- * at a side: both rows over the frame or under it, debuffs or buffs nearer.
 ---------------------------------------------------------------------------
 local debuffs, buffs
+
+-- How many icons a kind shows: so many per line, so many lines (as the
+-- game's own buff frame: icons per row and rows), past that they're left out
+function P.AuraCount(s)
+    local per = math.max(1, math.floor(s.auraPerLine or 8))
+    local rows = math.max(1, math.floor(s.auraRows or 2))
+    return math.min(40, per * rows)
+end
+
+-- The room a kind's whole stack takes (every icon there), width and height
+function P.AuraExtent(s, axis)
+    local n = P.AuraCount(s)
+    local per = math.max(1, math.floor(s.auraPerLine or 8))
+    local step = s.auraSize + s.auraSpacing
+    local along, lines = math.min(n, per), math.ceil(n / per)
+    local a, b = along * step - s.auraSpacing, lines * step - s.auraSpacing
+    if axis == "vertical" then return b, a end
+    return a, b
+end
+
+-- Where icon i (from 1) of a stack sits, from its corner: x right, y up
+-- (the flow the game's container uses: along the axis, then the next line)
+function P.AuraSpot(i, axis, gx, gy, perLine, size, spacing)
+    local per = math.max(1, math.floor(perLine or 8))
+    local along, line = (i - 1) % per, math.floor((i - 1) / per)
+    local step = size + (spacing or 2)
+    local x, y
+    if axis == "vertical" then x, y = line * step, along * step
+    else x, y = along * step, line * step end
+    if gx == "left" then x = -x - size end
+    if gy == "down" then y = -y - size end
+    return x, y
+end
+
 local function Rows(s)
     local size = s.auraSize
-    if s.debuffs and (debuffs == nil or debuffs.size ~= size or debuffs.spacing ~= s.auraSpacing) then
+    local max = P.AuraCount(s)
+    local function Stale(row)
+        return row == nil or (row and (row.size ~= size or row.spacing ~= s.auraSpacing or row.max ~= max))
+    end
+    if s.debuffs and Stale(debuffs) then
         if debuffs then debuffs:Hide() end
-        debuffs = IMF.AuraRow(frame, "HARMFUL", size, s.auraMax, s.auraSpacing) or false
-        if debuffs then debuffs.size, debuffs.spacing = size, s.auraSpacing end
+        debuffs = IMF.AuraRow(frame, "HARMFUL", size, max, s.auraSpacing) or false
+        if debuffs then debuffs.size, debuffs.spacing, debuffs.max = size, s.auraSpacing, max end
         frame.auraKey = nil
     end
-    if s.buffs and (buffs == nil or buffs.size ~= size or buffs.spacing ~= s.auraSpacing) then
+    if s.buffs and Stale(buffs) then
         if buffs then buffs:Hide() end
-        buffs = IMF.AuraRow(frame, "HELPFUL", size, s.auraMax, s.auraSpacing) or false
-        if buffs then buffs.size, buffs.spacing = size, s.auraSpacing end
+        buffs = IMF.AuraRow(frame, "HELPFUL", size, max, s.auraSpacing) or false
+        if buffs then buffs.size, buffs.spacing, buffs.max = size, s.auraSpacing, max end
         frame.auraKey = nil
     end
 end
 
--- (the rows that show, nearest first)
-local function Listed(s)
-    local near, far = debuffs, buffs
-    local nearOn, farOn = s.debuffs, s.buffs
-    if s.auraOrder == "buffsNear" then near, far, nearOn, farOn = buffs, debuffs, s.buffs, s.debuffs end
+-- (the kinds that show, nearest first: "buff" / "debuff")
+local function Kinds(s)
     local list = {}
-    if near and nearOn then list[#list + 1] = near end
-    if far and farOn then list[#list + 1] = far end
+    local near, far = "debuff", "buff"
+    if s.auraOrder == "buffsNear" then near, far = "buff", "debuff" end
+    for _, k in ipairs({ near, far }) do
+        if s[k .. "s"] then list[#list + 1] = k end
+    end
     return list
 end
 
--- (the room the auras take over the diamond, for the layout)
-local function AuraRoom(s, side)
-    local n = #Listed(s)
-    if n == 0 then return 0 end
-    if side == "center" then return s.auraSize + 10 end
+-- (a kind's stack height, every icon there)
+local function StackH(s, k)
+    local _, h = P.AuraExtent(s, s[k .. "Axis"] or "horizontal")
+    return h
+end
+
+-- (in the middle with the name over the diamond: once the stacks take
+-- more than one line, the name goes over them, so they never run into it;
+-- how high its foot sits over the diamond's centre, or nil)
+local NAME_SIZE = 13
+local function NameLift(s, side)
+    if side ~= "center" or not s.showName or s.namePos == "bottom" then return nil end
+    local h = 0
+    for _, k in ipairs(Kinds(s)) do h = math.max(h, StackH(s, k)) end
+    if h <= s.auraSize then return nil end
+    return 9 + h + 3
+end
+
+-- (the room the auras take over the diamond, for the layout; in the middle
+-- the stacks start on the line, 9 over the diamond's centre)
+local function AuraRoom(s, side, across)
+    local kinds = Kinds(s)
+    if #kinds == 0 then return 0 end
+    if side == "center" then
+        local h = 0
+        for _, k in ipairs(kinds) do h = math.max(h, StackH(s, k)) end
+        local room = h + 9 - (across or 0) / 2 + 4
+        -- (the name over the diamond sits over the stacks once they wrap)
+        if NameLift(s, side) then room = room + (NAME_SIZE + 4) end
+        return math.max(s.auraSize + 10, room)
+    end
     if s.auraAt == "bottom" then return 0 end
-    return n * (s.auraSize + s.auraSpacing + 2) + 6
+    local h = 6
+    for _, k in ipairs(kinds) do h = h + StackH(s, k) + s.auraSpacing + 2 end
+    return h
+end
+
+-- (under the frame at a side: the room both stacks take)
+local function AuraUnder(s)
+    local h = 0
+    for _, k in ipairs(Kinds(s)) do h = h + StackH(s, k) + 4 end
+    return h
 end
 
 -- (which way a row grows: "auto" away from the diamond, and away from the
 -- frame vertically: up when over it, down when under it)
 -- (buffs and debuffs each have their own: "toward" grows in to the diamond)
-local function Kind(row) return row == buffs and "buff" or "debuff" end
 local FLIP = { left = "right", right = "left", up = "down", down = "up" }
-local function Grow(s, row, awayX, awayY)
-    local k = Kind(row)
+local function Grow(s, k, awayX, awayY)
     local wantX, wantY = s[k .. "GrowX"] or "auto", s[k .. "GrowY"] or "auto"
     local gx = (wantX == "auto" and awayX) or (wantX == "toward" and FLIP[awayX]) or wantX
     local gy = (wantY == "auto" and awayY) or (wantY == "toward" and FLIP[awayY]) or wantY
     return gx, gy
 end
 
-local function Anchor(row, s, gx, gy, x, y)
-    local corner = IMF.AuraFlow(row, s[Kind(row) .. "Axis"] or "horizontal", gx, gy, s.auraPerLine, s.auraSize, s.auraSpacing)
-    row:ClearAllPoints()
-    row:SetPoint(corner, frame, "TOPLEFT", x, y)
+-- The preview while the layout is unlocked: every place of each kind
+-- filled with a stand-in icon (buffs gold-edged, debuffs red), laid out as
+-- the real ones flow, so you see how far they stack before you play
+local PREVIEW_ICON = { buff = "Interface\\Icons\\Spell_Holy_WordFortitude",
+    debuff = "Interface\\Icons\\Spell_Shadow_ShadowWordPain" }
+local PREVIEW_EDGE = { buff = { 0.85, 0.7, 0.3 }, debuff = { 0.8, 0.1, 0.1 } }
+local previews = {}
+local function Preview(k)
+    local p = previews[k]
+    if p then return p end
+    p = CreateFrame("Frame", nil, frame)
+    p:SetSize(1, 1)
+    p:SetFrameLevel(frame:GetFrameLevel() + 5)
+    p.icons = {}
+    p:Hide()
+    previews[k] = p
+    return p
+end
+local function PreviewIcon(p, k, i)
+    local ic = p.icons[i]
+    if ic then return ic end
+    ic = CreateFrame("Frame", nil, p)
+    ic.edge = ic:CreateTexture(nil, "BACKGROUND")
+    ic.edge:SetAllPoints()
+    local c = PREVIEW_EDGE[k]
+    ic.edge:SetColorTexture(c[1], c[2], c[3], 0.9)
+    ic.tex = ic:CreateTexture(nil, "ARTWORK")
+    ic.tex:SetPoint("TOPLEFT", 1, -1)
+    ic.tex:SetPoint("BOTTOMRIGHT", -1, 1)
+    ic.tex:SetTexture(PREVIEW_ICON[k])
+    ic.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    ic.num = ic:CreateFontString(nil, "OVERLAY")
+    IMF.SetFont(ic.num, IMF.FontFile("friz"), 10, "OUTLINE")
+    ic.num:SetPoint("BOTTOMRIGHT", -1, 1)
+    ic.num:SetText(tostring(i))
+    p.icons[i] = ic
+    return ic
+end
+local function FillPreview(p, s, k, gx, gy)
+    local n = P.AuraCount(s)
+    local axis = s[k .. "Axis"] or "horizontal"
+    for i = 1, math.max(n, #p.icons) do
+        local ic = i <= n and PreviewIcon(p, k, i) or p.icons[i]
+        if i <= n then
+            local x, y = P.AuraSpot(i, axis, gx, gy, s.auraPerLine, s.auraSize, s.auraSpacing)
+            ic:SetSize(s.auraSize, s.auraSize)
+            ic:ClearAllPoints()
+            ic:SetPoint("BOTTOMLEFT", p, "CENTER", x, y)
+            ic:Show()
+        else
+            ic:Hide()
+        end
+    end
+end
+
+-- (whether the stand-ins show instead of your real buffs)
+function P.Previewing() return IMF.unlocked and true or false end
+
+-- (a kind's real row, or nil)
+local function RowOf(k)
+    local row
+    if k == "buff" then row = buffs else row = debuffs end
+    return row or nil
+end
+
+local function Anchor(s, k, gx, gy, x, y)
+    local axis = s[k .. "Axis"] or "horizontal"
+    local row = RowOf(k)
+    local corner = IMF.AuraFlow(row, axis, gx, gy, s.auraPerLine, s.auraSize, s.auraSpacing)
+    if row then
+        row:ClearAllPoints()
+        row:SetPoint(corner, frame, "TOPLEFT", x, y)
+    end
+    -- (the preview: its centre on the same corner, the icons laid from it)
+    local p = Preview(k)
+    p:ClearAllPoints()
+    p:SetPoint("CENTER", frame, "TOPLEFT", x, y)
+    FillPreview(p, s, k, gx, gy)
 end
 
 local function PlaceAuras(s, side, W, blockH, top)
     local key = table.concat({ side, W, s.auraSize, tostring(debuffs), tostring(buffs), tostring(s.debuffs),
         tostring(s.buffs), tostring(s.auraSides), tostring(s.auraAt), tostring(s.auraOrder), blockH, top,
         tostring(s.buffAxis), tostring(s.buffGrowX), tostring(s.buffGrowY), tostring(s.debuffAxis),
-        tostring(s.debuffGrowX), tostring(s.debuffGrowY), s.auraSpacing, s.auraPerLine }, "|")
+        tostring(s.debuffGrowX), tostring(s.debuffGrowY), s.auraSpacing, s.auraPerLine, P.AuraCount(s) }, "|")
     if frame.auraKey == key then return end
     frame.auraKey = key
-    local size = s.auraSize
     local gap = s.auraSpacing + 2
     if side == "center" then
         -- (each side on its half of the line, growing outward from the diamond)
-        local leftRow, rightRow = buffs, debuffs
-        if s.auraSides == "debuffsLeft" then leftRow, rightRow = debuffs, buffs end
+        local leftK, rightK = "buff", "debuff"
+        if s.auraSides == "debuffsLeft" then leftK, rightK = "debuff", "buff" end
         local y = -(top + you.across / 2) + 9
-        if leftRow then
-            local gx, gy = Grow(s, leftRow, "left", "up")
-            Anchor(leftRow, s, gx, gy, gx == "left" and (W / 2 - you.radius - 4) or 0, y)
-        end
-        if rightRow then
-            local gx, gy = Grow(s, rightRow, "right", "up")
-            Anchor(rightRow, s, gx, gy, gx == "right" and (W / 2 + you.radius + 4) or W, y)
-        end
+        local gx, gy = Grow(s, leftK, "left", "up")
+        Anchor(s, leftK, gx, gy, gx == "left" and (W / 2 - you.radius - 4) or 0, y)
+        gx, gy = Grow(s, rightK, "right", "up")
+        Anchor(s, rightK, gx, gy, gx == "right" and (W / 2 + you.radius + 4) or W, y)
         return
     end
-    -- (at a side: from the diamond's side of the frame, growing away from it)
+    -- (at a side: from the diamond's side of the frame, growing away from
+    -- it, each stack past the one nearer the frame)
     local awayX = side == "left" and "right" or "left"
     local x = side == "left" and (you.across + 4) or (W - you.across - 4)
-    for i, row in ipairs(Listed(s)) do
+    local used = 0
+    for _, k in ipairs(Kinds(s)) do
         if s.auraAt == "bottom" then
-            local gx, gy = Grow(s, row, awayX, "down")
-            Anchor(row, s, gx, gy, x, -(blockH + 2 + (i - 1) * (size + gap)))
+            local gx, gy = Grow(s, k, awayX, "down")
+            local y0 = -(blockH + 2 + used)
+            Anchor(s, k, gx, gy, x, gy == "down" and y0 or (y0 - StackH(s, k)))
         else
-            local gx, gy = Grow(s, row, awayX, "up")
-            Anchor(row, s, gx, gy, x, -top + 4 + (i - 1) * (size + gap))
+            local gx, gy = Grow(s, k, awayX, "up")
+            local y0 = -top + 4 + used
+            Anchor(s, k, gx, gy, x, gy == "up" and y0 or (y0 + StackH(s, k)))
         end
+        used = used + StackH(s, k) + gap
     end
 end
 
@@ -1005,14 +1150,14 @@ local function Refresh()
     frame:SetWidth(W)
     Rows(s)
     -- (over the diamond: the auras' room, and at least the rising icon's)
-    local top = math.max(AuraRoom(s, side), s.castInFrame and (RISE - 6) or 0, 14)
-    you:Layout(side, W, s, top)
+    local top = math.max(AuraRoom(s, side, you.across), s.castInFrame and (RISE - 6) or 0, 14)
+    you:Layout(side, W, s, top, NameLift(s, side))
     you.root:ClearAllPoints()
     you.root:SetPoint("TOPLEFT", frame, "TOPLEFT")
     you:Refresh("player", s)
     local h = you.height
     local blockH = h
-    if s.auraAt == "bottom" and side ~= "center" then h = h + #Listed(s) * (s.auraSize + 4) end
+    if s.auraAt == "bottom" and side ~= "center" then h = h + AuraUnder(s) end
     -- Your pet never changes your frame's size (it's placed by its centre:
     -- growing it moved you). Beside you (the default): on your health line,
     -- past the end nearest the screen's middle side, its diamond nearest
@@ -1062,8 +1207,11 @@ local function Refresh()
     end
     frame:SetHeight(h)
     PlaceAuras(s, side, W, blockH, top)
-    IMF.AuraShow(debuffs or nil, s.debuffs and "player" or nil)
-    IMF.AuraShow(buffs or nil, s.buffs and "player" or nil)
+    -- (unlocked: the stand-ins show where yours would, yours step aside)
+    local preview = P.Previewing()
+    IMF.AuraShow(debuffs or nil, s.debuffs and not preview and "player" or nil)
+    IMF.AuraShow(buffs or nil, s.buffs and not preview and "player" or nil)
+    for k, p in pairs(previews) do p:SetShown(preview and s[k .. "s"] and true or false) end
     Heartbeat(s)
     bubbles:SetShown(s.bubbles and IMF.underwater and true or false)
     zzz:SetShown(s.zzz and IsResting and IsResting() and not IMF.InCombat() and not IMF.underwater and true or false)
@@ -1157,6 +1305,9 @@ local function Busy(s)
     auraChanged = false
     return busy and true or false
 end
+
+-- (for the tests: lay it out now; the stand-ins by kind)
+P.Refresh, P.previews = Refresh, previews
 
 local guard = IMF.Guard("The player frame")
 local since = STEP

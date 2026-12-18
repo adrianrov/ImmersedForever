@@ -1,6 +1,6 @@
 ## Interface: 16001, 16002, 16003, 16100, 16101, 16200
 ## Title: Immersed Forever: Signet
-## Notes: The auction house with the controller, beside the game's own window: search and buy anything (buyout or bid), gear upgrades within your budget (Top pick and Best deal in each slot), for you, an alt or a friend's character, selling what's worth more there, priced from Auctionator's scans, your own auctions (undercuts, cancel, relist), and what your professions can craft for a profit. Works alone; Satchel makes its selling smarter.
+## Notes: The auction house with the controller, beside the game's own window: search and buy anything (buyout or bid), gear upgrades within your budget (Top pick and Best deal in each slot), for you, an alt or a friend's character, selling what's worth more there, priced from Auctionator's scans, your own auctions (undercuts, cancel, relist), what your professions can craft for a profit, and the cheapest Merchant's Favor from Waylaid Crates. Works alone; Satchel makes its selling smarter.
 ## Author: adrianrov
 ## Version: 1.20.1
 ## Dependencies: ImmersedForever
@@ -18,4 +18,5 @@ Buy.lua
 Sell.lua
 Auctions.lua
 Crafting.lua
+Crates.lua
 SignetOptions.lua

@@ -8,6 +8,7 @@
 -- placed under its reagents, and only reads what the form says.
 --   IMF.CraftingRecipe(spell) -> { cost, sells, profit, made, missing, reagents, parts }
 --   IMF.Crafting(itemID)      -> the same, for the recipe that makes the item
+--   IMF.ReagentPrice(itemID)  -> each, "auction" | "merchant" (the cheaper)
 -- Settings (tooltipPrices): window (the box, on by default); crafting, the
 -- same sums in item tooltips: "off" (default), "mine", "all".
 local IMF = ImmersedForever
@@ -67,6 +68,7 @@ local function ReagentEach(id)
     if ah then return ah, "auction" end
     return nil
 end
+IMF.ReagentPrice = ReagentEach
 
 -- The recipe as the game says it (live), else as our recipe tables have it
 local function Recipe(spell)

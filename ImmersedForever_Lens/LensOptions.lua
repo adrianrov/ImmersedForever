@@ -322,8 +322,10 @@ function IMF.Lens.Options(root, rootLayout)
             { "toward", "Toward the frame" }, { "up", "Up" }, { "down", "Down" } })
     end
     Slider(cat, "player", "auraSpacing", "Space between icons", 0, 12, 1)
-    Slider(cat, "player", "auraPerLine", "Icons per line", 2, 16, 1)
-    Slider(cat, "player", "auraMax", "Most icons", 2, 32, 1)
+    Slider(cat, "player", "auraPerLine", "Icons per line", 2, 16, 1,
+        "How many sit side by side before they wrap to the next line.")
+    Slider(cat, "player", "auraRows", "Lines", 1, 5, 1,
+        "How many lines each of buffs and debuffs may fill; past that they're left out. Open Edit layout to see every place filled.")
     Header(layout, "Flair")
     Checkbox(cat, "player", "showPet", "Your pet")
     Dropdown(cat, "player", "petAt", "Your pet goes", { { "corner", "The bottom-left corner" },

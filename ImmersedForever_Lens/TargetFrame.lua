@@ -181,6 +181,11 @@ kind:SetTextColor(0.8, 0.8, 0.8)
 local tot = Words(11, nil, "RIGHT")
 local hpLeft, hpRight = Words(11, "OUTLINE", "LEFT"), Words(11, "OUTLINE", "RIGHT")
 local threat, ppRight = Words(10, "OUTLINE", "LEFT"), Words(10, "OUTLINE", "RIGHT")
+-- (wide: a dot between the health numbers and the percent)
+local hpSep = Words(11, "OUTLINE", "CENTER")
+hpSep:SetText("\194\183")
+hpSep:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+hpSep:Hide()
 
 -- the cast: a thin line under the words, its icon at the left, the spell over it
 local cast = CreateFrame("StatusBar", nil, frame)
@@ -277,17 +282,21 @@ local function Layout()
     -- (the numbers' size, as the player frame's: the power and threat a point smaller)
     local hs = math.max(9, math.min(20, s.numberSize or 11))
     local ps = hs - 1
-    for _, fs in ipairs({ hpLeft, hpRight }) do IMF.SetFont(fs, file, hs, "OUTLINE") end
+    for _, fs in ipairs({ hpLeft, hpRight, hpSep }) do IMF.SetFont(fs, file, hs, "OUTLINE") end
     for _, fs in ipairs({ threat, ppRight }) do IMF.SetFont(fs, file, ps, "OUTLINE") end
     for _, fs in ipairs({ cast.text, cast.time }) do IMF.SetFont(fs, file, 10, "OUTLINE") end
     -- the numbers at the line's ends, under it
     local under = -(lh / 2 + (s.showPower and 6 or 3))
     local inner = RADIUS + 10   -- (the words' edge beside the diamond)
-    for _, fs in ipairs({ hpLeft, hpRight, threat, ppRight, name, kind, tot }) do fs:ClearAllPoints() end
-    hpLeft:SetPoint("TOPLEFT", axis, "CENTER", -W / 2, under)
+    for _, fs in ipairs({ hpLeft, hpRight, hpSep, threat, ppRight, name, kind, tot }) do fs:ClearAllPoints() end
     if wide then
-        -- one row under the line: health, percent | power, threat
+        -- one row under the line: health · percent | power, threat
+        -- (the percent by the diamond, the dot and the health chained to its
+        -- left, so long numbers grow away from it instead of over it)
         hpRight:SetPoint("TOPRIGHT", axis, "CENTER", -inner, under)
+        hpSep:SetPoint("TOPRIGHT", hpRight, "TOPLEFT", -4, 0)
+        hpLeft:SetJustifyH("RIGHT")
+        hpLeft:SetPoint("TOPRIGHT", hpSep, "TOPLEFT", -4, 0)
         threat:SetJustifyH("RIGHT")
         threat:SetPoint("TOPRIGHT", axis, "CENTER", W / 2, under)
         ppRight:SetJustifyH("LEFT")
@@ -307,6 +316,8 @@ local function Layout()
         Try(tot.SetWordWrap, tot, false)
         tot:SetPoint("BOTTOMRIGHT", axis, "CENTER", W / 2, over + 1)
     else
+        hpLeft:SetJustifyH("LEFT")
+        hpLeft:SetPoint("TOPLEFT", axis, "CENTER", -W / 2, under)
         hpRight:SetPoint("TOPRIGHT", axis, "CENTER", W / 2, under)
         threat:SetJustifyH("LEFT")
         threat:SetPoint("TOPLEFT", hpLeft, "BOTTOMLEFT", 0, -2)
@@ -652,9 +663,11 @@ local function Refresh()
     if Flag(UnitIsDeadOrGhost, unit) then
         hpLeft:SetText(DEAD or "Dead")
         hpRight:SetText("")
+        hpSep:Hide()
     else
         if s.healthNumbers then Numbers(hpLeft, value, max) else hpLeft:SetText("") end
         if s.healthPercent then Percent(hpRight, unit) else hpRight:SetText("") end
+        hpSep:SetShown(frame.wide and s.healthNumbers and s.healthPercent or false)
     end
     pcall(SetPortraitTexture, face, unit)
     face:SetTexCoord(0, 1, 0, 1)
