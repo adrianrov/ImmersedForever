@@ -216,3 +216,62 @@ T.test("Buy: a commodity: how many, and what that many costs", function()
     P.Click("B")
     Teardown()
 end)
+
+T.test("Buy: the d-pad's quantity change takes the focus to the How many row", function()
+    Setup()
+    browse = { { itemKey = { itemID = 2589, itemLevel = 0, itemSuffix = 0, battlePetSpeciesID = 0 }, minPrice = 40, totalQuantity = 30 } }
+    Buy.Search("linen")
+    W.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+    Flush()
+    P.Render()
+    FocusOn(function(r) return r.cand end)
+    P.Act("A")
+    commodity = { { auctionID = 1, unitPrice = 40, quantity = 2 }, { auctionID = 2, unitPrice = 55, quantity = 10 } }
+    W.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 2589)
+    Flush()
+    P.Render()
+    -- (on a listing further down, not the quantity row)
+    local listing = FocusOn(function(r) return r.listing and r.listing.auctionID == 2 end)
+    T.ok(listing, "a listing row")
+    P.Click("right")
+    T.eq(P.Focused() and P.Focused().id, "qty", "the How many row has the focus")
+    T.ok(P.Focused().text:find("2"), "and two now: " .. P.Focused().text)
+    T.ok(P.state.top <= P.state.focus, "in sight")
+    P.Click("B")
+    P.Click("B")
+    Teardown()
+end)
+
+T.test("Buy: bag results get a Slots column, gear an Upgrade column", function()
+    Setup()
+    items[4245] = { "Small Silk Pack", 1, 0, 1, 133634 }
+    local get = C_Item.GetItemInfo
+    rawset(C_Item, "GetItemInfo", function(id)
+        if id == 4245 then
+            return "Small Silk Pack", "|cffffffff|Hitem:4245|h[Small Silk Pack]|h|r", 1, 25, 0, "Container", "Bag", 1,
+                "INVTYPE_BAG", 133634, 0, 1, 0
+        end
+        return get(id)
+    end)
+    local tipInfo = rawget(_G, "C_TooltipInfo")
+    _G.C_TooltipInfo = { GetItemByID = function(id)
+        if id == 4245 then return { lines = { { leftText = "Small Silk Pack" }, { leftText = "10 Slot Bag" } } } end
+    end }
+    local sv = _G.ImmersedForeverDB.signet
+    sv.buyIn, sv.buyRarity, sv.buyUsable, sv.buyExact = 0, 0, false, false
+    browse = { { itemKey = { itemID = 4245, itemLevel = 0, itemSuffix = 0, battlePetSpeciesID = 0 }, minPrice = 500, totalQuantity = 3 } }
+    Buy.Search("pack")
+    W.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+    Flush()
+    P.Render()
+    T.eq(Buy.ResultKind(), "bags", "mostly bags")
+    local keys = {}
+    for _, c in ipairs(Buy.Columns()) do keys[#keys + 1] = c.key end
+    T.ok(table.concat(keys, ","):find("slots", 1, true), "a Slots column: " .. table.concat(keys, ","))
+    local row = FocusOn(function(r) return r.cand end)
+    T.eq(row.cols.slots, "10", "its slots")
+    _G.C_TooltipInfo = tipInfo
+    rawset(C_Item, "GetItemInfo", get)
+    P.Click("B")
+    Teardown()
+end)

@@ -54,28 +54,28 @@ end
 local function ItemData(itemID)
     local get = C_Item and C_Item.GetItemInfo or _G.GetItemInfo
     if not get then return nil end
-    local ok, name, link, quality, _, minLevel, _, subType, stack, equipLoc, icon, _, classID, subclassID = pcall(get, itemID)
+    local ok, name, link, quality, ilvl, minLevel, _, subType, stack, equipLoc, icon, _, classID, subclassID = pcall(get, itemID)
     if not ok or not name then return nil end
     return { name = name, link = link, quality = quality, level = minLevel or 0, stack = stack or 1, icon = icon,
-        subType = subType, equipLoc = equipLoc, classID = classID, subclassID = subclassID }
+        subType = subType, equipLoc = equipLoc, classID = classID, subclassID = subclassID,
+        ilvl = IMF.Number(ilvl) and ilvl or nil }
 end
 
 -- A bag's slots, from its tooltip ("16 Slot Bag"), by item: nil if unknown
 local slotsOf = {}
 local function Slots(itemID)
     if slotsOf[itemID] ~= nil then return slotsOf[itemID] or nil end
-    local get = C_TooltipInfo and C_TooltipInfo.GetItemByID
-    if not get then return nil end
-    local ok, data = pcall(get, itemID)
-    if not ok or type(data) ~= "table" or type(data.lines) ~= "table" then return nil end
+    -- (the game's tooltip data, else a hidden tooltip read: Forever may lack the first)
+    local lines = IMF.Items.TipLines and IMF.Items.TipLines(itemID)
+    if not lines then return nil end
     local pattern = type(_G.CONTAINER_SLOTS) == "string" and _G.CONTAINER_SLOTS:gsub("%%d", "(%%d+)"):gsub("%%s", ".+")
         or "(%d+) Slot"
-    for _, l in ipairs(data.lines) do
-        local n = type(l.leftText) == "string" and (l.leftText:match(pattern) or l.leftText:match("(%d+) Slot"))
+    for _, l in ipairs(lines) do
+        local n = l:match(pattern) or l:match("(%d+) Slot")
         if n then slotsOf[itemID] = tonumber(n) return slotsOf[itemID] end
     end
     -- (the tooltip may still be loading: asked again next time while it is)
-    if #data.lines > 1 then slotsOf[itemID] = false end
+    if #lines > 1 then slotsOf[itemID] = false end
     return nil
 end
 T.Slots = Slots
@@ -119,11 +119,37 @@ local function Describe(r)
     local commodity = info and info.isCommodity
     if commodity == nil and d then commodity = (d.stack or 1) > 1 end
     if d then d.itemID = id end
-    return { key = r.key, itemID = id, name = (info and info.itemName) or (d and d.name),
+    local c = { key = r.key, itemID = id, name = (info and info.itemName) or (d and d.name),
         icon = (info and info.iconFileID) or (d and d.icon), quality = (info and info.quality) or (d and d.quality),
         level = d and d.level or 0, link = link, commodity = commodity and true or false,
-        price = r.price, available = r.quantity, kind = Kind(d) }
+        price = r.price, available = r.quantity, kind = Kind(d),
+        classID = d and d.classID, subType = d and d.subType, ilvl = d and d.ilvl }
+    if d and d.classID == 1 then c.slots = Slots(id) end
+    if d and (d.classID == 2 or d.classID == 4) then
+        local where = type(d.equipLoc) == "string" and d.equipLoc ~= "" and _G[d.equipLoc]
+        c.where = type(where) == "string" and where or nil
+        if d.classID == 2 and link then
+            local get = C_Item and C_Item.GetItemStats or _G.GetItemStats
+            local ok, stats = false, nil
+            if get then ok, stats = pcall(get, link) end
+            local dps = ok and type(stats) == "table" and stats.ITEM_MOD_DAMAGE_PER_SECOND_SHORT
+            c.dps = IMF.Number(dps) and dps or nil
+        end
+    end
+    return c
 end
+
+-- (gear: how much better than what the profile wears, Upgrades' way;
+-- nil when it can't wear it, false while it loads)
+local function Upgrade(c)
+    if not (c.link and (c.classID == 2 or c.classID == 4) and IMF.Items.Gain) then return nil end
+    local ok, pr = pcall(SG.Profile)
+    local p = ok and pr and pr.profile or nil
+    local okG, gain = pcall(IMF.Items.Gain, c.link, p)
+    if not okG then return nil end
+    return gain
+end
+T.Upgrade = Upgrade
 
 ---------------------------------------------------------------------------
 -- The categories: the game's (its AuctionCategories, read, never changed),
@@ -274,8 +300,9 @@ end
 ---------------------------------------------------------------------------
 -- The rows
 ---------------------------------------------------------------------------
-local SORTS = { "price", "name", "level", "available" }
-local SORT_NAMES = { price = "Lowest price", name = "Name", level = "Level", available = "Most for sale" }
+local SORTS = { "price", "name", "level", "available", "slots", "upgrade" }
+local SORT_NAMES = { price = "Lowest price", name = "Name", level = "Level", available = "Most for sale",
+    slots = "Most bag slots", upgrade = "Biggest upgrade" }
 
 local function Sorted(list)
     local by = S().buySort or "price"
@@ -283,6 +310,8 @@ local function Sorted(list)
         if by == "name" and (a.name or "") ~= (b.name or "") then return (a.name or "~") < (b.name or "~") end
         if by == "level" and a.level ~= b.level then return a.level > b.level end
         if by == "available" and (a.available or 0) ~= (b.available or 0) then return (a.available or 0) > (b.available or 0) end
+        if by == "slots" and (a.slots or 0) ~= (b.slots or 0) then return (a.slots or 0) > (b.slots or 0) end
+        if by == "upgrade" and (a.gain or -99) ~= (b.gain or -99) then return (a.gain or -99) > (b.gain or -99) end
         if a.price ~= b.price then return (a.price or 0) < (b.price or 0) end
         return (a.name or "~") < (b.name or "~")
     end)
@@ -333,12 +362,52 @@ local function SearchRows()
     return rows
 end
 
+-- What the results mostly are, for their columns: "bags", "armor",
+-- "weapons", or nil (anything else: the kind column)
+local KIND_OF_CLASS = { [1] = "bags", [2] = "weapons", [4] = "armor" }
+local function ResultKind()
+    if not search then return nil end
+    local f = search.cat and search.cat.filters
+    local cls = type(f) == "table" and type(f[1]) == "table" and f[1].classID or nil
+    if cls ~= nil then return KIND_OF_CLASS[cls] end
+    local count, n = {}, 0
+    for _, r in ipairs(search.results or {}) do
+        local d = r.key and r.key.itemID and ItemData(r.key.itemID)
+        if d and d.classID then
+            count[d.classID] = (count[d.classID] or 0) + 1
+            n = n + 1
+        end
+    end
+    for c, k in pairs(KIND_OF_CLASS) do
+        if n > 0 and (count[c] or 0) >= n * 0.6 then return k end
+    end
+end
+T.ResultKind = ResultKind
+
+local GREEN = { 0.4, 1, 0.5 }
+local function GainText(g)
+    if g == nil then return "can't use", { 0.85, 0.4, 0.35 } end
+    if g == false then return "", GREY end
+    local pct = math.floor(g * 100 + 0.5)
+    if pct > 0 then return "+" .. pct .. "%", GREEN end
+    if pct == 0 then return "same", GREY end
+    return pct .. "%", GREY
+end
+
 local function ResultRows()
     local words = search.favorites and "Your favorites"
         or ((search.text ~= "" and ('"' .. search.text .. '"') or "") ..
         (search.cat and ((search.text ~= "" and " in " or "") .. search.cat.name) or ""))
     local list = {}
-    for _, r in ipairs(search.results or {}) do list[#list + 1] = Describe(r) end
+    local gear = ResultKind()
+    gear = gear == "armor" or gear == "weapons"
+    for _, r in ipairs(search.results or {}) do
+        local c = Describe(r)
+        if gear then
+            c.gain = Upgrade(c)
+        end
+        list[#list + 1] = c
+    end
     Sorted(list)
     local rows = { { kind = "header", text = words,
         right = search.done and ("%d %s"):format(#list, #list == 1 and "item" or "items") or "searching..." } }
@@ -348,8 +417,14 @@ local function ResultRows()
             kind = "item", id = "r" .. M.KeyString(c.key), text = c.name or ("Loading item " .. tostring(c.itemID) .. "..."),
             color = QualityColor(c.quality), icon = c.icon, link = c.link, cand = c, dim = over,
             cols = { level = (c.level or 0) > 0 and tostring(c.level) or "-", available = tostring(c.available or "?"),
-                price = SG.Money(c.price), kind = c.kind or "" },
-            colColors = { price = over and { 1, 0.45, 0.4 } or { 0.9, 0.9, 0.9 }, kind = GREY },
+                price = SG.Money(c.price), kind = c.kind or "",
+                slots = c.slots and tostring(c.slots) or (c.classID == 1 and "?" or ""),
+                type = c.subType or "", where = c.where or "",
+                ilvl = c.ilvl and c.ilvl > 0 and tostring(c.ilvl) or "",
+                dps = c.dps and ("%.1f"):format(c.dps) or "",
+                gain = (GainText(c.gain)) },
+            colColors = { price = over and { 1, 0.45, 0.4 } or { 0.9, 0.9, 0.9 }, kind = GREY, type = GREY,
+                where = GREY, gain = select(2, GainText(c.gain)) },
             right = SG.Money(c.price), sub = c.commodity and "commodity" or nil,
         }
     end
@@ -438,6 +513,31 @@ end
 
 function T.Columns()
     if view == "results" then
+        local k = ResultKind()
+        if k == "bags" then
+            return {
+                { key = "name", title = "Item" },
+                { key = "type", title = "Kind", width = 130, narrow = 96, justify = "LEFT" },
+                { key = "slots", title = "Slots", width = 50 },
+                { key = "level", title = "Level", width = 46, wide = true },
+                { key = "available", title = "For sale", shortTitle = "Qty", width = 70, narrow = 44 },
+                { key = "price", title = "Lowest price", shortTitle = "Price", width = 110, narrow = 96 },
+            }
+        elseif k == "armor" or k == "weapons" then
+            local cols = {
+                { key = "name", title = "Item" },
+                { key = k == "armor" and "where" or "type", title = k == "armor" and "Slot" or "Type", width = 100,
+                    narrow = 84, justify = "LEFT" },
+                { key = k == "armor" and "type" or "where", title = k == "armor" and "Type" or "Hand", width = 80,
+                    justify = "LEFT", wide = true },
+                { key = "ilvl", title = "iLvl", width = 40, wide = true },
+                { key = "level", title = "Level", width = 46 },
+            }
+            if k == "weapons" then cols[#cols + 1] = { key = "dps", title = "DPS", width = 50 } end
+            cols[#cols + 1] = { key = "gain", title = "Upgrade", shortTitle = "Gain", width = 70, narrow = 56 }
+            cols[#cols + 1] = { key = "price", title = "Lowest price", shortTitle = "Price", width = 110, narrow = 96 }
+            return cols
+        end
         return {
             { key = "name", title = "Item" },
             { key = "kind", title = "Kind", width = 150, narrow = 110, justify = "LEFT" },
@@ -485,6 +585,11 @@ function T.Summary()
             or "Buy one out, or bid · won auctions come by mail"
     end
     if search and search.stale and view == "results" then return filters .. " · changed: R3 searches again" end
+    local k = view == "results" and ResultKind()
+    if k == "armor" or k == "weapons" then
+        local ok, pr = pcall(SG.Profile)
+        if ok and pr then filters = filters .. " · upgrade for " .. (pr.label or "you") end
+    end
     return filters .. "   " .. Glyph("PADLSTICK", 18) .. " Filters"
 end
 
@@ -844,6 +949,15 @@ function T.Act(row, action, repeats)
             local mult = (repeats or 0) > 20 and 20 or (repeats or 0) > 8 and 5 or 1
             local have = math.max(1, Available(item))
             qtyOf[item.itemID] = math.max(1, math.min(have, Qty(item) + dir * mult))
+            -- (the "How many" row takes the focus, scrolled to: what A buys is in sight)
+            if not (row and row.id == "qty") then
+                for i, r in ipairs(P.state.rows or {}) do
+                    if r.id == "qty" then
+                        P.state.focus, P.state.focusId = i, "qty"
+                        break
+                    end
+                end
+            end
             return Tick()
         end
         return

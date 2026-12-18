@@ -478,6 +478,9 @@ colHead:Hide()
 -- (the mouse wheel moves through the list)
 list:EnableMouseWheel(true)
 list:SetScript("OnMouseWheel", function(_, delta)
+    -- (the pointer stays put while the wheel scrolls: the rows passing
+    -- under it don't take the focus)
+    if P.NotePointer then P.NotePointer() end
     if P.Click then P.Click(delta > 0 and "up" or "down") end
 end)
 
@@ -683,7 +686,13 @@ local function Row(i)
         P.Focus(self.index, true)
         if button == "RightButton" then P.Act("left") else P.Act("A") end
     end)
-    r:SetScript("OnEnter", function(self) P.Focus(self.index, true, true) end)
+    -- (only a mouse that moved takes the focus: the list scrolling under a
+    -- pointer left where it was isn't the mouse choosing a row; that pulled
+    -- the focus back to wherever the pointer sat as the pad moved it)
+    r:SetScript("OnEnter", function(self)
+        if not P.MouseMoved() then return end
+        P.Focus(self.index, true, true)
+    end)
     r:SetScript("OnLeave", function() P.mouseTip = false; P.Tooltip() end)
     pool[i] = r
     return r
@@ -1041,10 +1050,14 @@ busyStrip:SetScript("OnUpdate", function(self, elapsed)
     self.light:SetWidth(w)
 end)
 
-function P.Render()
+-- P.Render(true): only the focus moved, so the tab's rows are drawn as
+-- they were built last time, not built again (building some, Upgrades' and
+-- Buy's, is the slow part of a press)
+function P.Render(focusOnly)
     if not frame:IsShown() then return end
     local tab = Current()
     if not tab then return end
+    local reuse = focusOnly and state.built == tab and state.builtFilters == (state.filters and true or false)
     -- tabs line
     local accent = { Accent() }
     local parts = {}
@@ -1146,7 +1159,9 @@ function P.Render()
     local tabled = layout ~= nil
     local headH = DrawHeadings(layout)
     local rows
-    if filtering then
+    if reuse then
+        rows = state.rows
+    elseif filtering then
         rows = { { kind = "header", text = "Filters", right = "A / right: change · left: back one · B: done" } }
         for _, f in ipairs(tab.Filters()) do
             rows[#rows + 1] = { kind = "option", text = f.text, right = f.value, opt = f }
@@ -1155,6 +1170,7 @@ function P.Render()
         rows = tab.Rows() or {}
     end
     state.rows = rows
+    state.built, state.builtFilters = tab, state.filters and true or false
     if not Selectable(rows[state.focus]) then
         local i = math.min(state.focus, #rows)
         while rows[i] and not Selectable(rows[i]) do i = i + 1 end
@@ -1400,7 +1416,7 @@ function P.Focus(i, quiet, mouse)
     state.focusId = P.RowId(state.rows[i])
     if mouse then P.mouseTip = true end
     if not quiet then PlaySound(SOUNDKIT and SOUNDKIT.U_CHAT_SCROLL_BUTTON or 1115) end
-    P.Render()
+    P.Render(true)
 end
 
 local function Move(dir)
@@ -1560,6 +1576,43 @@ local NAV = {
     UP = "up", DOWN = "down", LEFT = "left", RIGHT = "right", ENTER = "A",
 }
 local REPEAT = { up = true, down = true, left = true, right = true }
+
+-- The pointer while the pad drives the panel: where it was at the last
+-- press (a row the list scrolls under it doesn't take the focus unless the
+-- mouse moved since), and the game's pad pointer put away (the arrow left
+-- far from the row the pad is on), given back as the panel closes. Setting
+-- signet.padPointer: "hide" (default) or "keep".
+local padAt, pointerOff
+function P.MouseMoved()
+    if not padAt or not GetCursorPosition then return true end
+    local ok, x, y = pcall(GetCursorPosition)
+    if not (ok and IMF.Number(x) and IMF.Number(y)) then return true end
+    if math.abs(x - padAt[1]) < 2 and math.abs(y - padAt[2]) < 2 then return false end
+    padAt = nil
+    return true
+end
+local function NotePointer()
+    if not GetCursorPosition then return end
+    local ok, x, y = pcall(GetCursorPosition)
+    if ok and IMF.Number(x) and IMF.Number(y) then padAt = { x, y } end
+end
+P.NotePointer = NotePointer
+local function PadPressed()
+    NotePointer()
+    if pointerOff or IMF.DB("signet").padPointer == "keep" then return end
+    if type(IsGamePadCursorControlEnabled) == "function" and type(SetGamePadCursorControl) == "function" then
+        local ok, on = pcall(IsGamePadCursorControlEnabled)
+        if ok and on == true and pcall(SetGamePadCursorControl, false) then pointerOff = true end
+    end
+end
+P.PadPressed = PadPressed
+local function PointerBack()
+    padAt = nil
+    if not pointerOff then return end
+    pointerOff = nil
+    if type(SetGamePadCursorControl) == "function" then pcall(SetGamePadCursorControl, true) end
+end
+P.PointerBack = PointerBack
 -- (A goes to the money editor while it's up, not to the row's hold)
 local repeater = CreateFrame("Frame")
 repeater:Hide()
@@ -1644,6 +1697,9 @@ for key, action in pairs(NAV) do
         b:SetSize(1, 1)
         b:RegisterForClicks("AnyDown", "AnyUp")
         b:SetScript("OnClick", function(_, _, down)
+            -- (a pad's press, or the keyboard's: noted, not the mouse; a
+            -- click on these 1-pixel buttons is never the mouse)
+            if down then PadPressed() end
             -- (A pressed in the money editor: its release is the editor's too,
             -- not a press on the row under it)
             if action == "A" and (edit or confirm or b.swallow) then
@@ -1931,6 +1987,7 @@ end)
 frame:SetScript("OnHide", function()
     EndHold()
     held = nil
+    PointerBack()
     Bind(false)
     TabSelected(false)
     if GameTooltip:GetOwner() == frame then GameTooltip:Hide() end

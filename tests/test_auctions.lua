@@ -254,3 +254,72 @@ T.test("Auctions: the legend follows the layout", function()
     T.eq(by.B, "Back", "B")
     Teardown()
 end)
+
+T.test("Auctions: one still listed after its time ran out goes to Came back; old sales go", function()
+    Setup()
+    _G.ImmersedForeverDB.signet.auctionsCheck = false
+    mineList = {
+        -- (Forever still listing one whose time is up)
+        { auctionID = 11, itemKey = HARNESS, itemLink = HARNESS_LINK, status = 0, quantity = 1, buyoutAmount = 25000,
+            timeLeft = 0, timeLeftSeconds = 0 },
+        { auctionID = 12, itemKey = HARNESS, itemLink = HARNESS_LINK, status = 1, quantity = 1, buyoutAmount = 25000 },
+        { auctionID = 13, itemKey = HARNESS, itemLink = HARNESS_LINK, status = 0, quantity = 1, buyoutAmount = 25000,
+            timeLeft = 3, timeLeftSeconds = 80000 },
+    }
+    A.Look(true)
+    W.Fire("OWNED_AUCTIONS_UPDATED")
+    Flush()
+    P.Render()
+    T.eq(Headers(), "Listed,Sold,Came back", "the one run out came back")
+    local back = _G.ImmersedForeverDB.signet.auctionsBack["Testrealm-Alliance"]
+    T.eq(#back, 1, "once")
+    -- (four hours on, the same list: the sale's gone, nothing comes back twice)
+    W.now = W.now + 4 * 3600
+    A.Look(true)
+    W.Fire("OWNED_AUCTIONS_UPDATED")
+    Flush()
+    P.Render()
+    T.eq(Headers(), "Listed,Came back", "the old sale's off the list")
+    T.eq(#back, 1, "still once")
+    -- (a band's end long past: expired too, even with no seconds)
+    W.now = W.now + 2 * 86400
+    mineList[3].timeLeftSeconds = nil
+    A.Look(true)
+    W.Fire("OWNED_AUCTIONS_UPDATED")
+    Flush()
+    P.Render()
+    T.eq(Headers(), "Came back", "all ended")
+    _G.ImmersedForeverDB.signet.auctionsCheck = true
+    Teardown()
+end)
+
+T.test("Auctions: Came back clears itself, and X drops one", function()
+    Setup()
+    local s = _G.ImmersedForeverDB.signet
+    s.auctionsBack["Testrealm-Alliance"] = {
+        { id = 2589, name = "Linen Cloth", qty = 20, why = "expired", at = W.now },
+        { id = 6125, name = "Brawler's Harness", link = HARNESS_LINK, qty = 1, why = "expired", at = W.now },
+    }
+    local back = s.auctionsBack["Testrealm-Alliance"]
+    -- (the linen reaches the bags, then leaves them: off the list)
+    W.bags[0] = { [1] = { itemID = 2589, stackCount = 20 } }
+    A.Forget()
+    T.eq(#back, 2, "both while in the bags")
+    W.bags[0] = {}
+    A.Forget()
+    T.eq(#back, 1, "the linen's gone")
+    -- (X on the harness)
+    mineList = {}
+    A.Look(true)
+    W.Fire("OWNED_AUCTIONS_UPDATED")
+    Flush()
+    P.Render()
+    FocusOn(function(r) return r.back end)
+    P.Act("X")
+    T.eq(#back, 0, "dropped by hand")
+    -- (older than the days kept)
+    back[1] = { id = 6125, name = "Brawler's Harness", qty = 1, why = "expired", at = W.now - 4 * 86400 }
+    A.Forget()
+    T.eq(#back, 0, "three days by default")
+    Teardown()
+end)

@@ -96,6 +96,8 @@ read_globals = {
     -- (core Shoot.lua: X shoots the wand; the names Improved Forever uses on Forever)
     "GetInventoryItemID", "GetSpellTexture", "IsAutoRepeatSpell", "SecureHandlerWrapScript",
     "SecureHandlerExecute", "GamepadSharedUtility",
+    -- (Signet: the pad's pointer hidden while the pad drives it; a hidden tooltip read)
+    "SetGamePadCursorControl", "IsGamePadCursorControlEnabled", "WorldFrame",
 }
 
 files["tests/"] = { std = "+busted", globals = { "_G" }, allow_defined_top = true, read_globals = {} }

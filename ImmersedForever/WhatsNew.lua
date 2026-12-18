@@ -12,6 +12,16 @@ IMF.WhatsNew = N
 
 N.entries = {
     { version = "Unreleased", notes = {
+        { "Signet: Auctions clears itself",
+            "Expired ones move to Came back, which forgets what you relisted or sold and anything older than 3 days (L3). X drops one." },
+        { "Signet: consumables that suit you",
+            "Read off each tooltip and weighed by your Pawn scale or spec; what does nothing for you is left out (L3 shows it)." },
+        { "Signet: quicker pad moves",
+            "The list isn't rebuilt on each press, a still pointer no longer steals the focus, and the pad's pointer is put away." },
+        { "Signet: Buy columns by kind",
+            "Bags show their slots; armour and weapons their slot, type, item level, DPS and upgrade over what you wear." },
+        { "Signet: How many takes the focus",
+            "Changing a commodity's quantity on Buy moves to the How many row." },
         { "Signet: a Crates tab",
             "Waylaid Crates: what filling each costs you against the Merchant's Favor it gives, the cheapest first, counting the crates and materials you carry. A opens a crate's bundles; Buy all buys the crate and its cheapest bundle. R3 checks prices." },
         { "Lens: buffs wrap to a second line",

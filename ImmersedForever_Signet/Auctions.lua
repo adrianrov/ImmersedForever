@@ -10,8 +10,13 @@
 -- isn't returned). R3 looks again, L3 the filters, View the tooltip, B
 -- back to the game's tabs. A banner says how many were undercut, once a look.
 -- What expired is worked out from what was listed before: an auction gone
--- from the list after its time ran out, never seen sold, expired. Kept a
--- week, per realm and faction.
+-- from the list after its time ran out, never seen sold, expired; one the
+-- list still shows after its time ran out (Forever keeps some) is taken
+-- off it as expired too. "Came back" clears itself: what you relisted,
+-- what reached your bags and then left them (sold, used), and anything
+-- older than the days the filters keep (3 by default). X drops one by
+-- hand; L3 clears them all. What sold stays a few hours, while its gold is
+-- on the way. Per realm and faction.
 local IMF = ImmersedForever
 local SG = IMF.Signet
 local M, P = SG.Market, SG.Panel
@@ -20,7 +25,7 @@ SG.Auctions = T
 
 IMF.RegisterDefaults({
     signet = {
-        auctionsCheck = true, auctionsSold = true, auctionsSort = "time",
+        auctionsCheck = true, auctionsSold = true, auctionsSort = "time", auctionsKeep = 3,
         auctionsSeen = {}, auctionsBack = {},
     },
 })
@@ -31,7 +36,10 @@ if IMF.Profiles and IMF.Profiles.KeepOut then IMF.Profiles.KeepOut("signet", { "
 local AH = C_AuctionHouse
 local TAG = "auctions"
 local FRESH = 120            -- seconds an undercut check stays current
-local KEEP = 7 * 86400       -- how long "Came back" remembers
+local KEEP_DAYS = { 1, 2, 3, 7 }  -- how long "Came back" can remember (the filters)
+local BACK_MAX = 40          -- the most "Came back" holds
+local SOLD_KEEP = 3 * 3600   -- a sold auction the list still shows, after this: gone
+local LATE = 3600            -- past the end of its time, still listed: expired
 local CHECK_MAX = 40         -- items looked up in one go
 local GREY = { 0.7, 0.7, 0.7 }
 local RED = { 1, 0.45, 0.4 }
@@ -157,17 +165,44 @@ end
 -- (never seen sold), or one you cancelled
 ---------------------------------------------------------------------------
 local function CameBack(entry, why)
+    if entry.backed then return end
+    entry.backed = true
     local back = Mine("auctionsBack")
     back[#back + 1] = { id = entry.id, link = entry.link, name = entry.name, icon = entry.icon, quality = entry.quality,
         qty = entry.qty, unit = entry.unit, why = why, at = time() }
+    while #back > BACK_MAX do table.remove(back, 1) end
 end
 
+local function KeepFor()
+    local d = S().auctionsKeep
+    return (IMF.Number(d) and d > 0 and d or 3) * 86400
+end
+
+local InBags
+-- (too old, or in your bags once and gone from them since: sold, used, mailed)
 local function Forget()
     local back = Mine("auctionsBack")
+    local keep = KeepFor()
     for i = #back, 1, -1 do
-        if time() - (back[i].at or 0) > KEEP then table.remove(back, i) end
+        local e = back[i]
+        local drop = time() - (e.at or 0) > keep
+        if not drop and InBags and e.id then
+            local have = InBags(e.id, e.link)
+            if have > 0 then e.got = true
+            elseif e.got then drop = true end
+        end
+        if drop then table.remove(back, i) end
     end
 end
+T.Forget = Forget
+
+-- (still listed past the end of its time: the house won't sell it any more)
+local function Ended(a, e)
+    if a.status == 1 then return false end
+    if IMF.Number(a.seconds) and a.seconds <= 0 then return true end
+    return e and e.ends and time() > e.ends + LATE or false
+end
+T.Ended = Ended
 
 -- (the list as it is now, against the one seen before)
 local function Compare(list)
@@ -181,16 +216,26 @@ local function Compare(list)
             seen[id] = nil
         end
     end
+    -- (what's still worth showing: not run out, not sold hours ago)
+    local keep = {}
     for _, a in ipairs(list) do
         local e = seen[a.auctionID] or {}
         e.id, e.link, e.name, e.icon, e.quality = a.item.id, a.item.link, a.item.name, a.item.icon, a.item.quality
         e.qty, e.unit = a.quantity, a.unit
+        if a.status == 1 and not e.soldAt then e.soldAt = time() end
         e.sold = e.sold or a.status == 1
         local by = EndsBy(a)
-        if by then e.ends = e.ends and math.min(e.ends, by) or by end
+        -- (time left only shrinks: a band read again never moves the end later)
+        if by and not (IMF.Number(a.seconds) and a.seconds <= 0) then e.ends = e.ends and math.min(e.ends, by) or by end
         seen[a.auctionID] = e
+        if Ended(a, e) then
+            CameBack(e, "expired")
+        elseif not (e.sold and e.soldAt and time() - e.soldAt > SOLD_KEEP) then
+            keep[#keep + 1] = a
+        end
     end
     Forget()
+    return keep
 end
 T.Compare = Compare
 
@@ -288,8 +333,7 @@ function T.Look(again)
             a.unit = Unit(a)
             list[#list + 1] = a
         end
-        owned.list, owned.done, owned.at = list, true, GetTime()
-        Compare(list)
+        owned.list, owned.done, owned.at = Compare(list), true, GetTime()
         if again or S().auctionsCheck ~= false then CheckAll(again) end
         Render()
     end)
@@ -314,7 +358,7 @@ local function Sorted(list)
     return list
 end
 
-local function InBags(id, link)
+function InBags(id, link)
     local found = 0
     for _, bag in ipairs(IMF.BagIDs()) do
         for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do
@@ -369,19 +413,22 @@ function T.Rows()
     Group("Undercut", under, true, RED)
     Group("Listed", listed, false)
     if S().auctionsSold ~= false then Group("Sold", sold, false) end
+    Forget()
     local back = Mine("auctionsBack")
     if #back > 0 then
         rows[#rows + 1] = { kind = "header", text = ("Came back  |cffaaaaaa(%d)|r"):format(#back) }
         for i = #back, 1, -1 do
             local e = back[i]
             local have = InBags(e.id, e.link)
+            local days = math.floor((time() - (e.at or time())) / 86400)
             rows[#rows + 1] = {
                 kind = "item", id = "b" .. i .. ":" .. tostring(e.id) .. ":" .. tostring(e.at), back = e, icon = e.icon,
                 link = e.link, color = QualityColor(e.quality), dim = have == 0,
                 text = (e.name or ("Item " .. tostring(e.id))) .. ((e.qty or 1) > 1 and (" |cffaaaaaax" .. e.qty .. "|r") or ""),
                 sub = (e.why == "cancelled" and "Cancelled" or "Expired") ..
                     (have > 0 and (": in your bags, A relists it") or ": in your mailbox (take it, then relist)"),
-                cols = { qty = tostring(e.qty or 1), time = e.why == "cancelled" and "cancelled" or "expired",
+                cols = { qty = tostring(e.qty or 1),
+                    time = (e.why == "cancelled" and "cancelled" or "expired") .. (days > 0 and (" " .. days .. "d ago") or ""),
                     each = e.unit and SG.Money(e.unit) or "", lowest = "" },
                 colColors = { time = GREY },
                 right = e.unit and SG.Money(e.unit) or "",
@@ -544,7 +591,14 @@ function T.Filters()
                 for n, v in ipairs(SORTS) do if v == s.auctionsSort then i = n end end
                 s.auctionsSort = SORTS[(i - 1 + dir) % #SORTS + 1]
             end },
-        { text = "Clear \"Came back\"", value = ("%d"):format(#Mine("auctionsBack")),
+        { text = "Keep \"Came back\" for", value = ("%d %s"):format(s.auctionsKeep or 3, (s.auctionsKeep or 3) == 1 and "day" or "days"),
+            Change = function(dir)
+                local i = 3
+                for n, v in ipairs(KEEP_DAYS) do if v == (s.auctionsKeep or 3) then i = n end end
+                s.auctionsKeep = KEEP_DAYS[math.max(1, math.min(#KEEP_DAYS, i + dir))]
+                Forget()
+            end },
+        { text = "Clear \"Came back\" now", value = ("%d"):format(#Mine("auctionsBack")),
             Change = function() wipe(Mine("auctionsBack")) end },
     }
 end
@@ -553,6 +607,14 @@ function T.Act(row, action)
     if action == "R3" then
         T.Look(true)
         return P.Message("Looking again...")
+    end
+    if action == "X" and row and row.back then
+        -- (dropped from "Came back" by hand)
+        local back = Mine("auctionsBack")
+        for i = #back, 1, -1 do
+            if back[i] == row.back then table.remove(back, i) break end
+        end
+        return P.Message("Taken off the list.")
     end
     if action ~= "A" and action ~= "hold" then return end
     if not row then return end
@@ -580,7 +642,10 @@ function T.Legend()
     local row = P.Focused()
     local list = {}
     if row and row.auction and row.auction.status ~= 1 then list[#list + 1] = H({ "PAD1" }, "Cancel...", "A")
-    elseif row and row.back then list[#list + 1] = H({ "PAD1" }, "Relist...", "A") end
+    elseif row and row.back then
+        list[#list + 1] = H({ "PAD1" }, "Relist...", "A")
+        list[#list + 1] = H({ "PAD3" }, "Drop", "X")
+    end
     list[#list + 1] = H({ "PADLSTICK" }, "Filters", "L3")
     list[#list + 1] = H({ "PADLTRIGGER" }, "Group", "groupPrev")
     list[#list + 1] = H({ "PADRTRIGGER" }, "Group", "groupNext")

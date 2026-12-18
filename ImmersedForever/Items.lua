@@ -483,6 +483,101 @@ function I.PawnScales()
     end
     return out
 end
+-- What a profile values, stat by stat (our keys: str, agi, sta, int, spi,
+-- ap, rap, sp, heal, armor, sec, mp5), the highest 1: Pawn's scale when one
+-- is chosen and Pawn shows its values, else the built-in weights for the
+-- class and talent tree. (Signet's consumables: an elixir of Agility is
+-- nothing to a mage.)
+local PAWN_STAT = {
+    str = { "Strength" }, agi = { "Agility" }, sta = { "Stamina" }, int = { "Intellect" }, spi = { "Spirit" },
+    ap = { "Ap" }, rap = { "Rap" }, sp = { "SpellPower", "SpellDamage" }, heal = { "Healing" }, armor = { "Armor" },
+    mp5 = { "Mp5" }, sec = { "CritRating", "HitRating", "HasteRating", "SpellCritRating", "SpellHitRating" },
+}
+local function PawnWeights(scale)
+    local common = rawget(_G, "PawnCommon")
+    local sc = type(common) == "table" and type(common.Scales) == "table" and common.Scales[scale]
+    local values = type(sc) == "table" and sc.Values
+    if type(values) ~= "table" then return nil end
+    local out, any = {}, false
+    for key, names in pairs(PAWN_STAT) do
+        local best = 0
+        for _, n in ipairs(names) do
+            local v = values[n]
+            if IMF.Number(v) and v > best then best = v end
+        end
+        if best > 0 then out[key], any = best, true end
+    end
+    return any and out or nil
+end
+function I.Weights(p)
+    p = p or I.Me()
+    local w = p.pawn and PawnWeights(p.pawn)
+    if not w then
+        w = {}
+        for k, v in pairs(Scale(p)) do
+            if k ~= "dps" and k ~= "rdps" then w[k] = v end
+        end
+        -- (mana back while casting: worth about what spirit is)
+        if w.spi and not w.mp5 then w.mp5 = w.spi * 1.5 end
+    end
+    local top = 0
+    for _, v in pairs(w) do if v > top then top = v end end
+    if top > 0 then for k, v in pairs(w) do w[k] = v / top end end
+    -- (no mana, no use for it)
+    if not I.UsesMana(p) then w.int, w.spi, w.mp5 = nil, nil, nil end
+    return w
+end
+
+-- Whether a profile's class has mana to spend (druids yes: their forms
+-- come and go)
+local NO_MANA = { WARRIOR = true, ROGUE = true, DEATHKNIGHT = true, DEMONHUNTER = true }
+function I.UsesMana(p)
+    p = p or I.Me()
+    return not NO_MANA[(p.class or ""):upper()]
+end
+
+-- An item's tooltip lines (the left texts), from the game's tooltip data
+-- when it has it, else read off a hidden tooltip; nil while it loads.
+-- Cached by item once it has more than its name.
+local tipCache = {}
+local scanTip
+function I.TipLines(item)
+    if item == nil then return nil end
+    if tipCache[item] then return tipCache[item] end
+    local lines = {}
+    local info = C_TooltipInfo
+    local get = info and (type(item) == "number" and info.GetItemByID or info.GetHyperlink)
+    if get then
+        local ok, data = pcall(get, item)
+        if ok and type(data) == "table" and type(data.lines) == "table" then
+            for _, l in ipairs(data.lines) do
+                if type(l.leftText) == "string" then lines[#lines + 1] = l.leftText end
+            end
+        end
+    end
+    if #lines == 0 and CreateFrame then
+        if not scanTip then
+            local ok, tip = pcall(CreateFrame, "GameTooltip", "ImmersedForeverScanTip", nil, "GameTooltipTemplate")
+            scanTip = ok and tip or false
+        end
+        if scanTip then
+            pcall(scanTip.SetOwner, scanTip, WorldFrame, "ANCHOR_NONE")
+            if type(item) == "number" then pcall(scanTip.SetItemByID, scanTip, item)
+            else pcall(scanTip.SetHyperlink, scanTip, item) end
+            local okN, n = pcall(scanTip.NumLines, scanTip)
+            for i = 1, (okN and IMF.Number(n)) and n or 0 do
+                local fs = _G["ImmersedForeverScanTipTextLeft" .. i]
+                local text = fs and fs.GetText and fs:GetText()
+                if type(text) == "string" then lines[#lines + 1] = text end
+            end
+            pcall(scanTip.Hide, scanTip)
+        end
+    end
+    if #lines == 0 then return nil end
+    if #lines > 1 then tipCache[item] = lines end
+    return lines
+end
+
 function I.PawnValue(link, scale)
     if not (link and scale) or type(PawnGetItemData) ~= "function" or type(PawnGetSingleValueFromItem) ~= "function" then
         return nil

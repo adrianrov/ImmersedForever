@@ -2,11 +2,16 @@
 -- bandages, scrolls and the like, for the character's level, by the game's
 -- own auction categories (its Consumables and their kinds; read, never
 -- changed).
--- Each kind a group (folding like Upgrades' slots): the strongest you can
--- use first (the highest level it needs, up to yours), then the cheaper.
---   Top pick   the strongest you can use (the cheapest of those)
---   Best deal  the cheapest a unit among the strong ones (needing at most
---              5 levels under the Top pick's)
+-- Each kind a group (folding like Upgrades' slots). What an item does is
+-- read off its tooltip ("Increases Agility by 25", "+12 Stamina and
+-- Spirit", "Restores 1200 mana") and weighed with the stats the profile
+-- shopped for values (Pawn's scale when one is chosen, as on Upgrades; else
+-- the class and talent tree's weights): what suits it first, the strongest
+-- of those first; what does nothing for it (Agility for a mage, mana for a
+-- warrior) is left out (L3: show it anyway). What gives no stats (health
+-- potions, bandages) goes by level, as before.
+--   Top pick   what suits you best (the strongest you can use)
+--   Best deal  the most of it for the gold among the strong ones
 -- Left / right the quantity to buy; A opens the confirm window (a
 -- commodity's total asked of the auction house as it opens), A there buys
 -- at that total; every purchase ends in a banner: bought, refused (and why)
@@ -14,8 +19,10 @@
 local IMF = ImmersedForever
 local SG = IMF.Signet
 local M, P = SG.Market, SG.Panel
-local T = { name = "Consumables", keys = { left = true, right = true } }
+local T = { name = "Consumables", keys = { left = true, right = true }, profile = true }
 SG.Consumables = T
+
+IMF.RegisterDefaults({ signet = { consumablesAll = false } })
 
 local TAG = "consumables"
 local QTY = { 1, 5, 10, 20, 40 }
@@ -50,9 +57,83 @@ local function Kinds()
     return out
 end
 
+-- (whom it shops for: Upgrades' profile, its level; you by default)
+local function Profile()
+    local ok, pr = pcall(SG.Profile)
+    return ok and pr or nil
+end
 local function Level()
+    local pr = Profile()
+    local l = pr and pr.profile and pr.profile.level
+    if pr and pr.key ~= "me" and IMF.Number(l) then return l end
     return UnitLevel and UnitLevel("player") or 1
 end
+
+---------------------------------------------------------------------------
+-- What it does: read off the tooltip, cached by item
+---------------------------------------------------------------------------
+local STATS = {
+    strength = "str", agility = "agi", stamina = "sta", intellect = "int", spirit = "spi",
+    armor = "armor", ["attack power"] = "ap", ["ranged attack power"] = "rap",
+    ["spell power"] = "sp", ["spell damage"] = "sp", ["healing"] = "heal",
+    ["critical strike"] = "sec", ["hit"] = "sec", ["haste"] = "sec",
+}
+local effects = {}
+-- { stats = { agi = 25 }, mana = true, health = true } (nil while loading)
+local function Effect(itemID)
+    if effects[itemID] then return effects[itemID] end
+    local lines = IMF.Items.TipLines and IMF.Items.TipLines(itemID)
+    if not lines then return nil end
+    local e = { stats = {} }
+    local function add(word, n)
+        word = word:lower():gsub("^%s+", ""):gsub("%s+$", ""):gsub("^your ", "")
+        word = word:gsub(" rating$", "")
+        local key = STATS[word]
+        n = tonumber(n)
+        if key and n then e.stats[key] = math.max(e.stats[key] or 0, n) end
+    end
+    for i = 2, #lines do
+        local l = lines[i]:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+        local low = l:lower()
+        -- (requirements, flavour text and the like: not what it does)
+        if not low:find("^requires") then
+            -- "Increases your Agility by 25", "increases Strength and Stamina by 10"
+            for what, n in low:gmatch("increases? ([%a ]-) by (%d+)") do
+                local a, b = what:match("^(.-) and (.-)$")
+                if a then add(a, n) add(b, n) else add(what, n) end
+            end
+            -- "+25 Agility", "gain 12 Stamina and Spirit for 15 min"
+            for n, what in low:gmatch("(%d+) ([%a ]+)") do
+                what = what:gsub(" for .*$", ""):gsub(" until .*$", ""):gsub(" while .*$", ""):gsub(" to .*$", "")
+                local a, b = what:match("^(.-) and (.-)$")
+                if a then add(a, n) add(b, n) else add(what, n) end
+            end
+            local mp5 = low:match("(%d+) mana every 5 sec") or low:match("(%d+) mana per 5")
+            if mp5 then e.stats.mp5 = tonumber(mp5) end
+            if low:find("restores? [%d%s%-to]*mana") or low:find("%d+ mana over") then e.mana = true end
+            if low:find("restores? [%d%s%-to]*health") or low:find("%d+ health over") then e.health = true end
+        end
+    end
+    effects[itemID] = e
+    return e
+end
+T.Effect = Effect
+
+-- How much it does for the profile: a number (0: nothing), or nil for
+-- what gives no stats (judged by level instead)
+local function Fit(e, weights, mana)
+    if not e then return nil end
+    local total, any = 0, false
+    for k, v in pairs(e.stats) do
+        any = true
+        total = total + v * (weights[k] or 0)
+    end
+    if any then return total end
+    -- (mana alone, for a class without it: nothing)
+    if e.mana and not e.health and not mana then return 0 end
+    return nil
+end
+T.Fit = Fit
 
 ---------------------------------------------------------------------------
 -- Searching: one browse a kind, queued
@@ -106,37 +187,60 @@ local function QualityColor(q)
     return { 1, 1, 1 }
 end
 
--- A kind's items, the strongest first: { itemID, key, name, level, unit,
--- available, commodity, icon, quality, link }
+-- A kind's items, what suits the profile first: { itemID, key, name,
+-- level, unit, available, commodity, icon, quality, link, fit }; and how
+-- many were left out as doing nothing for it
 local function Items(kind)
-    local out, waiting = {}, false
+    local out, waiting, skipped = {}, false, 0
+    local pr = Profile()
+    local who = pr and pr.profile or IMF.Items.Me()
+    local weights = IMF.Items.Weights and IMF.Items.Weights(who) or {}
+    local mana = not IMF.Items.UsesMana or IMF.Items.UsesMana(who)
+    local all = IMF.DB("signet").consumablesAll
     for _, r in ipairs(kind.results or {}) do
         local id = r.key and r.key.itemID
         local d = id and ItemData(id)
         if not d then
             waiting = waiting or id ~= nil
         elseif d.level <= (scan and scan.level or Level()) then
-            local info = KeyInfo(r.key)
-            out[#out + 1] = { itemID = id, key = r.key, name = d.name, level = d.level, unit = r.price,
-                available = r.quantity, commodity = info and info.isCommodity, icon = d.icon, quality = d.quality,
-                link = d.link, stack = d.stack }
+            local fit = Fit(Effect(id), weights, mana)
+            if fit == 0 and not all then
+                skipped = skipped + 1
+            else
+                local info = KeyInfo(r.key)
+                out[#out + 1] = { itemID = id, key = r.key, name = d.name, level = d.level, unit = r.price,
+                    available = r.quantity, commodity = info and info.isCommodity, icon = d.icon, quality = d.quality,
+                    link = d.link, stack = d.stack, fit = fit }
+            end
         end
     end
     table.sort(out, function(a, b)
+        -- (what suits you first, the most first; then by level)
+        local fa, fb = a.fit or -1, b.fit or -1
+        if (fa > 0) ~= (fb > 0) then return fa > 0 end
+        if fa > 0 and math.abs(fa - fb) > 1e-6 then return fa > fb end
         if a.level ~= b.level then return a.level > b.level end
-        return a.unit < b.unit
+        return (a.unit or 0) < (b.unit or 0)
     end)
     local top = out[1]
     if top then
         top.top = true
-        local deal
+        local deal, dealValue
         for _, c in ipairs(out) do
-            if c.level >= top.level - 5 and (not deal or c.unit < deal.unit) then deal = c end
+            local strong
+            if (top.fit or 0) > 0 then strong = (c.fit or 0) >= top.fit * 0.75
+            else strong = (c.fit or 0) <= 0 and c.level >= top.level - 5 end
+            if strong and (c.unit or 0) > 0 then
+                -- (the most it does for each copper; level stands in for what gives no stats)
+                local value = ((top.fit or 0) > 0 and c.fit or 1) / c.unit
+                if not dealValue or value > dealValue then deal, dealValue = c, value end
+            end
         end
         if deal then deal.deal = true end
     end
-    return out, waiting
+    return out, waiting, skipped
 end
+T.Items = Items
 
 -- (c.qty: a quantity the caller chose, Buy's)
 local function Qty(c) return c.qty or qtyOf[c.itemID] or (c.commodity and 5 or 1) end
@@ -167,23 +271,32 @@ function T.Columns()
     }
 end
 
+-- A kind's header folds it (A): open, its first few shown, a "Show all"
+-- row under them for the rest; folded, nothing under it. The header's mark
+-- says what A does: minus when it's open, plus when it's folded.
+local function MoreRow(group, text)
+    return { kind = "item", id = "more:" .. group, more = group, text = "|cffaaaaaa" .. text .. "|r", cols = {} }
+end
+
 function T.Rows()
     if not scan then
         return { { kind = "note", text = M.IsOpen() and "Press R3 to search for consumables." or "Open the auction house." } }
     end
     local rows = {}
     local per = IMF.DB("signet").perSlot or 3
+    local hidden = 0
     for _, kind in ipairs(scan.kinds) do
-        local items, waiting = Items(kind)
+        local items, waiting, skipped = Items(kind)
+        hidden = hidden + (skipped or 0)
         if #items > 0 or not IMF.DB("signet").hideEmpty then
             local f = fold[kind.name]
-            if f == "all" and #items <= per then f = nil; fold[kind.name] = nil end
             local count = #items == 0 and "" or f == "folded" and ("  |cffaaaaaa(%d, folded)|r"):format(#items)
                 or (f == "all" or #items <= per) and ("  |cffaaaaaa(%d)|r"):format(#items)
                 or ("  |cffaaaaaa(%d of %d)|r"):format(per, #items)
             rows[#rows + 1] = { kind = "header", text = kind.name .. count, toggle = #items > 0, group = kind.name,
-                right = not kind.done and "searching..." or nil,
-                more = f == "folded" or (f == nil and #items > per) }
+                right = not kind.done and "searching..."
+                    or ((skipped or 0) > 0 and ("%d not for you"):format(skipped)) or nil,
+                more = f == "folded" }
             if f ~= "folded" then
                 local shown, dealShown = 0, false
                 local deal
@@ -195,9 +308,19 @@ function T.Rows()
                         if c.deal then dealShown = true end
                     end
                 end
-                if deal and not dealShown then rows[#rows + 1] = ItemRow(deal) end
+                if deal and not dealShown then
+                    rows[#rows + 1] = ItemRow(deal)
+                    shown = shown + 1
+                end
+                if f ~= "all" and #items > shown then
+                    rows[#rows + 1] = MoreRow(kind.name, ("Show all %d"):format(#items))
+                elseif f == "all" and #items > per then
+                    rows[#rows + 1] = MoreRow(kind.name, "Show fewer")
+                end
                 if #items == 0 and kind.done then
-                    rows[#rows + 1] = { kind = "note", text = waiting and "Loading the items..." or "None for your level now.", dim = true }
+                    rows[#rows + 1] = { kind = "note", text = waiting and "Loading the items..."
+                        or (skipped or 0) > 0 and "Nothing here does anything for you (L3: show it anyway)."
+                        or "None for your level now.", dim = true }
                 end
             end
         end
@@ -207,7 +330,65 @@ function T.Rows()
 end
 
 function T.Summary()
-    return ("For level %d · what you can use now · the strongest first"):format(scan and scan.level or Level())
+    return ("Level %d · what suits you first   %s Filters"):format(scan and scan.level or Level(),
+        IMF.Glyphs.Markup("PADLSTICK", 18))
+end
+
+local function Step(list, cur, dir)
+    local i = 1
+    for n, v in ipairs(list) do if v == cur then i = n end end
+    return list[(i - 1 + dir) % #list + 1]
+end
+
+function T.ProfileChanged()
+    if scan and scan.level ~= Level() then T.Scan() end
+end
+
+-- (L3: whom it shops for, its talent tree and Pawn scale: the same as
+-- Upgrades', one choice for both tabs)
+function T.Filters()
+    local s = IMF.DB("signet")
+    local pr = Profile() or { key = "me", label = "You", profile = IMF.Items.Me() }
+    local list = {
+        { text = "Shopping for", value = pr.label or "You",
+            Change = function(dir)
+                local all = SG.Profiles()
+                local i = 1
+                for n, p in ipairs(all) do if p.key == s.profile then i = n end end
+                s.profile = all[(i - 1 + dir) % #all + 1].key
+                T.ProfileChanged()
+            end },
+        { text = "Show what does nothing for them", value = s.consumablesAll and "Yes" or "No",
+            Change = function() s.consumablesAll = not s.consumablesAll end },
+    }
+    local trees = SG.TREES and SG.TREES[pr.profile.class or ""]
+    if trees then
+        local tree, chosen = SG.TreeOf(pr)
+        local options = { 0 }
+        for i = 1, #trees do options[#options + 1] = i end
+        list[#list + 1] = { text = "Talent tree",
+            value = chosen and trees[tree] or ("Found: " .. (trees[pr.profile.tree or 0] or "none yet")),
+            Change = function(dir)
+                s.trees = s.trees or {}
+                s.trees[pr.key] = Step(options, chosen and tree or 0, dir)
+            end }
+    end
+    local scales = IMF.Items.PawnScales and IMF.Items.PawnScales() or {}
+    if #scales > 0 then
+        local names, labels = { "" }, {}
+        for _, sc in ipairs(scales) do names[#names + 1] = sc.name; labels[sc.name] = sc.label end
+        local cur = pr.profile.pawn or ""
+        list[#list + 1] = { text = "Weighed by",
+            value = cur == "" and "Built-in weights" or ("Pawn: " .. (labels[cur] or cur)),
+            Change = function(dir)
+                s.pawnScales = s.pawnScales or {}
+                s.pawnScales[pr.key] = Step(names, cur, dir)
+            end }
+    else
+        list[#list + 1] = { text = "Weighed by", value = "Built-in weights (install Pawn for its scales)",
+            Change = function() end }
+    end
+    return list
 end
 
 ---------------------------------------------------------------------------
@@ -399,12 +580,13 @@ end)
 function T.Act(row, action)
     if action == "R3" then return T.Scan() end
     if row and row.kind == "header" and row.group and action == "A" then
-        local f = fold[row.group]
-        local per = IMF.DB("signet").perSlot or 3
-        local more = row.more and f == nil
-        if f == nil then fold[row.group] = more and "all" or "folded"
-        elseif f == "all" then fold[row.group] = "folded"
-        else fold[row.group] = nil end
+        -- (open: fold it; folded: open it as it was)
+        if fold[row.group] == "folded" then fold[row.group] = nil else fold[row.group] = "folded" end
+        PlaySound(SOUNDKIT and SOUNDKIT.U_CHAT_SCROLL_BUTTON or 1115)
+        return
+    end
+    if row and row.more and (action == "A" or action == "hold") then
+        fold[row.more] = fold[row.more] ~= "all" and "all" or nil
         PlaySound(SOUNDKIT and SOUNDKIT.U_CHAT_SCROLL_BUTTON or 1115)
         return
     end
@@ -449,14 +631,17 @@ end
 function T.Legend()
     local H = P.Hint
     local row = P.Focused()
-    if row and row.kind == "header" then
-        return { H({ "PAD1" }, "More / fold", "A"), H({ "PAD4" }, "Budget", "Y"),
+    if row and (row.kind == "header" or row.more) then
+        local what = row.more and (fold[row.more] == "all" and "Show fewer" or "Show all")
+            or (fold[row.group] == "folded" and "Open" or "Fold")
+        return { H({ "PAD1" }, what, "A"), H({ "PADLSTICK" }, "Filters", "L3"), H({ "PAD4" }, "Budget", "Y"),
             H({ "PADLTRIGGER" }, "Kind", "groupPrev"), H({ "PADRTRIGGER" }, "Kind", "groupNext"),
             H({ "PADRSTICK" }, "Search", "R3"), H({ "PAD2" }, "Back", "B") }
     end
     return { H({ "PADDLEFT" }, "Fewer", "left"), H({ "PADDRIGHT" }, "More", "right"), H({ "PAD1" }, "Buy...", "A"),
-        H({ "PAD4" }, "Budget", "Y"), H({ "PADLTRIGGER" }, "Kind", "groupPrev"), H({ "PADRTRIGGER" }, "Kind", "groupNext"),
-        H({ "PADBACK" }, "Tooltip", "BACK"), H({ "PADRSTICK" }, "Search", "R3"), H({ "PAD2" }, "Back", "B") }
+        H({ "PAD4" }, "Budget", "Y"), H({ "PADLSTICK" }, "Filters", "L3"), H({ "PADLTRIGGER" }, "Kind", "groupPrev"),
+        H({ "PADRTRIGGER" }, "Kind", "groupNext"), H({ "PADBACK" }, "Tooltip", "BACK"), H({ "PADRSTICK" }, "Search", "R3"),
+        H({ "PAD2" }, "Back", "B") }
 end
 
 P.Tab(T)
