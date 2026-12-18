@@ -1,0 +1,5 @@
+<Bindings>
+    <Binding name="IMMERSEDFOREVER_CREEL_TOGGLE" header="IMMERSEDFOREVER_CREEL" category="ADDONS">
+        if ImmersedForever and ImmersedForever.Creel then ImmersedForever.Creel.Toggle() end
+    </Binding>
+</Bindings>

@@ -1243,6 +1243,9 @@ function P.IdleAlpha(s, elapsed, busy)
             goal = math.max(0, math.min(1, s.idleAlpha or 0.4))
         end
     end
+    -- (a calmer screen asked for, while fishing: down there whatever changes)
+    local hush = IMF.HushAlpha and IMF.HushAlpha()
+    if hush and not IMF.unlocked then goal = math.min(goal, hush) end
     local a = P.alpha
     if goal < a then a = math.max(goal, a - (elapsed or 0) * (1 - goal) / FADE_OUT)
     elseif goal > a then a = math.min(goal, a + (elapsed or 0) / FADE_IN) end

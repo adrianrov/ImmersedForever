@@ -41,6 +41,7 @@ holder:SetSize(300, 60)
 holder:SetFrameStrata("LOW")
 holder:EnableMouse(false)
 IMF.Movable(holder, "tracker", "Spell tracker")
+IMF.Hushable(holder)   -- (steps back while Creel fishes)
 
 -- (a method of a frame or of the game's objects, called safely: nil if it
 -- isn't there or fails)

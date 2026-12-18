@@ -425,6 +425,9 @@ function Q.FadeAlpha(s, now, elapsed, busy)
             goal = math.max(0, math.min(1, s.fadeAlpha or 0.2))
         end
     end
+    -- (a calmer screen asked for, while fishing: a whisper still wakes it)
+    local hush = IMF.HushAlpha and IMF.HushAlpha()
+    if hush and s.enabled and not busy and now - lastLine >= 3 then goal = math.min(goal, hush) end
     local a = Q.alpha
     if goal < a then a = math.max(goal, a - (elapsed or 0) * (1 - goal) / 1.5)
     elseif goal > a then a = math.min(goal, a + (elapsed or 0) / 0.2) end
@@ -486,7 +489,7 @@ fader:SetScript("OnUpdate", function(_, elapsed)
     since = 0
     guard(function()
         local s = S()
-        local on = s.enabled and s.fade and not Q.rivalNow
+        local on = s.enabled and (s.fade or IMF.HushAlpha()) and not Q.rivalNow
         local now = GetTime()
         if s.fadeCombat and IMF.InCombat() then lastLine = now end
         local a = on and Q.FadeAlpha(s, now, step, Busy()) or 1

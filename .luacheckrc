@@ -25,12 +25,15 @@ globals = {
     "BINDING_HEADER_IMMERSEDFOREVER_QUILL", "BINDING_NAME_IMMERSEDFOREVER_QUILL_REPLY",
     "BINDING_NAME_IMMERSEDFOREVER_QUILL_SCROLLUP", "BINDING_NAME_IMMERSEDFOREVER_QUILL_SCROLLDOWN",
     "BINDING_NAME_IMMERSEDFOREVER_QUILL_BOTTOM",
+    "BINDING_HEADER_IMMERSEDFOREVER_CREEL", "BINDING_NAME_IMMERSEDFOREVER_CREEL_TOGGLE",
+    "ImmersedForeverCreelChar",
 }
 
 -- What they read: the game's API and other addons'. A name the game doesn't
 -- have is a typo; add one here only once it's checked against the client.
 read_globals = {
     table = { fields = { "unpack", "wipe" } },
+    "GetWeaponEnchantInfo", "IsFishingLoot", "IsMounted", "GetBindingKey",
     "ATTACHMENTS_MAX_RECEIVE", "AbbreviateLargeNumbers", "AuraContainerSortDirection",
     "AuraContainerSortMethod", "C_ActionBar", "C_AddOns", "C_AuctionHouse", "C_CVar",
     "C_ClassColor", "C_Container", "C_CurrencyInfo", "C_CurveUtil", "C_GamePad",
