@@ -12,6 +12,8 @@ IMF.WhatsNew = N
 
 N.entries = {
     { version = "Unreleased", notes = {
+        { "Signet: a Crates tab",
+            "Waylaid Crates: what filling each costs you against the Merchant's Favor it gives, the cheapest first, counting the crates and materials you carry. A opens a crate's bundles; Buy all buys the crate and its cheapest bundle. R3 checks prices." },
         { "Lens: buffs wrap to a second line",
             "Past 8 they were cut off; now they fill Icons per line, then wrap, up to Lines (2 to start), as the game's buff frame does." },
         { "Lens: preview your buffs in Edit layout",

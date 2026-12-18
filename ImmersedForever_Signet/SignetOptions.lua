@@ -81,4 +81,16 @@ function SG.Options(root, rootLayout)
     Checkbox(cat, "signet", "craftGroup", "Group by profession")
     Checkbox(cat, "signet", "craftProfitOnly", "Only the ones that make a profit")
     Checkbox(cat, "signet", "craftUnpriced", "Show the ones not priced yet", "At the end of the list; R3 in the panel checks their prices.")
+
+    -- Crates
+    cat, layout = Page(root, "Crates")
+    Header(layout, "Waylaid Crates: what filling each costs you, against the Merchant's Favor it gives. R3 in the panel checks prices.")
+    Dropdown(cat, "signet", "crateSort", "Order", { { "favor", "Cheapest Favor first" },
+        { "pay", "Least to pay first" }, { "name", "By tier" } }, "X in the panel switches it too.")
+    Dropdown(cat, "signet", "crateCarry", "What you carry", { { "free", "Counts as free (it's yours)" },
+        { "price", "Counts at its price" } }, "Free: a crate or materials in your bags cost you nothing more. At its price: what you could sell them for counts too.")
+    Checkbox(cat, "signet", "crateLevel", "Only crates your level can fill", "Expert crates from level 20, Artisan from 35. Crates you carry always show.")
+    Dropdown(cat, "signet", "crateKind", "Which crates", { { "all", "All" },
+        { "raw", "Gathered: herbs, ore, textiles, curiosities" }, { "made", "Crafted: fabrics, ingots, parts" } })
+    Checkbox(cat, "signet", "crateUnpriced", "Show the ones not priced yet", "At the end of the list.")
 end
