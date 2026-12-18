@@ -11,7 +11,7 @@ local N = {}
 IMF.WhatsNew = N
 
 N.entries = {
-    { version = "Unreleased", notes = {
+    { version = "1.21.0", notes = {
         { "Creel: fishing made for the Deck",
             "A new component. Cast Fishing (or pick Fishing in the quick menu) and one button casts, then hooks the bobber; Y puts your best lure on; B stops. Your pole goes in your hands and your weapons come back after, or the moment you fight." },
         { "Creel: see the bite without sound",
