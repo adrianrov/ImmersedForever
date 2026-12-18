@@ -11,6 +11,10 @@ local N = {}
 IMF.WhatsNew = N
 
 N.entries = {
+    { version = "Unreleased", notes = {
+        { "Lens: target numbers no longer overlap",
+            "In the Wide layout the health numbers and the percent sit side by side with a dot between them. Both, and the target's name, are a little smaller." },
+    } },
     { version = "1.20.1", notes = {
         { "Signet: room for every tab",
             "The Scan auction house button moved under the tabs, on the right, so the tabs have the whole top line." },

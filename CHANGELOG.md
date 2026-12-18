@@ -3,6 +3,9 @@
 From 1.0.0 the whole suite (the core and every component) has one version and one release.
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
+## Unreleased
+- **Lens: the target frame's health numbers no longer run into the percent (Wide layout).** The percent stays beside the portrait, with a small gold dot before it, and the health numbers sit just left of the dot, growing away from it, so they can't overlap however long they get. The numbers are a little smaller (**Number size** now starts at 11, was 13) and so is the target's name (**Name size** starts at 13, was 15). If you had moved either slider, yours is kept.
+
 ## 1.20.1
 - **Signet: the tabs have the whole top line.** With seven tabs they were crowding the **Scan auction house** button. The button (and when the last scan ran) now sits just under the tabs on the right, on every tab, and the tabs are centred across the full width.
 - **Lens: the experience line no longer looks like a second mana bar.** While rested it turned blue, next to the blue mana line. It still changes colour while you're rested, but to **teal** now; **Rested colour** under Player and pet picks Teal, Blue (as before), Gold or Pink. The line is also cut into tenths like the game's experience bar and is a pixel thicker, and the rested bonus shows as a paler stretch of that colour past what you have (never past the level). Its words take the same colour.
