@@ -26,6 +26,8 @@ IMF.Signet = SG
 IMF.RegisterDefaults({
     signet = {
         enabled = true, openWithAH = true, place = "tab", side = "auto",
+        -- (the game's pad pointer while the pad drives Signet: "hide" or "keep")
+        padPointer = "hide",
         -- budget: "carry" (what you carry, less a reserve), "limit", "none"
         budget = "carry", limit = 10, reserve = 0,
         -- upgrades

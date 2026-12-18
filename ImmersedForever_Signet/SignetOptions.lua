@@ -12,6 +12,8 @@ function SG.Options(root, rootLayout)
     Dropdown(root, "signet", "place", "Where", { { "tab", "A tab of the auction window" }, { "beside", "A window beside it" } })
     Dropdown(root, "signet", "side", "Beside: which side", {
         { "auto", "Right, or left when there's no room" }, { "right", "Right" }, { "left", "Left" } })
+    Dropdown(root, "signet", "padPointer", "The game's pointer", { { "hide", "Put away while the pad drives Signet" },
+        { "keep", "Keep it" } }, "The pad's pointer shows apart from the row you're on; put away, it comes back as Signet closes.")
 
     -- Budget
     local cat, layout = Page(root, "Budget")
