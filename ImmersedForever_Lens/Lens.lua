@@ -60,13 +60,14 @@ IMF.RegisterDefaults({
         -- "wide": the name, kind and numbers beside the diamond, low;
         -- "stacked": the name and kind hung under it
         layout = "wide",
-        font = "friz", outline = "", nameSize = 15, lineHeight = 5, compactInCombat = true, shimmer = true,
+        font = "friz", outline = "", nameSize = 13, lineHeight = 5, compactInCombat = true, shimmer = true,
         nameFormat = "first",
         healthNumbers = true, healthPercent = true, showPower = true, powerNumbers = true, showCast = true,
         showToT = true, showThreat = true,
         debuffs = true, debuffsMineOnly = false, buffs = true, auraSize = 22, auraMax = 8,
-        -- the player frame's backing and number size (Plate.lua)
-        plate = "band", plateAlpha = 0.6, numberSize = 13,
+        -- the player frame's backing (Plate.lua); its numbers a little
+        -- smaller, so health and percent fit side by side in the Wide row
+        plate = "band", plateAlpha = 0.6, numberSize = 11,
     },
     pet = { x = -560, y = -380, scale = 1.0 },
     player = {
@@ -77,7 +78,9 @@ IMF.RegisterDefaults({
         -- edges), "side" (beside you, on your health line), "below", "free"
         -- (dragged); its width and size in every place
         petAt = "corner", petWidth = 240, petScale = 1.3, petX = 30, petY = 30,
-        debuffs = true, buffs = true, auraSize = 22, auraMax = 8,
+        -- your buffs and debuffs: auraPerLine icons a line, auraRows lines
+        -- (as the game's own: past that they're left out)
+        debuffs = true, buffs = true, auraSize = 22, auraRows = 2,
         numberLabels = "short", xpText = "both", showRested = true, restedColor = "teal", xpToGo = true,
         namePos = "top", nameFormat = "first",
         auraSides = "buffsLeft", auraAt = "top", auraOrder = "debuffsNear", hideGameAuras = false,

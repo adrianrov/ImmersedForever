@@ -14,6 +14,12 @@ N.entries = {
     { version = "Unreleased", notes = {
         { "Signet: a Crates tab",
             "Waylaid Crates: what filling each costs you against the Merchant's Favor it gives, the cheapest first, counting the crates and materials you carry. A opens a crate's bundles; Buy all buys the crate and its cheapest bundle. R3 checks prices." },
+        { "Lens: buffs wrap to a second line",
+            "Past 8 they were cut off; now they fill Icons per line, then wrap, up to Lines (2 to start), as the game's buff frame does." },
+        { "Lens: preview your buffs in Edit layout",
+            "Every place shows a numbered stand-in while the layout is unlocked, so you see how they'll stack." },
+        { "Lens: target numbers no longer overlap",
+            "In the Wide layout the health numbers and the percent sit side by side with a dot between them. Both, and the target's name, are a little smaller." },
     } },
     { version = "1.20.1", notes = {
         { "Signet: room for every tab",
