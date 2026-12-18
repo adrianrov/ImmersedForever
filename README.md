@@ -8,6 +8,7 @@ Like [Improved Forever](https://github.com/markgravity/ImprovedForever), it's a 
 |---|---|---|
 | **Immersed Forever** (core) | `ImmersedForever` | Settings window, button glyphs (PlayStation / Xbox / Switch / automatic), movers, gear scoring, game data (the game's recipes; quests from QuestieDB when installed), sources (which installed addon answers what), `/imf report`. Required; shows nothing by itself. |
 | **Immersed Forever: Lens** | `ImmersedForever_Lens` | The HUD: quest arrow, compass, cast bar, nameplates, target frame, player and pet frame, gamepad action bar, sidebar, loot and roll card. Inspired by (and partly adapted from) Improved Forever: Immersion. |
+| **Immersed Forever: Creel** | `ImmersedForever_Creel` | Fishing made for the Deck: one button casts and hooks the bobber, your best lure on Y, your pole swapped in and your weapons back when you fight, a marker over the bobber, a thin strip with the cast's time, your skill and lure, a small stringer of your catches beside the minimap, and a calmer HUD while you fish. Steps aside for Improved Forever's Fishing, Better Fishing and Fishing Mode. |
 | **Immersed Forever: Quill** | `ImmersedForever_Quill` | The game's chat made for the Deck: placed and sized in the bottom-left corner, bigger text, fading when nothing is said, short channel names, alerts for whispers and your name, quick replies and scrolling from the pad. Steps aside for Prat, Chatter, Glass and ElvUI's chat. |
 | **Immersed Forever: Satchel** | `ImmersedForever_Satchel` | Additions to the game's own bags: upgrade arrows (from Pawn or its own scoring), clean-up on a stick press, junk sold and gear repaired at merchants, and a helper that picks what to throw away when the bags fill up. |
 | **Immersed Forever: Sextant** | `ImmersedForever_Sextant` | The game's minimap made for the Deck: square and bigger in the bottom-right corner, the zone on a band over it, the clock and your coordinates in a row under it, a rail of diamond tiles beside it (tracking, calendar, mail, the queue and every add-on's minimap button in one tray), zoom and the rail from the pad, and an auto zoom-out. Steps aside for SexyMap, ElvUI and other minimap addons. |
@@ -237,6 +238,20 @@ quest areas and tracking all keep working.
 - `/imf sextant probe` lists what the game's minimap has and which add-ons are in the tray (for a bug
   report), `/imf sextant reset` puts it back in the corner.
 
+## Creel: what's in it
+- **Fishing mode**: starts when you cast Fishing (any bar), pick **Fishing** in the quick menu, press
+  **Start or stop fishing** (Keybindings > AddOns > Immersed Forever: Creel) or type `/imf fish`. Ends on B,
+  mounting, dying, putting the pole away, targeting an enemy, or 2 minutes without a cast.
+- **One button**: R2 (or A / X) casts; with the line out it hooks the bobber (the game's Interact on its
+  soft target). Y puts your best lure on, B stops. Only while the game has the pad.
+- **Pole swap**: the best pole in your bags goes in your hands; what you held comes back when you stop. In a
+  fight the cast button puts your weapons back.
+- **What it shows**: a gold marker over the bobber, a thin strip over the gamepad bar (the cast's time, skill,
+  lure, the buttons, the catch), a stringer of this session's catches beside Sextant's map, banners for a
+  rare catch, a lure running out and the session.
+- **Calmer screen** while fishing (Lens frames and Quill's chat step back), **louder splash** (an option),
+  auto loot while fishing. Your settings come back after.
+
 ## Quill: what's in it
 
 The game's own chat window, moved and restyled (never redrawn), so every channel, link, tab and
@@ -345,6 +360,7 @@ both use that press.
   points at and why), `/imf tooltip` (what showed the last buff tooltip).
 - Signet: `/imf signet` (show or hide its panel at the auction house).
 - Sextant: `/imf sextant` (show or hide the minimap), `/imf sextant probe`, `/imf sextant reset`.
+- Creel: `/imf fish` (start or stop fishing), `/imf fish probe`.
 - Quill: `/imf quill` (quick replies), `/imf quill phrase add <text>`, `/imf quill im`, `/imf quill probe`, `/imf quill reset`.
 - Satchel: `/imf satchel full` (what it would throw away), `/imf satchel sort`, `/imf satchel source`
   (where the arrows come from and why).

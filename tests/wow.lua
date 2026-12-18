@@ -77,7 +77,7 @@ local ABSENT = {
     PawnRegisterThirdPartyBag = true, PawnUnregisterThirdPartyBag = true,
     Auctionator = true, Questie = true, QuestieLoader = true, QuestieDB = true,
     ImprovedForever = true, EllesmereUI = true, BugGrabber = true,
-    ImmersedForeverDB = true, ImmersedForeverCharDB = true,
+    ImmersedForeverDB = true, ImmersedForeverCharDB = true, ImmersedForeverCreelChar = true,
     issecretvalue = true, UnitHealthPercent = true,
 }
 

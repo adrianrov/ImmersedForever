@@ -35,6 +35,7 @@ local holder = CreateFrame("Frame", "ImmersedForeverParty", UIParent)
 holder:SetSize(120, 300)
 holder:SetFrameStrata("MEDIUM")
 IMF.Movable(holder, "party", "Your party")
+IMF.Hushable(holder)   -- (steps back while Creel fishes)
 
 local preview = false
 

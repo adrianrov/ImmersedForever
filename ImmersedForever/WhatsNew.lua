@@ -12,6 +12,10 @@ IMF.WhatsNew = N
 
 N.entries = {
     { version = "Unreleased", notes = {
+        { "Creel: fishing made for the Deck",
+            "A new component. Cast Fishing (or pick Fishing in the quick menu) and one button casts, then hooks the bobber; Y puts your best lure on; B stops. Your pole goes in your hands and your weapons come back after, or the moment you fight." },
+        { "Creel: see the bite without sound",
+            "A gold marker over your bobber, the cast's time burning down on a thin strip over the gamepad bar, and a small stringer of your catches beside the minimap. The rest of the HUD steps back while you fish." },
         { "Signet: Auctions clears itself",
             "Expired ones move to Came back, which forgets what you relisted or sold and anything older than 3 days (L3). X drops one." },
         { "Signet: consumables that suit you",

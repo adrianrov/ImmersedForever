@@ -276,6 +276,55 @@ function IMF.FadeFor(region, reason, on)
     IMF.Fade(region, next(r) ~= nil)
 end
 
+---------------------------------------------------------------------------
+-- A calmer screen: while a component asks for it (Creel, fishing), the HUD
+-- pieces that don't matter now step back to an alpha, never hidden, and come
+-- straight back in a fight or when it's over. IMF.Hush(reason, alpha) asks
+-- (nil: done); IMF.HushAlpha() is the alpha asked for now (nil: none, or a
+-- fight). A piece that sets its own alpha (the player frame, Quill) reads
+-- HushAlpha in its own sums; the rest are handed to IMF.Hushable(frame) and
+-- eased here.
+---------------------------------------------------------------------------
+local hushes = {}
+function IMF.Hush(reason, alpha)
+    hushes[reason] = alpha
+end
+function IMF.HushAlpha()
+    if IMF.InCombat() or IMF.unlocked then return nil end
+    local low
+    for _, a in pairs(hushes) do
+        if type(a) == "number" then low = math.min(low or 1, a) end
+    end
+    return low
+end
+
+local hushed = {}   -- (frame -> its alpha now, while it's hushed or easing back)
+local hushList = {}
+function IMF.Hushable(frame)
+    if type(frame) ~= "table" or not frame.SetAlpha then return end
+    for _, f in ipairs(hushList) do if f == frame then return end end
+    hushList[#hushList + 1] = frame
+end
+
+-- (each frame's alpha one step on: down slowly, up quickly; a frame we
+-- never touched is left alone)
+function IMF.HushStep(elapsed)
+    local goal = IMF.HushAlpha()
+    for _, f in ipairs(hushList) do
+        local a = hushed[f]
+        if goal or a then
+            a = a or 1
+            local want = goal or 1
+            if want < a then a = math.max(want, a - (elapsed or 0) * (1 - want) / 0.8)
+            elseif want > a then a = math.min(want, a + (elapsed or 0) / 0.15) end
+            pcall(f.SetAlpha, f, a)
+            hushed[f] = (goal or a < 1) and a or nil
+        end
+    end
+end
+local hushDriver = CreateFrame("Frame")
+hushDriver:SetScript("OnUpdate", function(_, elapsed) IMF.HushStep(elapsed) end)
+
 -- Playing on the controller (the game's own answer: its interface style)?
 function IMF.OnController()
     local style = C_InputInterfaceStyle and C_InputInterfaceStyle.GetCurrentStyle

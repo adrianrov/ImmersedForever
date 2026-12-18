@@ -127,6 +127,23 @@ IMF.Needs("ImmersedForever_Quill", "Quill", {
     { "cvar:showTimestamps", "timestamps" },
 })
 
+IMF.Needs("ImmersedForever_Creel", "Creel", {
+    { "EquipItemByName", "putting your pole in your hands", any = { "C_Item.EquipItemByName", "EquipItemByName" } },
+    { "GetInventoryItemLink", "remembering what you held" },
+    { "UnitChannelInfo", "the cast's time on the strip" },
+    { "GetLootSlotInfo", "what you caught" },
+    { "IsFishingLoot", "telling a catch from other loot", opt = true },
+    { "GetWeaponEnchantInfo", "the lure's time" },
+    { "C_NamePlate.GetNamePlateForUnit", "the marker over the bobber" },
+    { "RegisterStateDriver", "the buttons while fishing" },
+    { "SetOverrideBindingClick", "the buttons while fishing" },
+    { "ERR_FISH_ESCAPED", "\"got away\" on the strip", opt = true },
+    { "event:UNIT_SPELLCAST_CHANNEL_START", "seeing you cast Fishing" },
+    { "event:LOOT_READY", "what you caught" },
+    { "cvar:autoLootDefault", "auto loot while fishing" },
+    { "cvar:Sound_SFXVolume", "the louder splash", opt = true },
+})
+
 IMF.Needs("ImmersedForever_Sextant", "Sextant", {
     { "Minimap:SetZoom", "the minimap itself" },
     { "Minimap:SetMaskTexture", "the round or square map" },

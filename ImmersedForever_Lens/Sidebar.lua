@@ -33,6 +33,8 @@ local focusCard = Card.New("ImmersedForeverQuestCard", { seamless = true })
 local groupCard = Card.New("ImmersedForeverQuestGroup", { seamless = true })
 local tipCard = Card.New("ImmersedForeverTooltip", { seamless = true, grace = 0.15 })
 local cards = { focusCard, groupCard, tipCard }
+-- (the quest cards step back while Creel fishes)
+for _, c in ipairs(cards) do IMF.Hushable(c.panel) end
 
 ---------------------------------------------------------------------------
 -- Collapsing: a small tab at the anchor (click it), the controller's View
