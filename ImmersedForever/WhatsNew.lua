@@ -12,6 +12,10 @@ IMF.WhatsNew = N
 
 N.entries = {
     { version = "Unreleased", notes = {
+        { "Signet: your sales history",
+            "Y on the Auctions tab shows what sold, at what price, how long it took to sell, and what keeps coming back unsold. Kept 90 days." },
+        { "Signet: Sell prices from your sales",
+            "\"Sells in about 2 h at 9s\": with nobody listing it, the price starts at what you sold it for, before the usual price from scans." },
         { "Satchel: the bank on the pad",
             "At a banker, your bags and the bank side by side, one row per item, quest items first. A moves it all across, X one stack. Y banks what you usually bank, or takes what your quests need. B hands you back to the game's bank." },
         { "Signet: no more error flood",

@@ -58,8 +58,8 @@ function SG.Options(root, rootLayout)
     local d = SG.Sell.Durations()
     Dropdown(cat, "signet", "duration", "Auctions last", { { 1, d[1] }, { 2, d[2] }, { 3, d[3] } }, "The game's own three.")
     Dropdown(cat, "signet", "pricing", "The price starts at", { { "undercut", "Undercut the lowest" },
-        { "match", "Match the lowest" }, { "usual", "The usual price" } },
-        "Your last price for an item comes first when it's the only one known. Y in the panel steps through them.")
+        { "match", "Match the lowest" }, { "sold", "What you sold it for" }, { "usual", "The usual price" } },
+        "With nobody listing it: what you sold it for, then its usual price, then your last price. Y in the panel steps through them.")
     Dropdown(cat, "signet", "undercutBy", "Undercut by", { { "1c", "1 copper" }, { "1s", "1 silver" }, { "1%", "1%" },
         { "5%", "5%" }, { "0", "Nothing (match it)" } }, "Under the lowest anyone else asks; never under your own.")
     Dropdown(cat, "signet", "sellQty", "How many to post", { { "all", "All you carry" }, { "stack", "A stack" }, { "one", "One" } },
