@@ -1501,6 +1501,9 @@ function P.Act(action)
     P.Render()
 end
 
+-- (back to the top of the tab's list: a tab switching what it shows)
+function P.Home() state.focus, state.top, state.focusId = 1, 1, nil end
+
 function P.SetTab(i)
     if not tabs[i] then return end
     state.tab, state.focus, state.top, state.filters, state.focusId = i, 1, 1, false, nil

@@ -12,6 +12,10 @@ IMF.WhatsNew = N
 
 N.entries = {
     { version = "Unreleased", notes = {
+        { "Signet: your sales history",
+            "Y on the Auctions tab shows what sold, at what price, how long it took to sell, and what keeps coming back unsold. Kept 90 days." },
+        { "Signet: Sell prices from your sales",
+            "\"Sells in about 2 h at 9s\": with nobody listing it, the price starts at what you sold it for, before the usual price from scans." },
         { "Signet: no more error flood",
             "A listing priced over about 214,748g broke the price book, and the full scan read it again every frame: thousands of errors and a scan that never finished. Such prices are kept now, and a listing that breaks is skipped." },
         { "Crafting box: reagent list fixed",

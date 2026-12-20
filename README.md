@@ -121,7 +121,7 @@ the pad, each button meaning the same thing on every tab:
 | A | Open or fold a row, or **Buy... / Post... / Cancel...**: the confirm window, where A does it |
 | B | Back one step (an editor, the filters, an item's listings), then out of Signet |
 | X | Type or set an exact value: a name or a bid (Buy), the price (Sell); Sort on Upgrades, order on Crafting and Crates |
-| Y | Money: the budget (Upgrades, Consumables, Buy), the price preset (Sell) |
+| Y | Money: the budget (Upgrades, Consumables, Buy), the price preset (Sell); on Auctions, your sales history |
 | View | The item's tooltip, on and off |
 | L3 | Filters and options (on Upgrades, whom it shops for too) |
 | R3 | Search again (on Sell, a full price scan; on Auctions, look at your auctions again; on Crafting and Crates, check prices) |
@@ -167,7 +167,8 @@ the pad, each button meaning the same thing on every tab:
 - **Sell**: your sellable items on the left; on the right the sale of the one you're on: what's
   listed now (looked up as you land on it), the quantity, the price each in gold, silver and
   copper boxes (X to set, left / right to nudge), where it starts (Y: undercut the lowest, match
-  it, the usual price, your last price), the duration, the deposit and what you get. A opens
+  it, what you sold it for, the usual price, your last price), what your own sales say ("sells in
+  about 2 h at 9s"), the duration, the deposit and what you get. A opens
   Post...: left / right the quantity (one, a stack, all), L2 / R2 the duration, A posts, never
   before the live prices are in. Defaults in the settings.
 - **Auctions**: your own auctions, after Sell. Each listed item is looked up as the auction house
@@ -176,7 +177,10 @@ the pad, each button meaning the same thing on every tab:
   deposit isn't returned). What sold shows under **Sold**; what expired or you cancelled shows
   under **Came back**, and once it's out of the mailbox and in your bags, A opens Sell's Post window
   for it at a fresh price. R3 looks again; L3 has the order, the check as it opens, and Clear
-  "Came back".
+  "Came back". Y switches to your **sales history**: one line an item, how many sold, at what
+  (the middle of your last sales), how long they took to sell and how often it came back, under
+  **Sells** and **Keeps coming back**. A on one you carry opens Sell's Post window, X forgets it,
+  Y or B goes back. Sell prices from it when nobody lists the item now. Kept 90 days, per realm.
 - **Crafting**: what your professions can make, at today's prices, after Auctions. Each recipe
   you know, with what its reagents cost (the cheaper of the auction house and a merchant), what
   it sells for, and the **profit** after the 5% cut, the most profit first; recipes with a

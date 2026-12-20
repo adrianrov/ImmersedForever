@@ -7,7 +7,8 @@
 --   deposit and what you get after the house's cut, and a warning when the
 --   price looks off.
 -- The price starts from a preset (Y steps through them): undercut the lowest,
--- match the lowest, the usual price (Auctionator's, or the lowest Signet's
+-- match the lowest, what you sold it for (the middle of your last sales of
+-- it: History.lua), the usual price (Auctionator's, or the lowest Signet's
 -- scans have seen), your last price for the item, or three times what a
 -- vendor pays when nothing's known; never under what a vendor pays (after
 -- the cut), a setting. Nothing posts before the live prices are in.
@@ -45,6 +46,18 @@ T.Durations = Durations
 
 local function Glyph(k, size) return IMF.Glyphs.Markup(k, size or 22) end
 local function S() return IMF.DB("signet") end
+
+-- What it goes for: what you sold it for lately (your own sales), else its
+-- usual price, else the price source's. -> price, "sales" | "history" | "source"
+local function Known(it)
+    local mine = SG.History and SG.History.Price(it.id)
+    if mine then return mine, "sales" end
+    local usual = IMF.Prices.Usual(it.link)
+    if usual then return usual, "history" end
+    local src = SG.AuctionPrice(it.link)
+    if src then return src, "source" end
+end
+T.Known = Known
 
 ---------------------------------------------------------------------------
 -- What you can sell
@@ -191,7 +204,7 @@ local function Kept(it)
 end
 WorthHere = function(it)
     if Kept(it) or it.mark == "junk" then return false end
-    local price = IMF.Prices.Usual(it.link) or SG.AuctionPrice(it.link) or it.ahEach
+    local price = Known(it) or it.ahEach
     if not (IMF.Number(price) and price > 0) then return false end
     local n = math.max(1, it.total or it.count or 1)
     local dep = Deposit and (Deposit(it, n) or (Deposit(it, 1) or 0) * n) or 0
@@ -203,11 +216,12 @@ local function WhyHere(it)
     if it.section == 2 then return "No price known for it yet." end
     if it.section == 1 then
         if it.verdict == "auction" then return "Worth selling here: " .. (it.why or "worth more than at a vendor") .. "." end
+        if select(2, Known(it)) == "sales" then return "Worth selling here: you sold it for more than a vendor pays." end
         return "Worth selling here: it usually goes for more than a vendor pays."
     end
     if Kept(it) then return "Under everything else: " .. (it.why or "kept") .. "." end
     if it.mark == "junk" then return "Under everything else: marked as junk by you." end
-    local price = IMF.Prices.Usual(it.link) or SG.AuctionPrice(it.link) or it.ahEach
+    local price = Known(it) or it.ahEach
     if not price then return "Under everything else: no price known for it." end
     return "Under everything else: all you carry usually goes for about what a vendor pays."
 end
@@ -229,6 +243,7 @@ end
 local PRESETS = {
     { key = "undercut", label = "Undercut the lowest" },
     { key = "match", label = "Match the lowest" },
+    { key = "sold", label = "What you sold it for" },
     { key = "usual", label = "Usual price" },
     { key = "last", label = "Your last price" },
     { key = "vendor", label = "3x the vendor's" },
@@ -245,6 +260,7 @@ local function PresetPrices(it, sale)
         out.match = all
     end
     if usual then out.usual = usual end
+    out.sold = SG.History and SG.History.Price(it.id) or nil
     out.last = LastPrice(it.id)
     out.vendor = (it.each or 0) > 0 and it.each * 3 or nil
     return out, from
@@ -374,7 +390,8 @@ end
 
 local function Warning(it, sale)
     local others = Lowest(sale)
-    local usual = IMF.Prices.Usual(it.link) or SG.AuctionPrice(it.link)
+    local usual, from = Known(it)
+    local st = SG.History and SG.History.Stats(it.id)
     if sale.searching or not sale.searchedAt then return "Checking what's listed now...", GREY end
     if sale.failed then return "No answer from the auction house: priced from what's known.", AMBER end
     local least = MinEach(it, Qty(it, sale))
@@ -384,14 +401,22 @@ local function Warning(it, sale)
     end
     if sale.floored then return ("Raised to the least worth it, %s each: a vendor's price plus the deposit and the cut."):format(
         SG.Money(least)), AMBER end
+    -- (what keeps coming back: asked too much before)
+    if st and st.sold == 0 and st.back >= 2 and st.lastBack and sale.unit and sale.unit >= st.lastBack then
+        return ("Came back unsold %d times, last at %s: ask less than that."):format(st.back, SG.Money(st.lastBack)), AMBER
+    end
     if others and sale.unit and sale.unit > others * 1.5 then
         return ("Well above the lowest listed (%s): it may not sell."):format(SG.Money(others)), AMBER
     end
     if others and usual and others < usual * 0.7 then
-        return ("The lowest is %d%% under its usual price."):format(math.floor((1 - others / usual) * 100 + 0.5)), AMBER
+        return ("The lowest is %d%% under %s."):format(math.floor((1 - others / usual) * 100 + 0.5),
+            from == "sales" and "what you sold it for" or "its usual price"), AMBER
     end
-    if not others then return usual and "Nobody lists it now: priced from its usual price." or
-        "Nobody lists it now, and no price is known.", AMBER end
+    if not others then
+        if from == "sales" then return "Nobody lists it now: priced from what you sold it for.", AMBER end
+        return usual and "Nobody lists it now: priced from its usual price." or
+            "Nobody lists it now, and no price is known.", AMBER
+    end
 end
 
 ---------------------------------------------------------------------------
@@ -411,8 +436,7 @@ function T.Rows()
                 local sale = sales[it.key]
                 local unit = sale and sale.unit
                 if not unit then
-                    local a = SG.AuctionPrice(it.link)
-                    unit = a
+                    unit = SG.History and SG.History.Price(it.id) or SG.AuctionPrice(it.link)
                 end
                 rows[#rows + 1] = {
                     kind = "item", item = it, id = "sell" .. it.key, icon = it.icon, link = it.link, color = QualityColor(it.quality),
@@ -503,6 +527,12 @@ function T.BuildPane(root)
     W.usualLabel = Line("Usually")
     W.usual = Label(root, 14)
     W.usual:SetPoint("LEFT", W.usualLabel, "LEFT", 90, 0)
+    -- (your own sales of it: "sells in about 2 h at 9s, came back 1 of 4")
+    W.soldLabel = Line("You sold")
+    W.sold = Label(root, 13)
+    W.sold:SetPoint("LEFT", W.soldLabel, "LEFT", 90, 0)
+    W.sold:SetPoint("RIGHT", root, "RIGHT", -10, 0)
+    W.sold:SetWordWrap(false)
     W.bars = {}
     for i = 1, 14 do
         local b = root:CreateTexture(nil, "ARTWORK")
@@ -567,7 +597,7 @@ function T.DrawPane(row)
         W.icon:Hide()
         W.name:SetText("Pick something to sell.")
         W.have:SetText("")
-        for _, k in ipairs({ "qty", "preset", "dep", "get", "warn", "empty" }) do W[k]:SetText("") end
+        for _, k in ipairs({ "qty", "preset", "dep", "get", "warn", "empty", "sold" }) do W[k]:SetText("") end
         W.price:Hide()
         for _, c in ipairs(W.durs) do c:Hide() end
         for _, r in ipairs(W.rows) do r:Hide() end
@@ -619,6 +649,9 @@ function T.DrawPane(row)
     end
     local usual, days = IMF.Prices.Usual(it.link)
     W.usual:SetText(usual and (SG.Money(usual) .. ("  |cffaaaaaa%d %s|r"):format(days, days == 1 and "day" or "days")) or "|cffaaaaaanot known yet|r")
+    local mine = SG.History and SG.History.Stats(it.id)
+    local said = mine and SG.History.Sentence(mine)
+    W.sold:SetText(said and said ~= "" and (said:sub(1, 1):upper() .. said:sub(2)) or "|cffaaaaaanot yet (Auctions, Y: your history)|r")
     local hist = IMF.Prices.History(it.link, 14)
     local top = 0
     for _, h in ipairs(hist) do if h and h.low > top then top = h.low end end
@@ -779,6 +812,7 @@ M.Listen(function(event)
         local p = posting
         posting = nil
         SetLastPrice(p.it.id, p.unit)
+        if SG.History then SG.History.Posted(p.it.id, p.unit, p.qty) end
         sales[p.it.key] = nil
         local text = ("Posted %s%s at %s each, for %s."):format(p.qty > 1 and (p.qty .. " x ") or "", p.it.name,
             SG.Money(p.unit), Durations()[p.d])
