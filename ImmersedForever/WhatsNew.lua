@@ -16,6 +16,8 @@ N.entries = {
             "Y on the Auctions tab shows what sold, at what price, how long it took to sell, and what keeps coming back unsold. Kept 90 days." },
         { "Signet: Sell prices from your sales",
             "\"Sells in about 2 h at 9s\": with nobody listing it, the price starts at what you sold it for, before the usual price from scans." },
+        { "Satchel: the bank on the pad",
+            "At a banker, your bags and the bank side by side, one row per item, quest items first. A moves it all across, X one stack. Y banks what you usually bank, or takes what your quests need. B hands you back to the game's bank." },
         { "Signet: no more error flood",
             "A listing priced over about 214,748g broke the price book, and the full scan read it again every frame: thousands of errors and a scan that never finished. Such prices are kept now, and a listing that breaks is skipped." },
         { "Crafting box: reagent list fixed",

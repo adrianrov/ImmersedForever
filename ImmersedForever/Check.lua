@@ -172,6 +172,9 @@ IMF.Needs("ImmersedForever_Satchel", "Satchel", {
     { "LootSlot", "make room: taking the loot after" },
     { "GetLootSlotLink", "make room: what's waiting in the loot" },
     { "event:LOOT_OPENED", "make room: the loot window" },
+    { "event:BANKFRAME_OPENED", "the bank on the pad: knowing the bank opened",
+        any = { "event:BANKFRAME_OPENED", "event:PLAYER_INTERACTION_MANAGER_FRAME_SHOW" } },
+    { "C_Bank.FetchPurchasedBankTabIDs", "the bank on the pad: the bank's tabs (else the old bank bags)", opt = true },
 })
 
 IMF.Needs("ImmersedForever_Signet", "Signet", {
