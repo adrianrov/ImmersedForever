@@ -792,8 +792,20 @@ function B.Probe()
     local free, total = B.Free(2)
     IMF.Print(("Satchel bank: %d of %d slots free; bank open: %s; bank type: %s."):format(free, total,
         tostring(open), tostring(CharacterBankType())))
+    -- (the warband bank, shared by your characters: not shown here yet; does
+    -- this game have one, and can it be seen?)
+    local account = Enum and type(Enum.BankType) == "table" and Enum.BankType.Account or nil
+    if account == nil then
+        IMF.Print("Satchel bank: warband bank: this game has no such bank type.")
+    else
+        local okV, canView = pcall(function() return C_Bank.CanViewBank(account) end)
+        local okT, tabs = pcall(function() return C_Bank.FetchPurchasedBankTabIDs(account) end)
+        local n = okT and type(tabs) == "table" and #tabs or 0
+        IMF.Print(("Satchel bank: warband bank: type %s, can view %s, %d tabs bought%s."):format(tostring(account),
+            okV and tostring(canView) or "unknown", n, n > 0 and (" (" .. table.concat(tabs, ", ") .. ")") or ""))
+    end
     local have = {}
-    for _, name in ipairs({ "C_Bank.FetchPurchasedBankTabIDs", "C_Bank.CloseBankFrame", "C_Bank.AutoDepositItemsIntoBank",
+    for _, name in ipairs({ "C_Bank.FetchPurchasedBankTabIDs", "C_Bank.CloseBankFrame", "C_Bank.AutoDepositItemsIntoBank", "C_Bank.CanViewBank",
         "C_Container.SortBank", "C_Container.SortBankBags", "SortBankBags", "CloseBankFrame", "BankFrame" }) do
         local v = _G
         for part in name:gmatch("[^%.]+") do v = type(v) == "table" and v[part] or nil end

@@ -164,3 +164,16 @@ Test("L3 marks an item usual; the bank closing stops a move", function()
     T.eq(used, 0, "nothing moved after the bank closed")
     T.ok(not B.Busy(), "the queue emptied")
 end)
+
+Test("the probe says what it found, the warband bank too", function()
+    _G.C_Bank.CanViewBank = function(kind) return kind == 2 end
+    local lines = {}
+    local savedPrint = IMF.Print
+    IMF.Print = function(msg) lines[#lines + 1] = msg end
+    local ok, err = pcall(B.Probe)
+    IMF.Print = savedPrint
+    T.ok(ok, tostring(err))
+    local all = table.concat(lines, "\n")
+    T.ok(all:find("bank tabs", 1, true), "how the bank is read")
+    T.ok(all:find("warband bank: type 2, can view true", 1, true), "the warband bank's state")
+end)
