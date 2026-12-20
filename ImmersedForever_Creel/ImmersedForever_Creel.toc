@@ -2,7 +2,7 @@
 ## Title: Immersed Forever: Creel
 ## Notes: Fishing made for the Steam Deck: one button casts and hooks, your pole swapped in and your weapons back when you fight, a marker over the bobber, a thin strip with the cast's time, your lure and skill, and a small stringer of what you caught.
 ## Author: adrianrov
-## Version: 1.21.0
+## Version: 1.22.0
 ## Dependencies: ImmersedForever
 ## OptionalDeps: ImmersedForever_Lens, ImmersedForever_Sextant, ImmersedForever_Quill
 ## SavedVariablesPerCharacter: ImmersedForeverCreelChar
