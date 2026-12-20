@@ -201,6 +201,10 @@ local function DaysOf(book, k, make)
     if not d and make then d = {}; book.days[k] = d end
     return d
 end
+-- (a whole number as text. Not with "%d": Forever's Lua stores it in 32 bits,
+-- so a price over 214,748g (a joke listing at 9,999,999g) was an error, and
+-- in the full scan's reader the same error again every frame)
+local function Whole(n) return ("%.0f"):format(math.floor(n + 0.5)) end
 local function ReadDay(v)
     if type(v) ~= "string" then return nil end
     local low, market, qty = v:match("^(%d+):(%d*):(%d*)$")
@@ -212,7 +216,7 @@ DayLow = function(book, k, unit)
     local today = Today()
     local low, market, qty = ReadDay(d[today])
     if not low or unit < low then low = unit end
-    d[today] = ("%d:%s:%s"):format(low, market and tostring(market) or "", qty and tostring(qty) or "")
+    d[today] = Whole(low) .. ":" .. (market and Whole(market) or "") .. ":" .. (qty and Whole(qty) or "")
 end
 -- (a full scan's listings of one item: its market price and quantity)
 local agg
@@ -242,7 +246,7 @@ function Prices.CommitDay()
         local d = DaysOf(book, k, true)
         local low = ReadDay(d[today])
         low = math.min(low or list[1][1], list[1][1])
-        d[today] = ("%d:%d:%d"):format(low, math.floor(sum / have + 0.5), total)
+        d[today] = Whole(low) .. ":" .. Whole(sum / have) .. ":" .. Whole(total)
     end
     agg = nil
 end

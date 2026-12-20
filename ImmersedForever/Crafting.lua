@@ -13,6 +13,15 @@
 -- same sums in item tooltips: "off" (default), "mine", "all".
 local IMF = ImmersedForever
 local Prices = IMF.Prices
+-- (Forever has no global GetItemInfo, only C_Item's: an error each time the
+-- mouse went over the box. Name and link, or nil while it loads.)
+local function ItemNameLink(id)
+    local get = C_Item and C_Item.GetItemInfo or _G.GetItemInfo
+    if not (get and id) then return nil end
+    local ok, name, link = pcall(get, id)
+    if not ok then return nil end
+    return name, link
+end
 
 ---------------------------------------------------------------------------
 -- What a merchant asks: kept as you visit them (gold only, no tokens)
@@ -43,8 +52,8 @@ function IMF.MerchantPrice(id) return Merchants()[id] end
 -- The sums
 ---------------------------------------------------------------------------
 local function LinkOf(id)
-    local ok, _, link = pcall(GetItemInfo, id)
-    return ok and link or nil
+    local _, link = ItemNameLink(id)
+    return link
 end
 local function AuctionEach(id)
     local each = Prices.Usual(id) or Prices.Get(id)
@@ -182,7 +191,7 @@ local function Tip(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:AddLine("Immersed Forever: crafting")
     for _, part in ipairs(c.parts) do
-        local name = GetItemInfo(part.id) or ("item " .. part.id)
+        local name = ItemNameLink(part.id) or ("item " .. part.id)
         local right = part.each and (IMF.Money(part.each * part.count) .. "  |cffaaaaaa" ..
             (part.from == "merchant" and "merchant" or "auction") .. "|r") or "|cffaaaaaano price yet|r"
         GameTooltip:AddDoubleLine(part.count .. " x " .. name, right, 1, 1, 1, 1, 1, 1)
@@ -263,7 +272,7 @@ function IMF.CraftLines(tooltip)
     end
     local title = IMF.Game.SkillName(c.line) or "Crafting"
     if product ~= id then
-        local name = GetItemInfo(product)
+        local name = ItemNameLink(product)
         title = title .. (name and (": " .. name) or "")
     end
     tooltip:AddLine(title .. (c.made > 1 and ("  |cffaaaaaa(makes " .. c.made .. ")|r") or ""), 0.55, 0.8, 1)
