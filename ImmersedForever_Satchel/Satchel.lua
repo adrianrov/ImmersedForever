@@ -9,7 +9,7 @@
 local IMF = ImmersedForever
 
 local S = IMF.Component({ key = "satchel", title = "Satchel", addon = "ImmersedForever_Satchel",
-    notes = "Additions to the game's bags: upgrade arrows, clean-up, junk selling, repairs, a full-bags helper." })
+    notes = "Additions to the game's bags: upgrade arrows, clean-up, junk selling, repairs, a full-bags helper, the bank on the pad." })
 IMF.Satchel = S
 
 IMF.RegisterDefaults({
@@ -233,6 +233,9 @@ IMF.Command("satchel", function(rest)
     if rest == "full" and S.Discard then S.Discard.Scan(); S.Discard.Report()
     elseif rest == "room" and S.Room then
         if not S.Room.Open() then IMF.Print("Satchel: the list opens out of a fight.") end
+    elseif rest == "bank probe" and S.Bank then S.Bank.Probe()
+    elseif rest == "bank" and S.Bank then
+        if not S.Bank.Open() then IMF.Print("Satchel: the bank window opens at a banker, out of a fight.") end
     elseif rest:match("^why") and S.Junk then S.Junk.Why()
     elseif rest == "forget" and S.Junk then S.Junk.Forget()
     elseif rest == "sort" and S.Cleanup then S.Cleanup.Sort()
@@ -240,9 +243,10 @@ IMF.Command("satchel", function(rest)
     else
         IMF.Print("/imf satchel full - what Satchel would throw away")
         IMF.Print("/imf satchel room - pick one to destroy and make room")
+        IMF.Print("/imf satchel bank - the bank on the pad (at a banker); bank probe - how Satchel reads the bank")
         IMF.Print("/imf satchel sort - clean up the bags")
         IMF.Print("/imf satchel source - where the upgrade arrows come from")
         IMF.Print("/imf satchel why - why the item under the cursor is junk, kept or for the auction house")
         IMF.Print("/imf satchel forget - forget every junk / keep mark of this character")
     end
-end, "/imf satchel [full | room | sort | source | why | forget] - the bag helpers")
+end, "/imf satchel [full | room | bank | sort | source | why | forget] - the bag helpers")
