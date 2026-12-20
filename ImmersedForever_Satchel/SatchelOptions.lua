@@ -20,6 +20,8 @@ function IMF.Satchel.Options(root, rootLayout)
     Checkbox(root, "satchel", "repair", "Repair at merchants", "All your gear, as soon as a merchant who repairs opens.")
     Checkbox(root, "satchel", "cleanup", "Clean up with a stick press", "While the bags are open: the game's own sort.")
     Checkbox(root, "satchel", "full", "Full bags helper", "When the bags are nearly full: what to throw away, marked.")
+    Checkbox(root, "satchel", "bank", "The bank on the pad",
+        "At a banker: your bags and the bank side by side, one row per item. A moves it all across, Y banks what you usually bank or takes what your quests need.")
 
     -- Upgrade arrows
     local cat, alayout = Page(root, "Upgrade arrows")
@@ -72,6 +74,13 @@ function IMF.Satchel.Options(root, rootLayout)
     Dropdown(cat, "satchel", "cleanupKey", "Button", STICKS,
         "Only while the bags are open, the stick alone. With Improved Forever's clean-up on, it does this instead.")
     Checkbox(cat, "satchel", "hint", "Show the button over the bags", "And how many slots are free.")
+
+    -- The bank
+    cat, layout = Page(root, "Bank")
+    Header(layout, "D-pad: move, left / right the other side. L2 / R2: the groups. A: move all of it. X: one stack. Y: bank the usual (bags) or take what quests need (bank). L3: usually banked on / off. R3: sort. B: the game's bank (View brings this back).")
+    Checkbox(cat, "satchel", "bankHideGame", "Hide the game's bank and bags while it's up",
+        "They come back when you leave it with B.")
+    Checkbox(cat, "satchel", "bankTip", "Show the item's tooltip", "Beside the window. View turns it on and off.")
 
     -- Full bags
     cat, layout = Page(root, "Full bags")

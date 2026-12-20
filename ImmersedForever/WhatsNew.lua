@@ -12,6 +12,8 @@ IMF.WhatsNew = N
 
 N.entries = {
     { version = "Unreleased", notes = {
+        { "Satchel: the bank on the pad",
+            "At a banker, your bags and the bank side by side, one row per item, quest items first. A moves it all across, X one stack. Y banks what you usually bank, or takes what your quests need. B hands you back to the game's bank." },
         { "Signet: no more error flood",
             "A listing priced over about 214,748g broke the price book, and the full scan read it again every frame: thousands of errors and a scan that never finished. Such prices are kept now, and a listing that breaks is skipped." },
         { "Crafting box: reagent list fixed",
