@@ -96,3 +96,32 @@ T.test("the tabs have the whole line: centred, kept inside it", function()
     T.ok(x + 600 <= 500 - 150, "room kept on the right when asked")
     T.eq(P.TabsStart(1200, 1000, 0), -500, "never off the left edge")
 end)
+
+T.test("the full scan's reader moves past a listing that breaks, once", function()
+    Setup()
+    local M2 = SG.Market
+    local n = 0
+    rawset(AH, "GetReplicateItemInfo", function(i)
+        -- name, icon, count, quality, usable, level, levelType, minBid, minIncrement,
+        -- buyout (10th), bid, highBidder, bidder, owner, ownerFull, saleStatus, itemID (17th)
+        return "x", 0, 1, 1, false, 1, nil, 0, 0, i == 1 and 777 or 100, 0, nil, nil, nil, nil, 0, 2589
+    end)
+    rawset(AH, "GetReplicateItemLink", function() return nil end)
+    local realRecord = IMF.Prices.Record
+    IMF.Prices.Record = function(id, suffix, unit, ...)
+        if unit == 777 then n = n + 1 error("boom") end
+        return realRecord(id, suffix, unit, ...)
+    end
+    local full = M2.full
+    full.state, full.total, full.done = "reading", 3, 0
+    local ok, err = pcall(function()
+        for _ = 1, 5 do
+            if full.state ~= "reading" then break end
+            M2.ReadFullStep()
+        end
+    end)
+    IMF.Prices.Record = realRecord
+    T.ok(ok, tostring(err))
+    T.eq(full.state, "idle", "scan finished")
+    T.eq(n, 1, "the bad listing was read once")
+end)

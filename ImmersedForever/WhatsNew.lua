@@ -11,6 +11,12 @@ local N = {}
 IMF.WhatsNew = N
 
 N.entries = {
+    { version = "Unreleased", notes = {
+        { "Signet: no more error flood",
+            "A listing priced over about 214,748g broke the price book, and the full scan read it again every frame: thousands of errors and a scan that never finished. Such prices are kept now, and a listing that breaks is skipped." },
+        { "Crafting box: reagent list fixed",
+            "Moving over the profit box in the profession window no longer errors." },
+    } },
     { version = "1.21.0", notes = {
         { "Creel: fishing made for the Deck",
             "A new component. Cast Fishing (or pick Fishing in the quick menu) and one button casts, then hooks the bobber; Y puts your best lure on; B stops. Your pole goes in your hands and your weapons come back after, or the moment you fight." },

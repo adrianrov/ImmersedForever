@@ -3,6 +3,10 @@
 From 1.0.0 the whole suite (the core and every component) has one version and one release.
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
+## Unreleased
+- **Signet: no more flood of errors at the auction house.** A listing priced over about 214,748g (someone's joke at 9,999,999g) broke Immersed Forever's price book on this game, and the full scan read that listing again every frame while the auction house stayed open: thousands of errors a session, a scan that never finished, and the game's "blocked from an action" warning. Such prices are kept now, and a listing that breaks anything is skipped once instead of read again.
+- **Crafting box: the reagent list no longer errors.** Moving over the profit box in the profession window (and an item tooltip's crafting line) asked for item names the old way, which this game doesn't have.
+
 ## 1.21.0
 - **Creel, a new component: fishing made for the Steam Deck.** Cast Fishing from any bar (or pick **Fishing** in the quick menu, bind **Start or stop fishing**, or type `/imf fish`) and Creel takes over. **One button casts and hooks**: R2 to start (A or X in its settings) casts Fishing, and while the line is out the same button interacts with the bobber, so you press it again when it splashes. **Y** puts your best lure on the pole, **B** stops. Everything else stays the game's, and the buttons go back the moment a window (bags, map, the quick menu) takes the pad.
 - **Creel puts your pole in your hands.** Starting from the quick menu or the binding equips the best fishing pole in your bags and remembers what you held; stopping, mounting or dying puts it back (kept per character, so a /reload or a logout still gives it back). **Weapons back when I fight** (on to start): targeting an enemy ends fishing and puts your weapons back; in a fight the cast button does it with one press (the game won't let an addon swap gear by itself there), and whatever's left is put back once the fight ends.

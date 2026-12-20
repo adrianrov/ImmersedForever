@@ -110,3 +110,39 @@ T.test("Money writes coins when the game can't", function()
     T.eq(IMF.Money(nil), "?", "not money")
     _G.C_CurrencyInfo = saved
 end)
+
+-- Forever's Lua formats "%d" in 32 bits: anything past 2,147,483,647 is an
+-- error there ("integer overflow attempting to store"). Lua 5.1 here doesn't
+-- mind, so the test makes "%d" as strict while it runs.
+local function Strict32(fn)
+    -- luacheck: push ignore 122
+    local real = string.format
+    string.format = function(fmt, ...)
+        local args = { ... }
+        local i = 0
+        for spec in tostring(fmt):gmatch("%%[%-%+ #0]*%d*%.?%d*(%a)") do
+            i = i + 1
+            if spec == "d" and type(args[i]) == "number" and math.abs(args[i]) > 2147483647 then
+                error("integer overflow attempting to store " .. real("%.0f", args[i]), 2)
+            end
+        end
+        return real(fmt, ...)
+    end
+    local ok, err = pcall(fn)
+    string.format = real
+    -- luacheck: pop
+    if not ok then error(err, 0) end
+end
+
+T.test("a joke listing at 9,999,999g is recorded, not an error", function()
+    Fresh()
+    Strict32(function()
+        P.Record(2589, nil, 99999999999, W.now)
+        P.Collect(2589, nil, 99999999999, 3)
+        P.CommitDay()
+    end)
+    T.eq((P.Get(2589)), 99999999999, "price")
+    local h = P.History(2589, 1)
+    T.eq(h[1].low, 99999999999, "lowest")
+    T.eq(h[1].market, 99999999999, "market")
+end)

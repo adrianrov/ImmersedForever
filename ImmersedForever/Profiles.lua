@@ -327,7 +327,7 @@ local function Write(v, out, depth)
     elseif t == "boolean" then out[#out + 1] = v and "T" or "F"
     elseif t == "number" then
         if v ~= v or v == math.huge or v == -math.huge then return false end
-        if v == math.floor(v) and math.abs(v) < 1e15 then out[#out + 1] = ("%d"):format(v)
+        if v == math.floor(v) and math.abs(v) < 1e15 then out[#out + 1] = ("%.0f"):format(v)
         else out[#out + 1] = ("%.14g"):format(v) end
     elseif t == "table" then
         if depth > MAX_DEPTH then return false end

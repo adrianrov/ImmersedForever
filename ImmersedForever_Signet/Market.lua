@@ -414,10 +414,14 @@ function M.FullScan(onDone)
     return true
 end
 
-reader:SetScript("OnUpdate", function()
+local function ReadFullStep()
     if full.state ~= "reading" then reader:Hide() return end
     local stop = math.min(full.total, full.done + 800)
-    for i = full.done, stop - 1 do
+    local from = full.done
+    -- (moved on first: a listing that breaks something is skipped, not read
+    -- again every frame for as long as the auction house is open)
+    full.done = stop
+    for i = from, stop - 1 do
         local ok, _, _, count, _, _, _, _, _, _, buyout, _, _, _, _, _, _, itemID = pcall(AH.GetReplicateItemInfo, i)
         if ok and IMF.Number(buyout) and buyout > 0 and IMF.Number(itemID) then
             local suffix
@@ -429,11 +433,14 @@ reader:SetScript("OnUpdate", function()
                 end
             end
             local n = math.max(1, IMF.Number(count) and count or 1)
-            IMF.Prices.Record(itemID, suffix, math.floor(buyout / n), full.session)
-            IMF.Prices.Collect(itemID, suffix, math.floor(buyout / n), n)
+            local okR, err = pcall(IMF.Prices.Record, itemID, suffix, math.floor(buyout / n), full.session)
+            if okR then pcall(IMF.Prices.Collect, itemID, suffix, math.floor(buyout / n), n)
+            elseif not full.noted then
+                full.noted = true
+                Note("full scan: a listing failed (" .. tostring(err) .. ")")
+            end
         end
     end
-    full.done = stop
     local panel = SG.Panel
     if panel and panel.frame and panel.frame:IsShown() then pcall(panel.Render) end
     if full.done >= full.total then
@@ -444,7 +451,9 @@ reader:SetScript("OnUpdate", function()
         Note(("full scan read: %d listings"):format(full.total))
         if full.onDone then pcall(full.onDone, full.total) end
     end
-end)
+end
+M.ReadFullStep = ReadFullStep
+reader:SetScript("OnUpdate", ReadFullStep)
 
 local fullEv = CreateFrame("Frame")
 fullEv:RegisterEvent("REPLICATE_ITEM_LIST_UPDATE")
@@ -457,7 +466,7 @@ fullEv:SetScript("OnEvent", function(_, event)
     if full.state ~= "asking" then return end
     local ok, n = pcall(AH.GetNumReplicateItems)
     full.total = ok and IMF.Number(n) and n or 0
-    full.done, full.session = 0, IMF.Prices.Session()
+    full.done, full.session, full.noted = 0, IMF.Prices.Session(), nil
     full.state = "reading"
     reader:Show()
 end)
