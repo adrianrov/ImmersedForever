@@ -181,6 +181,8 @@ IMF.Needs("ImmersedForever_Signet", "Signet", {
     { "C_AuctionHouse.SendBrowseQuery", "searching the auction house" },
     { "C_AuctionHouse.PostItem", "posting" },
     { "C_AuctionHouse.PostCommodity", "posting stacks" },
+    { "C_AuctionHouse.GetAvailablePostCount", "posting several of what doesn't stack (bags, gear)", opt = true },
+    { "event:AUCTION_MULTISELL_UPDATE", "counting them as they go up", opt = true },
     { "C_AuctionHouse.PlaceBid", "buying and bidding" },
     { "C_AuctionHouse.StartCommoditiesPurchase", "buying stacks" },
     { "C_AuctionHouse.MakeItemKey", "looking an item up" },

@@ -84,7 +84,32 @@ local function QualityColor(q)
     return { 1, 1, 1 }
 end
 
--- The bag items, one per item: { id, key (id, or the link for gear), name,
+-- What tells one unstackable item from another: its link without what isn't
+-- part of the item (who made it, the level and talents of whoever looks at
+-- it, its serial number), so two bags sewn by different tailors are one line
+-- and post together, while gear with other stats or enchants stays apart.
+--   item:id:enchant:gem x4:suffix:serial:level:spec:mask:context:
+--   bonuses, each:modifiers, each a type and a value:...:maker
+local function ItemMark(link)
+    local str = type(link) == "string" and link:match("item:([%-%d:]+)")
+    if not str then return link end
+    local f = {}
+    for v in (str .. ":"):gmatch("([^:]*):") do f[#f + 1] = v end
+    local out = {}
+    for i = 1, 7 do out[i] = f[i] or "" end
+    -- (a negative suffix's stats are worked out from the serial number)
+    if (tonumber(f[7]) or 0) < 0 then out[#out + 1] = f[8] or "" end
+    local at = 13
+    for _, each in ipairs({ 1, 2 }) do
+        local n = (tonumber(f[at]) or 0) * each
+        for i = at, at + n do out[#out + 1] = f[i] or "" end
+        at = at + n + 1
+    end
+    return "item:" .. table.concat(out, ":")
+end
+T.ItemMark = ItemMark
+
+-- The bag items, one per item: { id, key (id, or ItemMark for gear), name,
 -- link, icon, quality, bag, slot (the first stack), count (that stack),
 -- total (all you carry), stack (the most a stack holds), section, each
 -- (what a vendor pays one) }
@@ -113,9 +138,9 @@ local function Items(skipped)
         elseif e.locked then Skip(e, "locked (in a trade, the mail or being moved)") end
         if section and e.itemID and not e.locked then
             local it = IMF.ItemInfo(e.link)
-            -- (gear: each piece its own line; the rest: by item)
+            -- (gear and bags: the same piece together; the rest: by item)
             local stackable = it and IMF.Number(it.stack) and it.stack > 1
-            local key = stackable and tostring(e.itemID) or e.link
+            local key = stackable and tostring(e.itemID) or ItemMark(e.link)
             local row = byKey[key]
             if not row then
                 row = { id = e.itemID, key = key, name = e.name, link = e.link, icon = e.icon, quality = e.quality,
@@ -285,8 +310,21 @@ local function ApplyPreset(it, sale, key)
     sale.preset, sale.unit = nil, nil
 end
 
+-- The most one post takes: all you carry; for what doesn't stack, as many of
+-- them as the auction house says it takes at once (the game's own sell window
+-- asks the same), each its own auction
+local function Most(it)
+    if it.stack > 1 then return it.total end
+    local loc = Location(it.bag, it.slot)
+    if not loc or Commodity(loc) or not C_AuctionHouse.GetAvailablePostCount then return it.total end
+    local ok, n = pcall(C_AuctionHouse.GetAvailablePostCount, loc)
+    if not (ok and IMF.Number(n)) then return it.total end
+    return math.max(1, math.min(n, it.total))
+end
+
 local function Qty(it, sale)
-    return math.max(1, math.min(sale.qty or it.total, it.total))
+    local most = Most(it)
+    return math.max(1, math.min(sale.qty or most, most))
 end
 
 local function Sale(it)
@@ -613,9 +651,8 @@ function T.DrawPane(row)
     W.have:SetText(("You have %d · a vendor pays %s each\nLeast worth asking: %s each\n%s"):format(it.total,
         SG.Money(it.each or 0), SG.Money(MinEach(it, qty)), WhyHere(it)))
     -- quantity
-    local steps = { "one", math.min(it.stack, it.total) > 1 and "a stack" or nil, it.total > 1 and "all" or nil }
     W.qty:SetText(("%d   |cffaaaaaa%s|r"):format(qty,
-        it.total > 1 and ("one / a stack / all in " .. Glyph("PAD1", 18) .. " Post") or ""))
+        it.total > 1 and ((it.stack > 1 and "one / a stack / all in " or "one to all in ") .. Glyph("PAD1", 18) .. " Post") or ""))
     -- price
     W.price:Show()
     if not (P.editing() and P.editing().boxes == W.price) then W.price:Set(sale.unit or 0) end
@@ -693,9 +730,16 @@ end
 ---------------------------------------------------------------------------
 -- Posting (A, then A in the confirm window: a press, as the game wants)
 ---------------------------------------------------------------------------
+-- { it, qty, unit, d, and for several unstackable ones, which the auction
+-- house puts up one after another: batch, done (how many are up), beat }
 local posting
+local BATCH_QUIET = 10   -- seconds without news before a batch counts as over
+local WatchBatch         -- (below, with what the auction house answers)
 local Post
 Post = function(it)
+    if posting and posting.batch then
+        return P.Banner("warn", ("Still posting %s: %d of %d are up."):format(posting.it.name, posting.done, posting.qty))
+    end
     local sale = Sale(it)
     if not sale.searchedAt and not sale.touched then
         Search(it)
@@ -708,17 +752,24 @@ Post = function(it)
     if not info or info.hyperlink ~= it.link then return P.Banner("fail", "Not posted: it moved in your bags. Try again.") end
     local qty = Qty(it, sale)
     local commodity = Commodity(loc)
-    if not commodity then qty = math.min(qty, info.stackCount or 1) end
+    -- (a stack of something that isn't a commodity: only the one it's in;
+    -- several unstackable ones: the auction house takes the rest from your
+    -- other slots by itself)
+    if not commodity and it.stack > 1 then qty = math.min(qty, info.stackCount or 1) end
+    if not commodity then
+        M.Note(("post item %d: %d of %d carried, takes %s"):format(it.id, qty, it.total, tostring(Most(it))))
+    end
+    -- (the price is for each, as in the game's own sell window)
     local d = Duration()
     local ok, needs
     if sale.confirm then
         if commodity then ok = pcall(C_AuctionHouse.ConfirmPostCommodity, loc, d, qty, sale.unit)
-        else ok = pcall(C_AuctionHouse.ConfirmPostItem, loc, d, qty, nil, sale.unit * qty) end
+        else ok = pcall(C_AuctionHouse.ConfirmPostItem, loc, d, qty, nil, sale.unit) end
         sale.confirm = nil
     elseif commodity then
         ok, needs = pcall(C_AuctionHouse.PostCommodity, loc, d, qty, sale.unit)
     else
-        ok, needs = pcall(C_AuctionHouse.PostItem, loc, d, qty, nil, sale.unit * qty)
+        ok, needs = pcall(C_AuctionHouse.PostItem, loc, d, qty, nil, sale.unit)
     end
     if not ok then return P.Banner("fail", "Not posted: the auction house didn't take it. Try again.") end
     if needs then
@@ -729,7 +780,11 @@ Post = function(it)
             onOK = function() Post(it) end, onCancel = function() sale.confirm = nil end })
     end
     posting = { it = it, qty = qty, unit = sale.unit, d = d }
-    P.Banner("info", ("Posting %s..."):format(it.name))
+    if not commodity and it.stack == 1 and qty > 1 then
+        posting.batch, posting.done, posting.created, posting.beat = true, 0, 0, 0
+        WatchBatch(posting)
+    end
+    P.Banner("info", ("Posting %s%s..."):format(qty > 1 and (qty .. " x ") or "", it.name))
 end
 
 -- The confirm window for a post: what goes up, at what, for how long, and
@@ -738,7 +793,7 @@ local function PostLines(it, sale)
     local qty = Qty(it, sale)
     local dep = Deposit(it, qty)
     local lines = {
-        { "Quantity", tostring(qty) },
+        { "Quantity", qty == Most(it) and qty < it.total and ("%d of %d (the most at once)"):format(qty, it.total) or tostring(qty) },
         { "Price each", sale.unit and SG.Money(sale.unit) or "?" },
         { "Duration", Durations()[Duration()] },
         { "Deposit", dep and SG.Money(dep) or "?" },
@@ -748,8 +803,13 @@ local function PostLines(it, sale)
     if others then table.insert(lines, 3, { "Lowest listed", SG.Money(others), { 0.75, 0.75, 0.75 } }) end
     return lines
 end
--- (the quantity's steps: one, a stack, all)
+-- (the quantity's steps: one, a stack, all; one at a time for what doesn't
+-- stack)
 local function QtyStep(it, sale, dir)
+    if it.stack == 1 then
+        sale.qty = math.max(1, math.min(Most(it), Qty(it, sale) + dir))
+        return
+    end
     local steps = { 1 }
     for _, n in ipairs({ math.min(it.stack, it.total), it.total }) do
         if n > steps[#steps] then steps[#steps + 1] = n end
@@ -793,7 +853,7 @@ end
 function T.PostFromBags(id, link)
     local found
     for _, it in ipairs(Items()) do
-        if link and it.link == link then found = it break end
+        if link and (it.link == link or it.key == ItemMark(link)) then found = it break end
         if it.id == id and not found then found = it end
     end
     if not found then return false end
@@ -806,20 +866,58 @@ end
 local onPosted = {}
 function T.OnPosted(fn) onPosted[#onPosted + 1] = fn end
 
-M.Listen(function(event)
-    if not posting then return end
-    if event == "AUCTION_HOUSE_AUCTION_CREATED" then
-        local p = posting
+-- (n went up: all of it, or part of a batch that stopped)
+local function Posted(p, n)
+    posting = nil
+    SetLastPrice(p.it.id, p.unit)
+    if SG.History then SG.History.Posted(p.it.id, p.unit, n) end
+    sales[p.it.key] = nil
+    local count = n < p.qty and ("%d of %d x "):format(n, p.qty) or n > 1 and (n .. " x ") or ""
+    local text = ("Posted %s%s at %s each, for %s."):format(count, p.it.name, SG.Money(p.unit), Durations()[p.d])
+    if n < p.qty then text = text .. " The auction house stopped there: post the rest again." end
+    P.Banner(n < p.qty and "warn" or "ok", text)
+    IMF.Print(text)
+    for _, fn in ipairs(onPosted) do pcall(fn, p.it.id, true) end
+    C_Timer.After(0.5, function() if P.Current() == T then P.Render() end end)
+end
+
+-- (a batch the auction house goes quiet on doesn't hold up the next post)
+WatchBatch = function(p)
+    p.beat = p.beat + 1
+    local beat = p.beat
+    C_Timer.After(BATCH_QUIET, function()
+        if posting ~= p or p.beat ~= beat then return end
+        M.Note(("post: quiet at %d of %d"):format(p.done, p.qty))
+        if p.done > 0 then return Posted(p, p.done) end
         posting = nil
-        SetLastPrice(p.it.id, p.unit)
-        if SG.History then SG.History.Posted(p.it.id, p.unit, p.qty) end
-        sales[p.it.key] = nil
-        local text = ("Posted %s%s at %s each, for %s."):format(p.qty > 1 and (p.qty .. " x ") or "", p.it.name,
-            SG.Money(p.unit), Durations()[p.d])
-        P.Banner("ok", text)
-        IMF.Print(text)
-        for _, fn in ipairs(onPosted) do pcall(fn, p.it.id, true) end
-        C_Timer.After(0.5, function() if P.Current() == T then P.Render() end end)
+        P.Banner("warn", ("No answer about %s: look in Auctions before posting again."):format(p.it.name))
+    end)
+end
+
+-- Several unstackable ones: the auction house says so for each that's up
+-- (AUCTION_HOUSE_AUCTION_CREATED) and counts them (AUCTION_MULTISELL_UPDATE:
+-- how many, of how many). Whichever is further is right.
+local function BatchNews(p, event, count, total)
+    if event == "AUCTION_HOUSE_AUCTION_CREATED" then p.created = p.created + 1
+    elseif event == "AUCTION_MULTISELL_UPDATE" then
+        M.Note(("post: %s of %s up"):format(tostring(count), tostring(total)))
+        if IMF.Number(count) then p.done = math.max(p.done, count) end
+    elseif event == "AUCTION_MULTISELL_FAILURE" or event == "AUCTION_HOUSE_POST_ERROR" or event == "AUCTION_HOUSE_SHOW_ERROR" then
+        if p.done > 0 then return Posted(p, p.done) end
+        posting = nil
+        return P.Banner("fail", ("Not posted: the auction house refused %s."):format(p.it.name))
+    else return end
+    p.done = math.min(p.qty, math.max(p.done, p.created))
+    if p.done >= p.qty then return Posted(p, p.qty) end
+    WatchBatch(p)
+    if p.done > 0 then P.Banner("info", ("Posting %s: %d of %d..."):format(p.it.name, p.done, p.qty)) end
+end
+
+M.Listen(function(event, ...)
+    if not posting then return end
+    if posting.batch then return BatchNews(posting, event, ...) end
+    if event == "AUCTION_HOUSE_AUCTION_CREATED" then
+        Posted(posting, posting.qty)
     elseif event == "AUCTION_HOUSE_POST_ERROR" or event == "AUCTION_HOUSE_SHOW_ERROR" then
         local p = posting
         posting = nil

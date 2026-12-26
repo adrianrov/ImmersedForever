@@ -11,6 +11,10 @@ local N = {}
 IMF.WhatsNew = N
 
 N.entries = {
+    { version = "Unreleased", notes = {
+        { "Signet: sell several bags at once",
+            "Items that don't stack (bags, gear) used to go up one per post. Now one post puts up as many as you pick, each its own auction at your price. Left / right in the Post window sets how many." },
+    } },
     { version = "1.22.0", notes = {
         { "Signet: your sales history",
             "Y on the Auctions tab shows what sold, at what price, how long it took to sell, and what keeps coming back unsold. Kept 90 days." },
