@@ -253,6 +253,11 @@ end
 pager.left = pager:CreateTexture(nil, "OVERLAY")
 pager.right = pager:CreateTexture(nil, "OVERLAY")
 
+-- (what your pet's open menu is, over the bar)
+local petTitle = IMF.Text(holder, IMF.FONT, 16, "OUTLINE")
+petTitle:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
+petTitle:Hide()
+
 for i = 1, 4 do
     local p = holder:CreateTexture(nil, "ARTWORK")
     p:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
@@ -370,6 +375,8 @@ local function Has(v) return Secret(v) or (v ~= nil and v ~= "") end
 -- the D-pad, you on A, your pet on X, your target's target on B; the game
 -- draws their portraits, which can't be copied, only drawn again)
 local function TargetUnit(native)
+    -- (your pet's menu, L1 + L2: its portrait)
+    if IMF.PetBar.IsMenu(native) then return "pet" end
     if not native.GetAttribute then return nil end
     local ok, kind, unit = pcall(function() return native:GetAttribute("type"), native:GetAttribute("unit") end)
     if not ok or kind ~= "target" or type(unit) ~= "string" or Secret(unit) then return nil end
@@ -466,7 +473,7 @@ end
 
 local function Cooldown(t, native)
     local action = native.action
-    if not action then return nil end
+    if not action or action == 0 then return nil end
     local start, duration
     if C_ActionBar and C_ActionBar.GetActionCooldown then
         local ok, info = pcall(C_ActionBar.GetActionCooldown, action)
@@ -519,6 +526,28 @@ local function Crop(tex, special)
     tex:SetTexCoord(0.07, 0.93, 0.07, 0.93)
 end
 
+-- A pet bar slot's state on a tile (PetBar.lua's P.Slot): its colour, its
+-- cooldown, "auto" while it casts by itself, lit while it's on
+local function PetState(t, look)
+    t.icon:SetDesaturated(not look.usable)
+    if not look.usable then t.icon:SetVertexColor(0.45, 0.45, 0.45)
+    elseif look.far then t.icon:SetVertexColor(1, 0.35, 0.35)
+    else t.icon:SetVertexColor(1, 1, 1) end
+    t.timer:SetText("")
+    if not (B.previewUntil and GetTime() < B.previewUntil) then
+        pcall(t.cd.SetHideCountdownNumbers, t.cd, not IMF.DB("bar").cooldownText)
+        local start, duration = look.start, look.duration
+        -- (a secret one the game's own widget may still draw)
+        if Secret(start) or Secret(duration) or (Number(start) and Number(duration) and start > 0 and duration > GCD) then
+            pcall(t.cd.SetCooldown, t.cd, start, duration)
+        else
+            t.cd:Clear()
+        end
+    end
+    t.count:SetText(look.auto and "auto" or "")
+    t.lit:SetAlpha(look.active and 0.35 or 0)
+end
+
 local function Mirror(t, native, interact)
     if interact and native and native:IsShown() and InteractIcon(t) then
         if t.empty then t.empty:SetAlpha(0) end
@@ -567,7 +596,14 @@ local function Mirror(t, native, interact)
         t.icon:SetVertexColor(1, 1, 1)
         t.icon:SetDesaturated(false)
     end
+    -- (a slot of the pet bar: the pet's own state, not the action bar's)
+    local petSlot = IMF.PetBar.SlotOf(native)
+    local look = petSlot and IMF.PetBar.Slot(petSlot)
+    if look then PetState(t, look) return end
+    -- (0: the class actions, L1 + L2 and R1 + R2, which stand for no action;
+    -- asked about it, the game says "not usable" and they went grey)
     local action = native.action
+    if action == 0 then action = nil end
     if action then
         -- not usable: grey; short of mana / energy: blue; out of range: red
         local isUsable = C_ActionBar and C_ActionBar.IsUsableAction or IsUsableAction
@@ -603,6 +639,7 @@ local function Mirror(t, native, interact)
             t.timer:SetText(IMF.DB("bar").cooldownText and Short(left) or "")
         else
             t.timer:SetText("")
+            if not action then t.cd:Clear() end
         end
     end
     end
@@ -612,10 +649,31 @@ local function Mirror(t, native, interact)
     if okc and type(text) == "string" and not Secret(text) then t.count:SetText(text) else t.count:SetText("") end
     -- lit while active or toggled on
     local on = action and (Flag(IsCurrentAction, action) or Flag(IsAutoRepeatAction, action))
+        or (unit == "pet" and IMF.PetBar.IsMenu(native) and IMF.PetBar.Attacking())
     t.lit:SetAlpha(on and 0.35 or 0)
 end
 
-B.Picture, B.Mirror = Picture, Mirror   -- (for the tests)
+-- A place of your pet's open menu (PetBar.lua): its icon, lit while it's on
+-- or the right stick points at it; an empty place dim
+local function MirrorPet(t, look, picked)
+    t.portrait, t.shooting = nil, nil
+    if t.empty then t.empty:SetAlpha(look and 0 or 0.7) end
+    t:SetAlpha(look and 1 or 0.35)
+    if not look then
+        t.icon:SetTexture(nil)
+        t.cd:Clear()
+        t.count:SetText("")
+        t.timer:SetText("")
+        t.lit:SetAlpha(0)
+        return
+    end
+    Try(t.icon.SetTexture, t.icon, look.icon)
+    t.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    PetState(t, look)
+    if picked then t.lit:SetAlpha(0.6) end
+end
+
+B.Picture, B.Mirror, B.MirrorPet = Picture, Mirror, MirrorPet   -- (for the tests)
 
 -- Pressed: the tile dips while its button is held (only watched)
 -- Pressed: the tile shrinks or grows (or neither), and its border lights
@@ -959,13 +1017,15 @@ local function Tick(elapsed)
     local pu, main = PageUnit()
     local on = s.enabled and pu ~= nil and main:IsVisible() and not EditMode()
     FadeGame(pu, (on and s.hideGame) and true or false)
+    if pu then IMF.PetBar.FadeWheels(pu, faded) end
     if not on then
         holder:SetAlpha(0)
         B.shown = false
         return
     end
     if not B.shown then B.shown = true B.Wake() end
-    holder:SetAlpha(B.IdleAlpha(s, elapsed, s.idleFade and AnyPressed()))
+    local petPage, petPicked = IMF.PetBar.Open()
+    holder:SetAlpha(B.IdleAlpha(s, elapsed, s.idleFade and (petPage ~= nil or AnyPressed())))
     Build(s)
     Place(s)
     if B.glyphsDirty then Glyphs() end
@@ -982,7 +1042,19 @@ local function Tick(elapsed)
         local c = i <= 4 and dpad or face
         local t = c.tiles[(i - 1) % 4 + 1]
         local native = Native(bar, i)
-        if native then Mirror(t, native, native == interactBtn) else Mirror(t, nil) end
+        if petPage then
+            local look, slot = IMF.PetBar.Look(petPage, i)
+            MirrorPet(t, look, slot ~= nil and slot == petPicked)
+        elseif native then Mirror(t, native, native == interactBtn) else Mirror(t, nil) end
+    end
+    if B.petPage ~= petPage then
+        B.petPage = petPage
+        petTitle:SetShown(petPage ~= nil)
+        if petPage then
+            petTitle:SetText(petPage.title)
+            petTitle:ClearAllPoints()
+            petTitle:SetPoint("BOTTOM", holder, "TOP", 0, 4 + (B.previewHeight or 0))
+        end
     end
     if previews:IsShown() then FillPreviews(pu, s) end
     for _, pair in ipairs({ { classL, pu.LeftClassAction }, { classR, pu.RightClassAction } }) do

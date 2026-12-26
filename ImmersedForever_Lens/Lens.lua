@@ -134,6 +134,7 @@ IMF.RegisterDefaults({
         idleFade = false, idleDelay = 8, idleAlpha = 0.35, idleCombat = true,
         glyphs = true, emptyGlyphs = true, triggers = true, bumpers = true,
         pressAnim = "shrink", pressGlow = true, pressColor = "gold", previews = false, previewSize = 12, cooldownText = true, classActions = true,
+        petMenu = "bar",  -- (your pet's menus: "bar", a page of ours, or "wheel", the game's: PetBar.lua)
         hideGame = true,  -- (layout: set by the login step below, never a default)
     },
 })

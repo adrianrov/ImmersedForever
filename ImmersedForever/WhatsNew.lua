@@ -11,6 +11,12 @@ local N = {}
 IMF.WhatsNew = N
 
 N.entries = {
+    { version = "Unreleased", notes = {
+        { "Lens: pet commands on the bar",
+            "L1 + L2 fills the bar with your pet's commands, R1 + R2 with its abilities: one press on the D-pad or a face button runs one. Up attacks, down follows, left stays, A is passive, B defensive. The game's wheel is a setting under Gamepad bar." },
+        { "Lens: pet buttons no longer blank",
+            "Your pet's portrait shows on L1 + L2, lit while it attacks, and R1 + R2 is no longer grey. L1 + L2 also comes back when the game leaves it hidden after you call a pet. /imf pet says what the bar sees." },
+    } },
     { version = "1.22.0", notes = {
         { "Signet: your sales history",
             "Y on the Auctions tab shows what sold, at what price, how long it took to sell, and what keeps coming back unsold. Kept 90 days." },

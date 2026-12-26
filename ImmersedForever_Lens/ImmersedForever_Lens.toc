@@ -22,6 +22,7 @@ Plate.lua
 TargetFrame.lua
 PlayerFrame.lua
 PartyFrames.lua
+PetBar.lua
 GamepadBar.lua
 Card.lua
 Notices.lua
