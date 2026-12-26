@@ -48,6 +48,8 @@ and extract it into `World of Warcraft/_forever_/Interface/AddOns`: it holds eve
   the distance), smaller diamonds for other tracked quests, and your party in class colours with their
   names (first, last or initials, as you pick). A raid marker on a party member shows in place of their
   dot. Things behind you wait at the edges.
+- **Party tags**: a heart, star, moon... over someone in your party that only you see, any size, and on
+  the compass when they're far. Unlike the game's markers, nothing sits over your own head.
 - **Cast bar**: Immersion's look (a line filling out from a diamond with the spell's icon), placed
   higher by default so it clears the gamepad buttons.
 - **Nameplates**: calm and pretty while you walk around; **in a fight** they switch to a detailed look
@@ -408,6 +410,8 @@ screenshot (Steam + R1) helps when something looks wrong.
 - Cast times are hidden by the game in a fight, so the cast bar's timer only shows outside combat.
   The fill still works.
 - Party members only show on the compass when the game reports their position (same zone, outdoors).
+- The game's marker over your own head can't be resized or hidden by an addon. Party tags are the way round it;
+  they need nameplates, so they don't show over anyone in dungeons and raids.
 - A raid marker on an enemy or NPC can't show on the compass: the game doesn't tell addons where they are.
 
 ## For developers: adding a component
