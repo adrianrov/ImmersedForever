@@ -11,6 +11,12 @@ local N = {}
 IMF.WhatsNew = N
 
 N.entries = {
+    { version = "Unreleased", notes = {
+        { "Lens: pick the quests' order",
+            "The sidebar's other quests go nearest first, with their yards, and a line over them says so. Or by level, by progress, by zone, or the game's order: Lens > Sidebar." },
+        { "Lens: an icon and level on every quest",
+            "A note is a quest under way; the ? only shows once it's ready to turn in. Each quest in the sidebar's list has its level, in its difficulty's colour." },
+    } },
     { version = "1.22.0", notes = {
         { "Signet: your sales history",
             "Y on the Auctions tab shows what sold, at what price, how long it took to sell, and what keeps coming back unsold. Kept 90 days." },

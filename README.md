@@ -62,7 +62,9 @@ and extract it into `World of Warcraft/_forever_/Interface/AddOns`: it holds eve
   when you haven't pressed a button for a while, so you see more of the world.
 - **Sidebar**: Immersion's quest cards and world tooltip in one stack you can place anywhere. It
   shows your focused quest (yards, objectives, level), your other tracked quests, and the unit or
-  object under the cursor. It grows up or down from its anchor, lined up left or right. Default:
+  object under the cursor. The other quests are a list in the order you pick (nearest first, lowest
+  level, closest to done, by zone or the game's), said over it, each with its level and an icon: a
+  note while it's under way, the **?** once it's ready to turn in. It grows up or down from its anchor, lined up left or right. Default:
   bottom right, growing up. Collapse it by clicking its tab, by **double-tapping View** on the
   controller (or holding it, or View + Menu: see its settings), or with a key binding.
 - **Loot and roll card**: the loot window and group loot rolls as one pad card beside the

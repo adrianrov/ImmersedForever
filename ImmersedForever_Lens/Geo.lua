@@ -183,6 +183,24 @@ function Geo.Quests()
     return cache.focus, cache.others
 end
 
+-- The yards from you to a tracked quest, or nil (no place known, another
+-- continent, or no place for you: Geo.Update first)
+function Geo.Yards(id)
+    local focus, others = Geo.Quests()
+    local t = focus and focus.quest == id and focus or nil
+    for _, o in ipairs(t and {} or others) do
+        if o.quest == id then t = o break end
+    end
+    if t then
+        local east, north = Geo.FromMe(t.continent, t.wx, t.wy)
+        if east then return math.sqrt(east * east + north * north) end
+    end
+    -- (the game's own answer, for a quest its map gives us no point for)
+    if not (C_QuestLog and C_QuestLog.GetDistanceSqToQuest) then return nil end
+    local ok, sq, here = pcall(C_QuestLog.GetDistanceSqToQuest, id)
+    if ok and Number(sq) and sq >= 0 and not Secret(here) and here then return math.sqrt(sq) end
+end
+
 function Geo.Refresh() dirty = true end
 
 local events = CreateFrame("Frame")
