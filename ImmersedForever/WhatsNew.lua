@@ -11,6 +11,10 @@ local N = {}
 IMF.WhatsNew = N
 
 N.entries = {
+    { version = "Unreleased", notes = {
+        { "Flight bar: the right time left",
+            "It could sit at about 10 seconds while you still flew. It counts down by the clock now, knows most flights before you've flown them, and counts the Frequent Flier perk. /imf flight lists your last flights." },
+    } },
     { version = "1.22.0", notes = {
         { "Signet: your sales history",
             "Y on the Auctions tab shows what sold, at what price, how long it took to sell, and what keeps coming back unsold. Kept 90 days." },

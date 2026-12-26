@@ -69,7 +69,7 @@ read_globals = {
     "RAID_CLASS_COLORS", "RegisterStateDriver", "ReloadUI", "RegisterUnitWatch", "RepairAllItems", "SOUNDKIT",
     "STANDARD_TEXT_FONT", "SetOverrideBindingClick", "SetPortraitTexture",
     "SetRaidTargetIconTexture", "SetUnitCursorTexture", "Settings", "TakeInboxItem",
-    "TakeInboxMoney", "TaxiNodeGetType", "TaxiNodeName", "TaxiNodePosition", "UIErrorsFrame",
+    "TakeInboxMoney", "TaxiNodeGetType", "GetNumRoutes", "TaxiGetNodeSlot", "C_Traits", "Constants", "TaxiNodeName", "TaxiNodePosition", "UIErrorsFrame",
     "UIParent", "UISpecialFrames", "UnitAffectingCombat", "UnitCanAttack", "UnitCastingInfo",
     "UnitChannelInfo", "UnitClass", "UnitClassBase", "UnitClassification", "UnitCreatureType",
     "UnitDetailedThreatSituation", "UnitExists", "UnitFactionGroup", "UnitFullName", "UnitGUID",
