@@ -16,6 +16,8 @@ N.entries = {
             "The sidebar's other quests go nearest first, with their yards, and a line over them says so. Or by level, by progress, by zone, or the game's order: Lens > Sidebar." },
         { "Lens: an icon and level on every quest",
             "A note is a quest under way; the ? only shows once it's ready to turn in. Each quest in the sidebar's list has its level, in its difficulty's colour." },
+        { "Flight bar: the right time left",
+            "It could sit at about 10 seconds while you still flew. It counts down by the clock now, knows most flights before you've flown them, and counts the Frequent Flier perk. /imf flight lists your last flights." },
         { "Lens: raid markers on the compass",
             "A star, skull... on a party member now shows in place of their dot, and over their portrait on the party frames. The game doesn't tell addons where a marked enemy or NPC is." },
         { "Lens: party names on the compass",
