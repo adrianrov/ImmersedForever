@@ -12,6 +12,8 @@ IMF.WhatsNew = N
 
 N.entries = {
     { version = "Unreleased", notes = {
+        { "Lens: reminders for your own buffs",
+            "A glowing diamond beside your player frame while an aspect, armor, shield, blessing... is missing, with the button it's on. Hunters get one for Hunter's Mark on the target too. Each is a switch: Lens > Buff reminders." },
         { "Lens: pick the quests' order",
             "The sidebar's other quests go nearest first, with their yards, and a line over them says so. Or by level, by progress, by zone, or the game's order: Lens > Sidebar." },
         { "Lens: an icon and level on every quest",

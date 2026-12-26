@@ -58,6 +58,9 @@ and extract it into `World of Warcraft/_forever_/Interface/AddOns`: it holds eve
   bar with an interrupt shield, debuffs and buffs, who it's targeting, threat, elite / rare, level.
 - **Player and pet frame**: you and your pet in the same look, shaped by where you put it (left,
   middle or right), with health, power, XP and your debuffs.
+- **Buff reminders**: a glowing diamond beside the player frame while one of your class's own buffs
+  is missing (an aspect, an armor, a shield, a blessing, a poison...), or Hunter's Mark on a hunter's
+  target, with the button it's on. Each is a switch (`/imf reminders` says what they see).
 - **Gamepad action bar**: the game's gamepad bar in diamonds, centred and docked over your player
   frame, with glyphs in the style you choose (PlayStation, Xbox, Switch or automatic). It can fade
   when you haven't pressed a button for a while, so you see more of the world.

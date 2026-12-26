@@ -32,4 +32,5 @@ Tracker.lua
 Sidebar.lua
 LootCard.lua
 SoftTarget.lua
+Reminders.lua
 LensOptions.lua
