@@ -38,6 +38,7 @@ local ORANGE = { 1, 0.6, 0.3 }
 local look = nil              -- { at, done, full, price = { [itemID] = lowest } }
 local check = nil             -- { left }: reagents and products being priced
 local list = nil
+local waiting = {}            -- itemID -> true: listed, and the game is still loading it
 local function S() return IMF.DB("signet") end
 local function Dirty() list = nil end
 T.Dirty = Dirty
@@ -58,6 +59,14 @@ local function Unknown()
     return out
 end
 function T.Any() return #Unknown() > 0 end
+
+-- (an item's name and icon, or what's known of it until the game has loaded
+-- it: the list is drawn again once it has)
+local function Info(id)
+    local info = Or.Info(id)
+    waiting[id] = not info or nil
+    return info or Or.Early(id)
+end
 
 -- What the recipe's own tooltip says: the skill it takes, and whether you
 -- know it (what the profession window hasn't told Signet yet)
@@ -104,6 +113,7 @@ end
 -- unpriced (its sums miss a price); losing: how many wouldn't earn anything
 local function Build()
     local mine = Mine()
+    wipe(waiting)
     list = { now = {}, quiet = {}, later = {}, unpriced = {}, losing = 0, at = GetTime(), sort = S().recipeSort }
     for _, r in ipairs(Unknown()) do
         local price, from = PriceOf(r.id)
@@ -112,9 +122,9 @@ local function Build()
         if price and not known then
             local ok, c = pcall(IMF.CraftingRecipe, r.spell)
             c = ok and type(c) == "table" and c or nil
-            local info = Or.Info(r.id)
+            local info = Info(r.id)
             local e = { spell = r.spell, line = r.line, id = r.id, price = price, from = from, c = c, need = need,
-                info = info, name = info and info.name or ("Recipe " .. r.id) }
+                info = info, name = info.name or ("Recipe " .. r.id) }
             if c and c.profit then
                 e.profit = c.profit * c.made
                 if e.profit > 0 then e.crafts = math.max(1, math.ceil(price / e.profit)) end
@@ -145,11 +155,11 @@ end
 local function Row(e, group)
     local rank = Mine()[e.line]
     local low = group == "later"
-    local makes = e.c and e.c.makes and Or.Info(e.c.makes)
+    local makes = e.c and e.c.makes and Info(e.c.makes)
     local days = e.c and e.c.makes and select(2, IMF.Prices.Usual(e.c.makes)) or 0
     return {
-        kind = "item", id = "k" .. e.spell, recipe = e, icon = e.info and e.info.icon, link = e.info and e.info.link,
-        color = Or.QualityColor(e.info and e.info.quality), dim = low, text = e.name,
+        kind = "item", id = "k" .. e.spell, recipe = e, icon = e.info.icon, link = e.info.link,
+        color = Or.QualityColor(e.info.quality), dim = low, text = e.name,
         cols = {
             skill = e.need and tostring(e.need) or "?", price = SG.Money(e.price) .. (e.from == "merchant" and " *" or ""),
             profit = e.profit and ("+" .. SG.Money(e.profit)) or "?",
@@ -161,7 +171,7 @@ local function Row(e, group)
         right = SG.Money(e.price),
         detail = ("%s%s%s%s%s"):format(IMF.Game.SkillName(e.line) or "",
             low and (" %d, yours is %d"):format(e.need, rank) or "",
-            makes and ("  ·  makes " .. makes.name) or "",
+            makes and makes.name and ("  ·  makes " .. makes.name) or "",
             days > 0 and ("  ·  its price rests on %d day%s"):format(days, days == 1 and "" or "s") or "",
             e.market.why and ("  ·  " .. e.market.why) or ""),
     }
@@ -339,9 +349,22 @@ function T.Legend()
     return out
 end
 
+local namesSoon = false
 local ev = CreateFrame("Frame")
-for _, e in ipairs({ "NEW_RECIPE_LEARNED", "AUCTION_HOUSE_CLOSED" }) do pcall(ev.RegisterEvent, ev, e) end
-ev:SetScript("OnEvent", function(_, event)
+for _, e in ipairs({ "NEW_RECIPE_LEARNED", "AUCTION_HOUSE_CLOSED", "GET_ITEM_INFO_RECEIVED", "ITEM_DATA_LOAD_RESULT" }) do pcall(ev.RegisterEvent, ev, e) end
+ev:SetScript("OnEvent", function(_, event, id, ok)
+    if event == "GET_ITEM_INFO_RECEIVED" or event == "ITEM_DATA_LOAD_RESULT" then
+        -- (only for what's listed without its name, and only once it's there:
+        -- asking again for one the game can't load would never end)
+        if not waiting[id] or ok == false or namesSoon then return end
+        namesSoon = true
+        -- (they come by the dozen: drawn again once, a little later)
+        return C_Timer.After(0.3, function()
+            namesSoon = false
+            Dirty()
+            if P.Current() == T and P.frame:IsShown() then P.Render() end
+        end)
+    end
     if event == "AUCTION_HOUSE_CLOSED" then look, check = nil, nil end
     Dirty()
 end)
