@@ -17,6 +17,7 @@ Panel.lua
 Orders.lua
 List.lua
 Upgrades.lua
+Needs.lua
 Consumables.lua
 Buy.lua
 Sell.lua

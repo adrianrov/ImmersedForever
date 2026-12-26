@@ -158,8 +158,9 @@ the pad, each button meaning the same thing on every tab:
 - **Prices of its own**: every search adds the lowest buyouts it sees to Immersed Forever's own price
   book, and R3 on Sell reads every listing's price (one full scan every 15 minutes). Auctionator's
   prices are used when it's installed; without it, nothing is missing.
-- **Consumables**: food, potions, elixirs, flasks, bandages and scrolls for your level, the
-  strongest you can use first; left / right sets how many, A buys.
+- **Consumables**: food, potions, elixirs, flasks, bandages and scrolls for your level,
+  what your class and talent tree need first (with Pawn's values when it's installed), and what does
+  nothing for them left out (L3 shows it anyway); left / right sets how many, A buys.
 - **Buy**: the game's own Buy tab, on the pad. Search by name (X puts the cursor in the box; on
   the Steam Deck, Steam + X brings up its keyboard), your favourites, your last 8 searches (A runs
   one again), or the game's categories (right / left open and close one, A shows everything in

@@ -129,3 +129,107 @@ T.test("Consumables: a kind's mark says what A does, and Show all opens the rest
     _G.ImmersedForeverDB.signet.perSlot = per
     Teardown()
 end)
+
+-- (the wording Forever's own elixirs use, from warcraft.wiki.gg)
+local TEXT = {
+    lesserMageblood = "Use: Drink to regenerate 6 mana every 5 sec. Lasts for 30 min. (3 Sec Cooldown)",
+    lesserSpirit = "Use: Drink to increase your Spirit by 6. Lasts for 30 min. (3 Sec Cooldown)",
+    lesserArcane = "Use: Drink to increase spell damage by up to 15. Lasts for 30 min. (3 Sec Cooldown)",
+    lesserCleric = "Use: Drink to increase healing done by spells and effects by up to 20. Lasts 30 min. (3 Sec Cooldown)",
+    nature = "Use: Drink to increase nature spell damage by up to 40. Lasts for 30 min. (3 Sec Cooldown)",
+    ferocity = "Use: Drink to increase your Strength and Agility by 18. Lasts for 30 min. (3 Sec Cooldown)",
+    mongoose = "Use: Increases Agility by 25 and chance to get a critical hit by 2% for 30 min.",
+    troll = "Use: Regenerate 2 health every 5 sec for 1 hour.",
+    titans = "Use: Increases the player's maximum health by 1200 for 2 hrs.",
+    healing = "Use: Restores 455 to 585 health.",
+    rage = "Use: Increases Rage by 20 to 40.",
+    stone = "Use: Increase sharp weapon damage by 8 for 30 min.",
+    undead = "Use: Increases attack power by 40 against undead. Lasts for 5 min.",
+}
+local function Read(key) return SG.Needs.Read({ "An item", "Requires Level 25", TEXT[key] }) end
+local function How(key, class, tree)
+    return SG.Needs.Fit(Read(key), { key = "t", class = class, tree = tree, level = 60, gear = {} })
+end
+
+T.test("Consumables: Forever's elixir wording is read", function()
+    T.eq(Read("lesserMageblood").stats.mp5, 6, "mana every 5 sec")
+    T.ok(not Read("lesserMageblood").mana, "which isn't a mana potion")
+    T.eq(Read("lesserSpirit").stats.spi, 6, "spirit")
+    T.eq(Read("lesserArcane").stats.sp, 15, "spell damage by up to")
+    T.eq(Read("lesserCleric").stats.heal, 20, "healing done")
+    T.ok(not Read("lesserCleric").stats.sp, "no spell damage in it")
+    T.eq(Read("nature").stats.nature, 40, "one school")
+    T.ok(not Read("nature").stats.sp, "that school alone")
+    T.eq(Read("ferocity").stats.agi, 18, "both stats: agility")
+    T.eq(Read("ferocity").stats.str, 18, "both stats: strength")
+    local m = Read("mongoose").stats
+    T.eq(m.agi, 25, "agility") T.eq(m.crit, 2, "and crit") T.ok(not m.spellcrit, "not a spell's")
+    T.eq(Read("titans").stats.hp, 1200, "maximum health")
+    T.ok(not next(Read("undead").stats), "nothing to count on")
+end)
+
+T.test("Consumables: each class and tree gets what it needs", function()
+    for _, k in ipairs({ "lesserMageblood", "lesserSpirit", "lesserArcane", "lesserCleric", "nature", "rage" }) do
+        for tree = 1, 3 do T.eq(How(k, "ROGUE", tree), "none", k .. " for a rogue") end
+    end
+    T.eq(How("troll", "ROGUE", 2), "other", "a little health back: listed, not recommended")
+    T.eq(How("mongoose", "ROGUE", 2), "suits", "mongoose, a rogue")
+    T.eq(How("mongoose", "MAGE", 3), "none", "mongoose, a mage")
+    T.eq(How("lesserMageblood", "MAGE", 1), "suits", "mageblood, a mage")
+    T.eq(How("lesserMageblood", "DRUID", 2), "none", "mageblood, a feral druid")
+    T.eq(How("lesserMageblood", "DRUID", 3), "suits", "mageblood, a restoration druid")
+    T.eq(How("lesserCleric", "PRIEST", 2), "suits", "healing, a holy priest")
+    T.eq(How("lesserCleric", "PRIEST", 3), "none", "healing, a shadow priest")
+    T.eq(How("nature", "SHAMAN", 1), "suits", "nature damage, elemental")
+    T.eq(How("nature", "MAGE", 2), "none", "nature damage, a mage")
+    T.eq(How("rage", "WARRIOR", 1), "basic", "rage, a warrior")
+    T.eq(How("healing", "MAGE", 1), "basic", "health, anyone")
+    T.eq(How("undead", "ROGUE", 2), "other", "against undead only")
+    T.eq(How("stone", "MAGE", 1), "none", "a sharpening stone, a mage")
+    T.eq(How("stone", "ROGUE", 2), "suits", "a sharpening stone, a rogue")
+end)
+
+T.test("Consumables: every class and tree has something it wants", function()
+    for class, trees in pairs(SG.TREES) do
+        for tree = 0, #trees do
+            local w = SG.Needs.For({ key = "t", class = class, tree = tree > 0 and tree or nil, level = 60 })
+            T.ok((w.sta or 0) > 0 and next(w), class .. " " .. tree)
+        end
+    end
+end)
+
+T.test("Consumables: Pawn weighs what the spec wants, and adds nothing it doesn't", function()
+    local was = rawget(_G, "PawnCommon")
+    _G.PawnCommon = { Scales = { S = { Values = { Agility = 2, Strength = 1.6, Mp5 = 3, SpellDamage = 4 } } } }
+    local w = SG.Needs.For({ key = "t", class = "ROGUE", tree = 2, level = 26, pawn = "S" })
+    _G.PawnCommon = was
+    T.near(w.agi, 1, 1e-6, "agility the unit")
+    T.near(w.str, 0.8, 1e-6, "Pawn's strength")
+    T.ok(not w.mp5 and not w.sp, "no mana, no spell damage")
+end)
+
+T.test("Consumables: the wrong stone for the weapon is left out", function()
+    local was = IMF.ItemInfo
+    IMF.ItemInfo = function() return { classID = 2, subclassID = 4 } end
+    local how = SG.Needs.Fit(Read("stone"), { key = "t", class = "ROGUE", tree = 2, level = 60, gear = { [16] = "mace" } })
+    IMF.ItemInfo = was
+    T.eq(how, "none", "a sharpening stone, a mace")
+end)
+
+T.test("Consumables: a tooltip whose Use: text is late is read again, and never recommended", function()
+    Setup()
+    local spell = rawget(C_Item, "GetItemSpell")
+    rawset(C_Item, "GetItemSpell", function() return "Elixir", 777 end)
+    data[7] = { "Lesser Mageblood Elixir", 25 }
+    tips[7] = { "Lesser Mageblood Elixir", "Requires Level 25" }
+    local kind = { results = { { key = { itemID = 7 }, price = 10, quantity = 5 } } }
+    local items = C.Items(kind)
+    T.eq(#items, 1, "listed while it loads")
+    T.ok(not items[1].top and not items[1].deal, "not recommended yet")
+    tips[7][3] = TEXT.lesserMageblood
+    local _, _, skipped = C.Items(kind)
+    T.eq(skipped, 1, "read now: not for a rogue")
+    data[7], tips[7] = nil, nil
+    rawset(C_Item, "GetItemSpell", spell)
+    Teardown()
+end)

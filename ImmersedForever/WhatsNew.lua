@@ -14,6 +14,8 @@ N.entries = {
     { version = "Unreleased", notes = {
         { "Signet: what's selling comes first",
             "Sell, Crafting and Recipes worth buying put items that sell ahead of ones that only have a good price, with tags: Trending, Sells fast, Falling, Quiet... It learns from one scan to the next, so give it two." },
+        { "Signet: consumables for your spec",
+            "No more mana elixirs for a rogue. Each talent tree has its own needs, and Top pick and Best deal only go to what suits you. L3 still shows the rest." },
         { "Satchel: bank window at full colour",
             "It looked greyed out, as if switched off. The stone is darker, the focused row gold, the icons bright, and groups fold with the game's plus and minus." },
         { "Signet: no more overlapping text",
