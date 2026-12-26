@@ -4,7 +4,7 @@ From 1.0.0 the whole suite (the core and every component) has one version and on
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
 ## Unreleased
-- **Lens: raid markers show on the compass.** A star, skull or any other marker on a party member now takes the place of their dot, a little bigger than before. The setting was already there, but this game hides from addons which marker it is, so the compass kept drawing the dot. The marker over a member's portrait on the party frames had the same problem and shows now too. Only your group can be placed: the game doesn't tell addons where a marked enemy or NPC is.
+- **Lens: raid markers show on the compass.** A star, skull or any other marker on a party member now takes the place of their dot, a little bigger than before. The setting was already there, but this game can hide from addons which marker it is, and then the compass kept drawing the dot. The marker over a member's portrait on the party frames had the same problem and shows now too. Only your group can be placed: the game doesn't tell addons where a marked enemy or NPC is.
 - **Lens: choose how party names are written on the compass.** Compass > **Name format**: first name, first and last name, or either one as an initial, the same choices as your player frame.
 
 ## 1.22.0

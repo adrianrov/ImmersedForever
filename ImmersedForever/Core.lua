@@ -231,8 +231,8 @@ function IMF.ClassColor(unit)
 end
 
 -- A unit's raid marker (star, circle... skull) on a texture; answers whether
--- it has one. The game always says which one as a secret to addons: it can be
--- drawn, never compared, so only "none" is told apart.
+-- it has one. The game may say which one as a secret (its docs mark every
+-- answer so): it can be drawn, never compared, so only "none" is told apart.
 function IMF.RaidMark(texture, unit)
     if not (GetRaidTargetIndex and SetRaidTargetIconTexture) then return false end
     local ok, index = pcall(GetRaidTargetIndex, unit)
