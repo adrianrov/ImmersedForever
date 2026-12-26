@@ -415,6 +415,25 @@ function M.FullScan(onDone)
     return true
 end
 
+-- How long a listing has left, at the least, from what the scan says of it:
+-- a band (30 minutes, 2 hours, 12 hours and more). This game doesn't write
+-- down whether they count from 0 or from 1: a 0 or a 4 in the scan settles
+-- it, and with neither it's from 1, the shorter time.
+local BANDS = { [0] = 0, 1800, 7200, 43200 }
+local function LeftOf(low, high)
+    return function(left)
+        if not IMF.Number(left) then return 0 end
+        if high > 4 then return left end   -- (seconds, then)
+        local band = low == 0 and left or left - 1
+        if AH.GetTimeLeftBandInfo then
+            local ok, least = pcall(AH.GetTimeLeftBandInfo, band)
+            if ok and IMF.Number(least) then return least end
+        end
+        return BANDS[band] or 0
+    end
+end
+M.LeftOf = LeftOf
+
 local function ReadFullStep()
     if full.state ~= "reading" then reader:Hide() return end
     local stop = math.min(full.total, full.done + 800)
@@ -433,9 +452,17 @@ local function ReadFullStep()
                     suffix = sfx
                 end
             end
+            local left
+            if AH.GetReplicateItemTimeLeft then
+                local okT, v = pcall(AH.GetReplicateItemTimeLeft, i)
+                if okT and IMF.Number(v) then
+                    left = v
+                    full.low, full.high = math.min(full.low, v), math.max(full.high, v)
+                end
+            end
             local n = math.max(1, IMF.Number(count) and count or 1)
             local okR, err = pcall(IMF.Prices.Record, itemID, suffix, math.floor(buyout / n), full.session)
-            if okR then pcall(IMF.Prices.Collect, itemID, suffix, math.floor(buyout / n), n)
+            if okR then pcall(IMF.Prices.Collect, itemID, suffix, math.floor(buyout / n), n, left)
             elseif not full.noted then
                 full.noted = true
                 Note("full scan: a listing failed (" .. tostring(err) .. ")")
@@ -447,9 +474,9 @@ local function ReadFullStep()
     if full.done >= full.total then
         full.state = "idle"
         reader:Hide()
-        IMF.Prices.CommitDay()
+        IMF.Prices.CommitDay(LeftOf(full.low, full.high))
         IMF.Prices.MarkFullScan(time())
-        Note(("full scan read: %d listings"):format(full.total))
+        Note(("full scan read: %d listings, time left %s to %s"):format(full.total, tostring(full.low), tostring(full.high)))
         if full.onDone then pcall(full.onDone, full.total) end
     end
 end
@@ -468,6 +495,8 @@ fullEv:SetScript("OnEvent", function(_, event)
     local ok, n = pcall(AH.GetNumReplicateItems)
     full.total = ok and IMF.Number(n) and n or 0
     full.done, full.session, full.noted = 0, IMF.Prices.Session(), nil
+    full.low, full.high = math.huge, 0
+    IMF.Prices.StartScan()
     full.state = "reading"
     reader:Show()
 end)

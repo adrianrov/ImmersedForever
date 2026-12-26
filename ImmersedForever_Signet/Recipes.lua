@@ -1,12 +1,14 @@
 -- Signet's "Recipes worth buying", a page of Crafting: the recipes of your
 -- professions you don't know yet that are for sale (on the auction house, or
 -- from a merchant you've visited), and how many times you'd make and sell
--- the item before the recipe has paid for itself. The quickest first.
+-- the item before the recipe has paid for itself. The ones whose item is
+-- selling first (Trends.lua), the quickest of those on top.
 -- What it earns is Crafting's sum: the item's usual price less the 5% cut
--- and its reagents. It can't know how fast the item sells.
+-- and its reagents.
 -- On the pad (Signet's one layout):
 --   A          Buy... the recipe (Y there: onto the shopping list)
---   X          the order: pays for itself soonest, most profit, cheapest
+--   X          the order: what sells, pays for itself soonest, most profit,
+--              cheapest
 --   R3         look for recipes again, and price what isn't
 --   L3         filters, L2 / R2 the groups, View the tooltip, B back
 local IMF = ImmersedForever
@@ -18,9 +20,10 @@ SG.Recipes = T
 
 IMF.RegisterDefaults({
     signet = {
-        -- order: "soon" (pays for itself soonest), "profit", "price"; later:
-        -- the ones your skill is too low for yet
-        recipeSort = "soon", recipeLater = true,
+        -- order: "selling" (what sells, the soonest paid off first), "soon"
+        -- (pays for itself soonest), "profit", "price"; later: the ones your
+        -- skill is too low for yet
+        recipeSort = "selling", recipeLater = true,
     },
 })
 
@@ -87,7 +90,8 @@ local function PriceOf(id)
 end
 
 local function Better(a, b)
-    local by = S().recipeSort or "soon"
+    local by = S().recipeSort or "selling"
+    if by == "selling" and a.market.rank ~= b.market.rank then return a.market.rank > b.market.rank end
     local va, vb = a.crafts or math.huge, b.crafts or math.huge
     if by == "profit" then va, vb = -(a.profit or 0), -(b.profit or 0) elseif by == "price" then va, vb = a.price, b.price end
     if va ~= vb then return va < vb end
@@ -95,11 +99,12 @@ local function Better(a, b)
     return a.spell < b.spell
 end
 
--- The list: now (you could learn it today), later (skill too low),
+-- The list: now (you could learn it today), quiet (so too, but what it
+-- makes isn't trading), later (skill too low),
 -- unpriced (its sums miss a price); losing: how many wouldn't earn anything
 local function Build()
     local mine = Mine()
-    list = { now = {}, later = {}, unpriced = {}, losing = 0, at = GetTime(), sort = S().recipeSort }
+    list = { now = {}, quiet = {}, later = {}, unpriced = {}, losing = 0, at = GetTime(), sort = S().recipeSort }
     for _, r in ipairs(Unknown()) do
         local price, from = PriceOf(r.id)
         local need, known
@@ -114,6 +119,7 @@ local function Build()
                 e.profit = c.profit * c.made
                 if e.profit > 0 then e.crafts = math.max(1, math.ceil(price / e.profit)) end
             end
+            e.market = SG.Trends.Of(c and c.makes, c and c.sells)
             local rank = mine[r.line]
             if c and not c.profit then table.insert(list.unpriced, e)
             elseif not e.crafts then list.losing = list.losing + 1
@@ -123,6 +129,12 @@ local function Build()
         end
     end
     for _, k in ipairs({ "now", "later", "unpriced" }) do table.sort(list[k], Better) end
+    -- (what isn't trading, apart: it may take long to pay off)
+    if S().recipeSort == "selling" then
+        for i = #list.now, 1, -1 do
+            if list.now[i].market.rank == 1 then table.insert(list.quiet, 1, table.remove(list.now, i)) end
+        end
+    end
     return list
 end
 function T.List()
@@ -142,13 +154,16 @@ local function Row(e, group)
             skill = e.need and tostring(e.need) or "?", price = SG.Money(e.price) .. (e.from == "merchant" and " *" or ""),
             profit = e.profit and ("+" .. SG.Money(e.profit)) or "?",
             pays = e.crafts and (e.crafts == 1 and "1 sale" or (e.crafts .. " sales")) or "?",
+            market = e.market.tag or "-",
         },
-        colColors = { skill = low and ORANGE or GREY, price = WHITE, profit = e.profit and GREEN or GREY, pays = WHITE },
+        colColors = { skill = low and ORANGE or GREY, price = WHITE, profit = e.profit and GREEN or GREY, pays = WHITE,
+            market = e.market.color or GREY },
         right = SG.Money(e.price),
-        detail = ("%s%s%s%s"):format(IMF.Game.SkillName(e.line) or "",
+        detail = ("%s%s%s%s%s"):format(IMF.Game.SkillName(e.line) or "",
             low and (" %d, yours is %d"):format(e.need, rank) or "",
             makes and ("  ·  makes " .. makes.name) or "",
-            days > 0 and ("  ·  its price rests on %d day%s"):format(days, days == 1 and "" or "s") or ""),
+            days > 0 and ("  ·  its price rests on %d day%s"):format(days, days == 1 and "" or "s") or "",
+            e.market.why and ("  ·  " .. e.market.why) or ""),
     }
 end
 
@@ -160,6 +175,7 @@ function T.Rows()
         for _, e in ipairs(l[key]) do rows[#rows + 1] = Row(e, key) end
     end
     Add("now", "These would pay for themselves", "* from a merchant")
+    Add("quiet", "These would too, but the item isn't trading lately")
     if S().recipeLater ~= false then Add("later", "Once your skill is higher") end
     Add("unpriced", "Can't tell yet", "R3 prices their reagents")
     if #rows == 0 then
@@ -177,12 +193,13 @@ function T.Columns()
         { key = "price", title = "Costs", width = 110, narrow = 92 },
         { key = "profit", title = "Profit each time", shortTitle = "Profit", width = 116, narrow = 92 },
         { key = "pays", title = "Pays off after", shortTitle = "Pays off", width = 100, narrow = 72 },
+        { key = "market", title = "Market", width = 78, wide = true },
     }
 end
 
-local SORTS = { "soon", "profit", "price" }
-local SORT_NAMES = { soon = "pays for itself soonest", profit = "most profit first", price = "cheapest first" }
-function T.Summary() return SORT_NAMES[S().recipeSort or "soon"] end
+local SORTS = { "selling", "soon", "profit", "price" }
+local SORT_NAMES = { selling = "what sells first", soon = "pays for itself soonest", profit = "most profit first", price = "cheapest first" }
+function T.Summary() return SORT_NAMES[S().recipeSort or "selling"] end
 
 -- (its line on Crafting)
 function T.Blurb()
@@ -229,7 +246,9 @@ function T.ToCheck()
         if not e.c.sells then add(e.c.makes) end
         for _, part in ipairs(e.c.parts) do if not part.each then add(part.id) end end
     end
-    for _, e in ipairs(l.now) do add(e.c.makes) end
+    for _, k in ipairs({ "now", "quiet" }) do
+        for _, e in ipairs(l[k]) do add(e.c.makes) end
+    end
     return want
 end
 
@@ -263,7 +282,7 @@ end
 
 function T.Filters()
     return {
-        { text = "Order", value = SORT_NAMES[S().recipeSort or "soon"], Change = NextSort },
+        { text = "Order", value = SORT_NAMES[S().recipeSort or "selling"], Change = NextSort },
         { text = "Show the ones above your skill", value = S().recipeLater ~= false and "Yes" or "No",
             Change = function() S().recipeLater = S().recipeLater == false end },
     }

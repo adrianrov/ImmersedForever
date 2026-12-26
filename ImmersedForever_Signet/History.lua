@@ -11,6 +11,7 @@
 --   H.Claim(id, unit, qty) -> when it was posted (a matching post, else now)
 --   H.Sold(e) / H.Back(e, why)     an auction sold / came back (once each)
 --   H.Stats(id) -> { sold, back, unit, took, qty, lastBack, at } or nil
+--   H.Cancelled(id, within)        how many you took down
 --   H.Items() -> the same, one an item, with its name and icon
 --   H.Forget(id)                   an item's history off the list
 local IMF = ImmersedForever
@@ -147,6 +148,7 @@ local function Gather(id, within)
                 if r.unit and #units < PRICE_FROM then units[#units + 1] = r.unit end
                 if r.took and #took < PRICE_FROM then took[#took + 1] = r.took end
                 out.lastSold = out.lastSold or r.unit
+                out.soldAt = out.soldAt or r.at
             elseif r.how == "expired" then
                 out.back = out.back + 1
                 out.lastBack = out.lastBack or r.unit
@@ -170,6 +172,15 @@ end
 function H.Price(id)
     local st = H.Stats(id)
     return st and st.sold > 0 and st.unit or nil, st
+end
+
+-- (how many of it you took down yourself lately)
+function H.Cancelled(id, within)
+    local n = 0
+    for _, r in ipairs(Mine("salesLog")) do
+        if r.id == id and r.how == "cancelled" and time() - (r.at or 0) <= within then n = n + (r.qty or 1) end
+    end
+    return n
 end
 
 function H.Items()

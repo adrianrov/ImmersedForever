@@ -78,12 +78,12 @@ function SG.Options(root, rootLayout)
     Header(layout, "What your professions can make, at today's prices. Open each profession's window once so Signet learns your recipes.")
     Dropdown(cat, "signet", "craftWhich", "Which recipes", { { "known", "The ones you know" },
         { "all", "Every recipe of your professions" } })
-    Dropdown(cat, "signet", "craftSort", "Order", { { "profit", "Most profit first" },
+    Dropdown(cat, "signet", "craftSort", "Order", { { "selling", "What's selling first" }, { "profit", "Most profit first" },
         { "margin", "Most profit for each gold spent" }, { "name", "By name" } }, "X in the panel switches it too.")
     Checkbox(cat, "signet", "craftGroup", "Group by profession")
     Checkbox(cat, "signet", "craftProfitOnly", "Only the ones that make a profit")
     Checkbox(cat, "signet", "craftUnpriced", "Show the ones not priced yet", "At the end of the list; R3 in the panel checks their prices.")
-    Dropdown(cat, "signet", "recipeSort", "Recipes worth buying: order", { { "soon", "Pays for itself soonest" },
+    Dropdown(cat, "signet", "recipeSort", "Recipes worth buying: order", { { "selling", "What sells first" }, { "soon", "Pays for itself soonest" },
         { "profit", "Most profit first" }, { "price", "Cheapest first" } }, "X on that page switches it too.")
     Checkbox(cat, "signet", "recipeLater", "Recipes worth buying: show the ones above your skill")
 

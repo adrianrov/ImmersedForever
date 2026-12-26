@@ -12,6 +12,8 @@ IMF.WhatsNew = N
 
 N.entries = {
     { version = "Unreleased", notes = {
+        { "Signet: what's selling comes first",
+            "Sell, Crafting and Recipes worth buying put items that sell ahead of ones that only have a good price, with tags: Trending, Sells fast, Falling, Quiet... It learns from one scan to the next, so give it two." },
         { "Satchel: bank window at full colour",
             "It looked greyed out, as if switched off. The stone is darker, the focused row gold, the icons bright, and groups fold with the game's plus and minus." },
     } },

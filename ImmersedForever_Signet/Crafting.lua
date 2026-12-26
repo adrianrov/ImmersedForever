@@ -2,8 +2,9 @@
 -- Each recipe you know, with what its reagents cost (the cheaper of the
 -- auction house and a merchant, as the core's crafting box in the
 -- profession window works it out: IMF.CraftingRecipe), what it sells for,
--- and the profit after the auction house's 5% cut. The most profit first;
--- recipes with a reagent or the item made not priced yet go last.
+-- and the profit after the auction house's 5% cut. What's selling comes
+-- first (Trends.lua), the most profit of those on top; recipes with a
+-- reagent or the item made not priced yet go last.
 -- The recipes you know are read from the profession window as it opens
 -- (one look in each profession's window is enough; kept per character),
 -- and from the game's known spells. L3's filters can show every recipe of
@@ -12,7 +13,8 @@
 --   A          a recipe: its reagents open beneath it (A again folds them);
 --              a reagent: Buy... what's missing for the number you'll make
 --   left/right how many to make (the reagents' counts follow)
---   X          the order: profit, profit for each gold spent, name
+--   X          the order: what's selling, profit, profit for each gold
+--              spent, name
 --   R3         check prices: what has none, then the top recipes' reagents
 --              and products, each searched on the auction house
 --   L3         filters, L2 / R2 the groups, View the tooltip, B back
@@ -28,9 +30,10 @@ IMF.RegisterDefaults({
     signet = {
         -- which: "known" (the recipes you know) or "all" (every recipe of
         -- your professions); group by profession; only those that profit;
-        -- the ones not priced yet; order: "profit", "margin", "name"
+        -- the ones not priced yet; order: "selling", "profit", "margin",
+        -- "name"
         craftWhich = "known", craftGroup = false, craftProfitOnly = false, craftUnpriced = true,
-        craftSort = "profit", craftKnown = {},
+        craftSort = "selling", craftKnown = {},
     },
 })
 -- (the recipes each character knows are data, not settings)
@@ -173,8 +176,13 @@ local function Signature()
 end
 
 local function Better(a, b)
-    local by = S().craftSort or "profit"
+    local by = S().craftSort or "selling"
     if (a.c.profit ~= nil) ~= (b.c.profit ~= nil) then return a.c.profit ~= nil end
+    if by == "selling" and a.c.profit and b.c.profit then
+        -- (a loss is no use however fast it sells)
+        if (a.c.profit > 0) ~= (b.c.profit > 0) then return a.c.profit > 0 end
+        if a.market.rank ~= b.market.rank then return a.market.rank > b.market.rank end
+    end
     if by ~= "name" and a.c.profit and b.c.profit then
         local va, vb = a.c.profit, b.c.profit
         if by == "margin" then va, vb = a.margin or -math.huge, b.margin or -math.huge end
@@ -193,7 +201,8 @@ local function Build()
         if ok and type(c) == "table" and c.makes then
             local info = Info(c.makes)
             local e = { spell = spell, line = line or c.line or 0, c = c, info = info,
-                name = info and info.name or ("Item " .. c.makes), canMake = CanMake(c, have) }
+                name = info and info.name or ("Item " .. c.makes), canMake = CanMake(c, have),
+                market = SG.Trends.Of(c.makes, c.sells) }
             if c.profit and c.cost and c.cost > 0 then e.margin = c.profit / c.cost end
             local keep = true
             if s.craftProfitOnly and not (c.profit and c.profit > 0) then keep = false end
@@ -266,13 +275,14 @@ local function RecipeRow(e)
             can = e.canMake > 0 and tostring(e.canMake) or "-",
             cost = c.cost and (SG.Money(c.cost) .. (c.missing > 0 and " +?" or "")) or "?",
             sells = c.sells and SG.Money(c.sells) or "?",
-            profit = profitText,
+            profit = profitText, market = e.market.tag or "-",
         },
         colColors = {
             profit = c.profit and (c.profit > 0 and GREEN or RED) or GREY,
             cost = c.missing > 0 and GREY or WHITE, sells = c.sells and WHITE or GREY, can = GREY,
+            market = e.market.color or GREY,
         },
-        right = c.profit and Signed(c.profit) or "",
+        right = c.profit and Signed(c.profit) or "", detail = e.market.why,
         sub = (IMF.Game.SkillName(e.line) or "") .. (made and ("  ·  makes " .. made) or ""),
     }
 end
@@ -346,7 +356,20 @@ function T.Rows()
         for _, e in ipairs(entries) do
             if e.c.profit then priced[#priced + 1] = e else unpriced[#unpriced + 1] = e end
         end
-        if #priced > 0 then
+        if #priced > 0 and s.craftSort == "selling" then
+            -- (L2 / R2 step from one to the next)
+            local groups = { { "Selling now" }, { "For sale, not seen selling" }, { "Not trading lately" }, { "No profit at today's prices" } }
+            for _, e in ipairs(priced) do table.insert(groups[e.c.profit <= 0 and 4 or 4 - e.market.rank], e) end
+            local first = true
+            for _, g in ipairs(groups) do
+                if #g > 1 then
+                    rows[#rows + 1] = { kind = "header", text = ("%s  |cffaaaaaa(%d)|r"):format(g[1], #g - 1),
+                        right = first and SG.Trends.Hint() or nil }
+                    first = false
+                    for i = 2, #g do Add(g[i]) end
+                end
+            end
+        elseif #priced > 0 then
             rows[#rows + 1] = { kind = "header", text = ("Best first  |cffaaaaaa(%d)|r"):format(#priced) }
             for _, e in ipairs(priced) do Add(e) end
         end
@@ -368,15 +391,16 @@ function T.Columns()
         { key = "cost", title = "Costs", width = 104, narrow = 90 },
         { key = "sells", title = "Sells for", shortTitle = "Sells", width = 96, narrow = 84 },
         { key = "profit", title = "Profit", width = 104, narrow = 90 },
+        { key = "market", title = "Market", width = 78, wide = true },
     }
 end
 
-local SORT_NAMES = { profit = "most profit first", margin = "most for each gold first", name = "by name" }
+local SORT_NAMES = { selling = "what's selling first", profit = "most profit first", margin = "most for each gold first", name = "by name" }
 function T.Summary()
     local entries = List().entries
     local gain = 0
     for _, e in ipairs(entries) do if e.c.profit and e.c.profit > 0 then gain = gain + 1 end end
-    return ("%d recipes · %d profit · %s   %s Filters"):format(#entries, gain, SORT_NAMES[S().craftSort or "profit"],
+    return ("%d recipes · %d profit · %s   %s Filters"):format(#entries, gain, SORT_NAMES[S().craftSort or "selling"],
         Glyph("PADLSTICK", 18))
 end
 
@@ -456,7 +480,7 @@ T.BuyReagent = BuyReagent
 ---------------------------------------------------------------------------
 -- The pad
 ---------------------------------------------------------------------------
-local SORTS = { "profit", "margin", "name" }
+local SORTS = { "selling", "profit", "margin", "name" }
 local function Step(listOf, cur, dir)
     local i = 1
     for n, v in ipairs(listOf) do if v == cur then i = n end end
@@ -469,8 +493,8 @@ function T.Filters()
     return {
         { text = "Which recipes", value = s.craftWhich == "all" and "All of your professions'" or "The ones you know",
             Change = function() s.craftWhich = s.craftWhich == "all" and "known" or "all"; Dirty() end },
-        { text = "Order", value = SORT_NAMES[s.craftSort or "profit"],
-            Change = function(dir) s.craftSort = Step(SORTS, s.craftSort or "profit", dir); Dirty() end },
+        { text = "Order", value = SORT_NAMES[s.craftSort or "selling"],
+            Change = function(dir) s.craftSort = Step(SORTS, s.craftSort or "selling", dir); Dirty() end },
         { text = "Group by profession", value = yes(s.craftGroup),
             Change = function() s.craftGroup = not s.craftGroup end },
         { text = "Only the ones that make a profit", value = yes(s.craftProfitOnly),
@@ -484,7 +508,7 @@ function T.Act(row, action)
     if action == "R3" then return T.Check() end
     if action == "X" then
         local s = S()
-        s.craftSort = Step(SORTS, s.craftSort or "profit", 1)
+        s.craftSort = Step(SORTS, s.craftSort or "selling", 1)
         Dirty()
         Tick()
         return P.Message("Order: " .. SORT_NAMES[s.craftSort])
