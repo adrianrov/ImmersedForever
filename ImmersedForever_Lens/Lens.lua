@@ -40,7 +40,7 @@ IMF.RegisterDefaults({
         bgAlpha = 0.55, tickColor = "white", letterColor = "gold",
         questColor = "gold", otherQuestColor = "white", partyColor = "class",
         showOtherQuests = true, showParty = true, showPartyNames = true, showDistance = true,
-        hideInCombat = false, runes = true, facingGlow = true, raidMarks = true,
+        hideInCombat = false, runes = true, facingGlow = true, raidMarks = true, nameFormat = "first",
     },
     cast = {
         enabled = true, x = 0, y = -150, width = 340, scale = 1.0, matchTarget = true,
