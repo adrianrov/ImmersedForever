@@ -16,6 +16,12 @@ N.entries = {
             "The sidebar's other quests go nearest first, with their yards, and a line over them says so. Or by level, by progress, by zone, or the game's order: Lens > Sidebar." },
         { "Lens: an icon and level on every quest",
             "A note is a quest under way; the ? only shows once it's ready to turn in. Each quest in the sidebar's list has its level, in its difficulty's colour." },
+        { "Lens: raid markers on the compass",
+            "A star, skull... on a party member now shows in place of their dot, and over their portrait on the party frames. The game doesn't tell addons where a marked enemy or NPC is." },
+        { "Lens: party names on the compass",
+            "Compass > Name format: first name, first and last, or either one as an initial, as on your player frame." },
+        { "Lens: hide the cooldown manager bar",
+            "Cooldown manager bar on the Lens page: off hides it altogether, ours and the game's. The spell alerts still show." },
     } },
     { version = "1.22.0", notes = {
         { "Signet: your sales history",

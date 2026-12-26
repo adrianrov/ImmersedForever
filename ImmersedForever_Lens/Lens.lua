@@ -40,7 +40,7 @@ IMF.RegisterDefaults({
         bgAlpha = 0.55, tickColor = "white", letterColor = "gold",
         questColor = "gold", otherQuestColor = "white", partyColor = "class",
         showOtherQuests = true, showParty = true, showPartyNames = true, showDistance = true,
-        hideInCombat = false, runes = true, facingGlow = true, raidMarks = true,
+        hideInCombat = false, runes = true, facingGlow = true, raidMarks = true, nameFormat = "first",
     },
     cast = {
         enabled = true, x = 0, y = -150, width = 340, scale = 1.0, matchTarget = true,
@@ -112,7 +112,7 @@ IMF.RegisterDefaults({
         maxShown = 3, grow = "down",
     },
     tracker = {
-        enabled = true, hideGame = true, dock = true, dockGap = 26, x = 0, y = -120, scale = 1.0,
+        enabled = true, showBar = true, hideGame = true, dock = true, dockGap = 26, x = 0, y = -120, scale = 1.0,
         essential = true, utility = true, buffs = true, bars = true, size = 40, barWidth = 220, rowGap = 6,
         alertStyle = "ready", alertEssential = true, alertUtility = false, alertBuffs = true, alertMin = 8,
         alertHold = 3, alertX = 260, alertY = 60, gap = 8, font = "morpheus", titleSize = 15, textSize = 12,
