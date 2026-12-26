@@ -3,8 +3,8 @@
 -- of a fight; a setting), and any time with /imf new.
 -- Each note is a line (what it is, short enough for one row) and its tip
 -- (the longer words, under the list when the row is picked). Newest first;
--- keep the last three or so. "Unreleased" is what's on main and not yet
--- released: scripts/bump.sh puts the version in its place.
+-- keep the last three or so. Don't add a change's notes here: they go in a
+-- file of their own in notes/, and scripts/bump.sh puts them in at release.
 local IMF = ImmersedForever
 
 local N = {}

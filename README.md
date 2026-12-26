@@ -451,7 +451,10 @@ Both run on every push and pull request, and a release is only made when they pa
 `sudo apt install lua5.1 liblua5.1-0-dev luarocks && sudo luarocks install luacheck` (or Homebrew's
 `lua@5.1`/`luarocks`).
 
+**Release notes:** a change's notes go in a file of its own in `notes/` ([the format](notes/README.md)),
+not in `CHANGELOG.md` or `WhatsNew.lua`, so open pull requests don't conflict there.
+
 **Releasing:** one version for the whole suite. Run `scripts/bump.sh <version>` (it sets `VERSION`,
-every TOC and the core's `IMF.version`), add a `## <version>` section to `CHANGELOG.md`, and push to
-`main`. The Release workflow zips every addon folder, adds a `release.json` for the WoW Forever flavor
+every TOC and the core's `IMF.version`, and gathers `notes/` into `CHANGELOG.md` and the What's new
+page), read both over, and push to `main`. The Release workflow zips every addon folder, adds a `release.json` for the WoW Forever flavor
 and publishes the release `v<version>`, which Lightforge picks up.
