@@ -116,6 +116,10 @@ local function Marker(i)
     m.mark:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
     m.mark:SetPoint("CENTER")
     m.mark:Hide()
+    -- (your own tag on them, PartyTags.lua: over the raid marker's claim)
+    m.tag = m:CreateTexture(nil, "ARTWORK", nil, 3)
+    m.tag:SetPoint("CENTER")
+    m.tag:Hide()
     m.dotRim:SetPoint("CENTER")
     local ok = pcall(function()
         m.dot:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
@@ -283,6 +287,7 @@ local function Draw(s)
         end
         m.over:SetText("")
         m.under:SetText("")
+        m.tag:Hide()
         if it.kind ~= "party" then m.mark:Hide() end
         if it.kind == "focus" then
             Diamond(m, 11, qr, qg, qb, a)
@@ -297,7 +302,17 @@ local function Draw(s)
             if s.partyColor == "class" and it.unit then r, g, b = IMF.ClassColor(it.unit) end
             if not r then r, g, b = IMF.Color(s.partyColor ~= "class" and s.partyColor or "teal", "teal") end
             if it.dead then r, g, b = 0.5, 0.5, 0.5 end
-            if s.raidMarks and it.unit and IMF.RaidMark(m.mark, it.unit) then
+            local tag = it.unit and IMF.DB("tags").compass and IMF.PartyTags.For(it.unit)
+            if tag and IMF.PartyTags.Draw(m.tag, tag) then
+                m.rim:Hide()
+                m.fill:Hide()
+                m.dot:Hide()
+                m.dotRim:Hide()
+                m.mark:Hide()
+                m.tag:SetSize(20, 20)
+                m.tag:SetAlpha(a)
+                m.tag:Show()
+            elseif s.raidMarks and it.unit and IMF.RaidMark(m.mark, it.unit) then
                 m.rim:Hide()
                 m.fill:Hide()
                 m.dot:Hide()

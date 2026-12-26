@@ -344,14 +344,19 @@ local function Level(p, unit)
     end
 end
 
+-- The game's raid marker, in the size you pick: held there as the plate gets
+-- smaller far away, so it still reads
 local function Mark(p, unit)
-    local ok, index = pcall(GetRaidTargetIndex, unit)
-    local set = ok and SetRaidTargetIconTexture and pcall(SetRaidTargetIconTexture, p.mark, index)
-    p.mark:SetShown(set and true or false)
-    if set then
-        p.mark:ClearAllPoints()
-        p.mark:SetPoint("RIGHT", p.health, "LEFT", -3, 0)
+    local set = IMF.RaidMark(p.mark, unit)
+    p.mark:SetShown(set)
+    if not set then return end
+    local size = math.max(12, math.min(64, IMF.DB("plates").markSize or 24)) / math.max(0.5, p.size or 1)
+    if p.markSize ~= size then
+        p.markSize = size
+        p.mark:SetSize(size, size)
     end
+    p.mark:ClearAllPoints()
+    p.mark:SetPoint("RIGHT", p.health, "LEFT", -3, 0)
 end
 
 local function Percent(p, unit)
@@ -425,6 +430,7 @@ local function Refresh(p)
     end
     Auras(p, unit, combat)
     p.goalAlpha = target and 1 or (combat and COMBAT_OTHER_ALPHA or OTHER_ALPHA)
+    if IMF.PartyTags.Stranger(unit) then p.goalAlpha = 0 end
     p.goalScale = (target and 1 or OTHER_SCALE) * math.max(0.5, math.min(2, s.scale or 1))
 end
 
