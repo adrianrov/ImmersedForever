@@ -101,12 +101,12 @@ tabsLine:SetPoint("TOPRIGHT", -PAD, -8)
 tabsLine:SetHeight(28)
 local tabText = Text(tabsLine, 17, "GameFontNormal")
 tabText:SetPoint("CENTER")
--- (the full scan: a button under the tabs on the right, its age left of it,
--- on every tab; the tabs line is the tabs' alone)
+-- (the full scan: a button under the tabs on the right, on every tab. It says
+-- itself when it can go again; how old the last one is stands left of it)
 local SCAN_H = 24
 local scanButton = CreateFrame("Button", nil, frame)
-scanButton:SetSize(150, SCAN_H)
-scanButton:SetPoint("TOPRIGHT", tabsLine, "BOTTOMRIGHT", 0, -2)
+scanButton:SetSize(160, SCAN_H)
+scanButton:SetPoint("TOPRIGHT", tabsLine, "BOTTOMRIGHT", 0, -4)
 scanButton:RegisterForClicks("LeftButtonUp")
 scanButton.edge = scanButton:CreateTexture(nil, "BACKGROUND")
 scanButton.edge:SetAllPoints()
@@ -135,16 +135,20 @@ local function Ago(sec)
     if sec < 86400 then return math.floor(sec / 3600) .. " h ago" end
     return math.floor(sec / 86400) .. " days ago"
 end
-local function ScanLine()
+-- The scan button's words, and those beside it: the wait is the button's, so
+-- the line beside it stays short and leaves its row to the budget
+function P.ScanWords()
     local full = SG.Market.full
-    if full and full.state == "reading" then return ("Reading prices %d%%"):format(math.floor(full.done / math.max(1, full.total) * 100)) end
-    if full and full.state == "asking" then return "Scanning..." end
+    if full and full.state == "reading" then
+        return ("Reading prices %d%%"):format(math.floor(full.done / math.max(1, full.total) * 100)), ""
+    end
+    if full and full.state == "asking" then return "Scanning...", "" end
     local _, last = IMF.Prices.Count()
     local own = IMF.DB("signet").lastFullScan
     last = math.max(last or 0, own or 0)
-    if last == 0 then return "No full scan yet" end
     local wait = SG.Market.FullScanWait()
-    return ("Last scan %s%s"):format(Ago(time() - last), wait > 0 and (" · next in " .. math.ceil(wait / 60) .. " min") or "")
+    return wait > 0 and ("Scan again in %d min"):format(math.ceil(wait / 60)) or "Scan auction house",
+        last == 0 and "No full scan yet" or "Last scan " .. Ago(time() - last)
 end
 -- Where the tabs start, from the line's centre: centred, never off the left
 -- edge (buttonW: room kept on the right, none now the scan button is below)
@@ -174,12 +178,15 @@ local function TabPart(i)
     return b
 end
 
--- (the chips: the budget, whom it shops for, and what the search keeps)
+-- (the chips, three lines: the budget, whom it shops for or a tab's own line,
+-- and what the search keeps. Each is centred on a height of its own, so a
+-- tall glyph in one never pushes the next into the list)
+local CHIP_Y = { -14, -42, -64 }
 local chips = CreateFrame("Frame", nil, frame)
 chips:SetPoint("TOPLEFT", tabsLine, "BOTTOMLEFT", 0, -2)
 chips:SetPoint("TOPRIGHT", tabsLine, "BOTTOMRIGHT", 0, -2)
-chips:SetHeight(70)
-P.chips = chips
+chips:SetHeight(74)
+P.chips, P.CHIP_Y = chips, CHIP_Y
 ---------------------------------------------------------------------------
 -- Money boxes: gold, silver, copper, each its coin after it; typed into with
 -- a keyboard (the mouse: click one), or set with the pad (P.EditMoney)
@@ -314,15 +321,15 @@ end
 
 -- (the budget: its boxes, then what it is)
 local budgetLabel = Text(chips, 14)
-budgetLabel:SetPoint("TOPLEFT", 2, -6)
+budgetLabel:SetPoint("LEFT", chips, "TOPLEFT", 2, CHIP_Y[1])
 budgetLabel:SetText("Budget")
 budgetLabel:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
 local budgetBoxes = P.MoneyBoxes(chips)
 budgetBoxes:SetPoint("LEFT", budgetLabel, "RIGHT", 10, 0)
 local budgetText = Text(chips, 14)
 budgetText:SetPoint("LEFT", budgetBoxes, "RIGHT", 6, 0)
-budgetText:SetPoint("RIGHT", scanText, "LEFT", -8, 0)
 budgetText:SetJustifyH("LEFT")
+budgetText:SetWordWrap(false)
 budgetText:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
 -- (typed: a limit of your own)
 budgetBoxes.onType = function(v)
@@ -339,7 +346,7 @@ budgetClick:SetPoint("TOPLEFT", budgetText, "TOPLEFT")
 budgetClick:SetPoint("BOTTOMRIGHT", budgetText, "BOTTOMRIGHT")
 budgetClick:SetScript("OnClick", function() if P.Click then P.Click("Y") end end)
 local profileText = Text(chips, 14)
-profileText:SetPoint("TOPLEFT", budgetLabel, "BOTTOMLEFT", 0, -12)
+profileText:SetPoint("LEFT", chips, "TOPLEFT", 2, CHIP_Y[2])
 profileText:SetJustifyH("LEFT")
 profileText:SetWordWrap(false)
 -- (the talent trees: a button each, the one scoring lit; a click picks it)
@@ -376,13 +383,25 @@ local function DrawSpecs(pr)
     local cur = pr.profile.tree
     local prev = profileText
     for i, b in ipairs(specButtons) do b:Hide() end
+    profileText:SetWidth(0)
     if not trees then return end
+    local taken = 0
     for i, name in ipairs(trees) do
         local b = SpecButton(i)
         b.tree = i
         b.text:SetText(name)
         local w = b.text:GetStringWidth()
-        b:SetWidth((IMF.Number(w) and w > 0 and w or 70) + 18)
+        w = (IMF.Number(w) and w > 0 and w or 70) + 18
+        b:SetWidth(w)
+        taken = taken + w + (i == 1 and 12 or 4)
+    end
+    -- (a long name or scale is cut short rather than push the trees out)
+    local lineW, textW = chips:GetWidth(), profileText:GetStringWidth()
+    if IMF.Number(lineW) and lineW > 0 and IMF.Number(textW) and textW > lineW - 4 - taken then
+        profileText:SetWidth(math.max(40, lineW - 4 - taken))
+    end
+    for i, b in ipairs(specButtons) do
+        if i > #trees then break end
         b:ClearAllPoints()
         b:SetPoint("LEFT", prev, "RIGHT", i == 1 and 12 or 4, 0)
         if i == cur then
@@ -409,8 +428,8 @@ profileClick:SetScript("OnClick", function()
     P.Render()
 end)
 local summaryText = Text(chips, 13)
-summaryText:SetPoint("TOPLEFT", profileText, "BOTTOMLEFT", 0, -5)
-summaryText:SetPoint("RIGHT", -2, 0)
+summaryText:SetPoint("LEFT", chips, "TOPLEFT", 2, CHIP_Y[3])
+summaryText:SetPoint("RIGHT", chips, "TOPRIGHT", -2, CHIP_Y[3])
 summaryText:SetJustifyH("LEFT")
 summaryText:SetWordWrap(false)
 summaryText:SetTextColor(GREY[1], GREY[2], GREY[3])
@@ -426,11 +445,27 @@ local pane = CreateFrame("Frame", nil, frame)
 pane:Hide()
 P.pane = pane
 local paneFor
+-- (the budget and the scan share a row; the window beside the auction house is
+-- too narrow for both, and gives the scan one of its own)
+local SHARED_ROW_W = 600
+local function PlaceBudget()
+    local w = tabsLine:GetWidth()
+    local narrow = IMF.Number(w) and w > 0 and w < SHARED_ROW_W
+    local y = narrow and -(SCAN_H + 6) or -2
+    chips:ClearAllPoints()
+    chips:SetPoint("TOPLEFT", tabsLine, "BOTTOMLEFT", 0, y)
+    chips:SetPoint("TOPRIGHT", tabsLine, "BOTTOMRIGHT", 0, y)
+    budgetText:ClearAllPoints()
+    budgetText:SetPoint("LEFT", budgetBoxes, "RIGHT", 6, 0)
+    if narrow then budgetText:SetPoint("RIGHT", chips, "TOPRIGHT", -2, CHIP_Y[1])
+    else budgetText:SetPoint("RIGHT", scanText, "LEFT", -8, 0) end
+end
 -- (where the list goes: under the chips, or under the tabs line when the
 -- tab has none; full width, or left of its pane)
 local function PlaceList(tab)
     local noChips = tab and tab.chips == false
     chips:SetShown(not noChips)
+    PlaceBudget()
     local above = noChips and tabsLine or chips
     local w = tab and (tab.PaneWidth and tab.PaneWidth() or tab.paneWidth)
     list:ClearAllPoints()
@@ -513,9 +548,42 @@ legend:SetWordWrap(true)
 -- The action bar: each pad action also a button for the mouse (the
 -- buttons' glyphs say which pad button does the same). A tab's Legend()
 -- returns { P.Hint({ "PAD1" }, "Check price", "A"), ... }; a click does
--- what the press does (a buy or a post too: a click is a press)
+-- what the press does (a buy or a post too: a click is a press).
+-- The bar keeps one order whatever order a tab lists them in: the face
+-- buttons (A, B, X, Y), the shoulders and triggers, the sticks, View, and
+-- the D-pad last, as it comes and goes with the row. Two sides of one thing
+-- (L2 / R2, left / right) share a button, a glyph at each end.
 ---------------------------------------------------------------------------
 function P.Hint(keys, label, action) return { keys = keys, label = label, action = action } end
+local BAR_ORDER = { "PAD1", "PAD2", "PAD3", "PAD4", "PADLSHOULDER", "PADRSHOULDER", "PADLTRIGGER", "PADRTRIGGER",
+    "PADLSTICK", "PADRSTICK", "PADBACK", "PADDUP", "PADDDOWN", "PADDLEFT", "PADDRIGHT" }
+local BAR_RANK = {}
+for i, key in ipairs(BAR_ORDER) do BAR_RANK[key] = i end
+local PARTNER = { PADLSHOULDER = "PADRSHOULDER", PADLTRIGGER = "PADRTRIGGER", PADDUP = "PADDDOWN", PADDLEFT = "PADDRIGHT" }
+-- The hints as the bar shows them: { hint } or { hint, its partner }
+function P.BarEntries(hints)
+    local sorted = {}
+    for i, h in ipairs(hints) do
+        sorted[i] = { hint = h, rank = BAR_RANK[h.keys and h.keys[1] or ""] or #BAR_ORDER + 1, i = i }
+    end
+    table.sort(sorted, function(a, b)
+        if a.rank ~= b.rank then return a.rank < b.rank end
+        return a.i < b.i
+    end)
+    local out, i = {}, 1
+    while sorted[i] do
+        local h, after = sorted[i].hint, sorted[i + 1] and sorted[i + 1].hint
+        local partner = h.keys and PARTNER[h.keys[1]]
+        if partner and after and after.keys and after.keys[1] == partner then
+            out[#out + 1] = { h, after }
+            i = i + 2
+        else
+            out[#out + 1] = { h }
+            i = i + 1
+        end
+    end
+    return out
+end
 local bar = CreateFrame("Frame", nil, foot)
 bar:SetPoint("BOTTOMLEFT", PAD, 6)
 bar:SetPoint("BOTTOMRIGHT", -PAD, 6)
@@ -531,14 +599,25 @@ local function BarButton(i)
     b.bg:SetAllPoints()
     b.bg:SetColorTexture(1, 1, 1, 0.07)
     b.hl = b:CreateTexture(nil, "HIGHLIGHT")
-    b.hl:SetAllPoints()
+    b.hl:SetPoint("TOPLEFT")
+    b.hl:SetPoint("BOTTOMLEFT")
     b.hl:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.25)
     b.text = Text(b, 14)
     b.text:SetPoint("CENTER")
-    b:SetScript("OnClick", function(self)
+    local function OnClick(self)
         PlaySound(SOUNDKIT and SOUNDKIT.U_CHAT_SCROLL_BUTTON or 1115)
         if P.Click then P.Click(self.action) end
-    end)
+    end
+    b:SetScript("OnClick", OnClick)
+    -- (a pair: its right half is the second one's)
+    b.second = CreateFrame("Button", nil, b)
+    b.second:SetPoint("TOPRIGHT")
+    b.second:SetPoint("BOTTOMRIGHT")
+    b.second:RegisterForClicks("LeftButtonUp")
+    b.second.hl = b.second:CreateTexture(nil, "HIGHLIGHT")
+    b.second.hl:SetAllPoints()
+    b.second.hl:SetColorTexture(GOLD[1], GOLD[2], GOLD[3], 0.25)
+    b.second:SetScript("OnClick", OnClick)
     barButtons[i] = b
     return b
 end
@@ -556,11 +635,20 @@ local function DrawBar(entries)
         width = (IMF.Number(fw) and fw > 0 and fw or W) - PAD * 2 - (bar.paneW or 0)
     end
     local x, y = 0, 0
-    for i, e in ipairs(entries) do
-        local b = BarButton(i)
+    local function Glyphs(hint)
         local glyphs = ""
-        for _, k in ipairs(e.keys or {}) do glyphs = glyphs .. Glyph(k, 22) end
-        b.text:SetText(glyphs .. (glyphs ~= "" and " " or "") .. e.label)
+        for _, k in ipairs(hint.keys or {}) do glyphs = glyphs .. Glyph(k, 22) end
+        return glyphs
+    end
+    for i, e in ipairs(P.BarEntries(entries)) do
+        local b = BarButton(i)
+        local first, second = e[1], e[2]
+        local glyphs = Glyphs(first)
+        local words = glyphs .. (glyphs ~= "" and " " or "") .. first.label
+        if second then
+            words = words .. (second.label ~= first.label and (" / " .. second.label) or "") .. " " .. Glyphs(second)
+        end
+        b.text:SetText(words)
         local w = (b.text:GetStringWidth() or 80)
         if not IMF.Number(w) or w <= 0 then w = 80 end
         w = w + 16
@@ -568,7 +656,10 @@ local function DrawBar(entries)
         b:ClearAllPoints()
         b:SetPoint("TOPLEFT", bar, "TOPLEFT", x, -y)
         b:SetWidth(w)
-        b.action = e.action
+        b.hl:SetWidth(second and w / 2 or w)
+        b.second:SetWidth(w / 2)
+        b.second:SetShown(second ~= nil)
+        b.action, b.second.action = first.action, second and second.action
         b:Show()
         x = x + w + 6
     end
@@ -580,6 +671,9 @@ P.barButtons = barButtons
 -- detail and status lines above it; with a pane, all of it under the list
 -- only, so it never covers the pane: Sell's listings)
 local barRows = 2
+-- (a tab's bar keeps the most lines it took: moving between rows with more
+-- and fewer buttons doesn't make the list jump)
+local mostRows, mostFor = 0, nil
 local BAR_LINE, FOOT_TEXT = 31, 44
 function P.FootHeight() return 6 + math.max(1, barRows) * BAR_LINE + FOOT_TEXT end
 local function FitFoot(tab, rows)
@@ -591,6 +685,12 @@ local function FitFoot(tab, rows)
     bar:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", right, 6)
     detail:SetPoint("RIGHT", frame, "RIGHT", right, 0)
     status:SetPoint("RIGHT", frame, "RIGHT", right, 0)
+    if rows then
+        if mostFor ~= tab then mostRows, mostFor = 0, tab end
+        rows = math.max(rows, mostRows)
+        -- (the money editor's own buttons don't count: it's soon over)
+        if not edit then mostRows = rows end
+    end
     if rows and rows ~= barRows then
         barRows = rows
         bar:SetHeight(math.max(1, rows) * BAR_LINE)
@@ -1090,7 +1190,9 @@ function P.Render(focusOnly)
         end
     end
     tabText:SetText("")
-    scanText:SetText(ScanLine())
+    local scanLabel, scanAge = P.ScanWords()
+    scanButton.text:SetText(scanLabel)
+    scanText:SetText(scanAge)
     local scanning = SG.Market.full and SG.Market.full.state ~= "idle"
     scanButton:SetAlpha((scanning or SG.Market.FullScanWait() > 0) and 0.55 or 1)
     local pieces = { { Glyph("PADLSHOULDER", 28), function() P.Click("tabPrev") end } }
@@ -1138,7 +1240,7 @@ function P.Render(focusOnly)
     if showBudget and not (edit and edit.boxes == budgetBoxes) then
         budgetBoxes:Set(budget or 0)
         budgetBoxes:Dim(budget == nil)
-        budgetText:SetText(("%s   %s Change"):format(budget and words or "Any price", Glyph("PAD4", 24)))
+        budgetText:SetText(Glyph("PAD4", 22) .. " " .. (budget and words or "Any price"))
     elseif edit and edit.boxes == budgetBoxes then
         budgetBoxes:Dim(false)
         budgetText:SetText("Setting your limit")
@@ -1154,7 +1256,7 @@ function P.Render(focusOnly)
             end
             scored = " · Pawn: " .. label
         end
-        profileText:SetText(("For: %s%s   %s"):format(pr.label:gsub(" %(.*%)$", ""), scored, Glyph("PADLSTICK", 24)))
+        profileText:SetText(("%s For: %s%s"):format(Glyph("PADLSTICK", 22), (pr.label:gsub(" %(.*%)$", "")), scored))
         DrawSpecs(pr)
         profileText:Show()
     else
