@@ -200,7 +200,14 @@ the pad, each button meaning the same thing on every tab:
   it, what you sold it for, the usual price, your last price), what your own sales say ("sells in
   about 2 h at 9s"), the duration, the deposit and what you get. A opens
   Post...: left / right the quantity (one, a stack, all; one at a time for what does not stack, which goes up as that many auctions in one post), L2 / R2 the duration, A posts, never
-  before the live prices are in. Defaults in the settings.
+  before the live prices are in. Defaults in the settings. The list puts **what's selling** first,
+  then what earns most; what nobody has listed for days has a group of its own.
+- **What sells, and the tags**: the game doesn't tell addons what sold, so Signet compares each full
+  scan with the one before (12 hours apart at most): what's gone from the cheap end was most likely
+  bought, less what could have expired and what was put up again cheaper. With your own sales and the
+  price from day to day, Sell and Crafting tag an item **Trending** (selling, its price up 15% or
+  more on the days before), **Sells fast** (half of what's for sale goes in a day), **Selling**,
+  **Falling**, **Slow** (yours keep coming back) or **Quiet** (not listed for days).
 - **Auctions**: your own auctions, after Sell. Each listed item is looked up as the auction house
   opens, and the ones someone else now sells for less come first, under **Undercut**, with by how
   much; a banner says how many there are. A on a listed one opens **Cancel...** (A cancels; the
@@ -213,18 +220,18 @@ the pad, each button meaning the same thing on every tab:
   Y or B goes back. Sell prices from it when nobody lists the item now. Kept 90 days, per realm.
 - **Crafting**: what your professions can make, at today's prices, after Auctions. Each recipe
   you know, with what its reagents cost (the cheaper of the auction house and a merchant), what
-  it sells for, and the **profit** after the 5% cut, the most profit first; recipes with a
+  it sells for, and the **profit** after the 5% cut. What's selling comes first, then what's only
+  for sale, what isn't trading, and what makes no profit (L2 / R2 between them); recipes with a
   reagent or the item not priced yet go last. Open each profession's window once so Signet
   learns your recipes (L3 can show every recipe of your professions instead). A opens a recipe's
   reagents under it, left / right how many to make, and A on a reagent opens **Buy...** for what
-  you're missing. X changes the order (profit, profit for each gold, name); R3 checks prices on
+  you're missing. X changes the order (what's selling, profit, profit for each gold, name); R3 checks prices on
   the auction house, what has none first; L3 also groups by profession and hides what doesn't
   profit.
 - **Recipes worth buying**: a page of Crafting. The recipes of your professions you don't know that are for
   sale now (or that a merchant you've visited sells), with what each earns every time you make and sell the
-  item, and **how many sales pay for the recipe**, the soonest first. The ones above your skill come after,
-  and the ones that wouldn't earn anything are left out. It goes by usual prices and can't tell how fast an
-  item sells: with View's tooltip off, the line under the list says how many days its price rests on.
+  item, and **how many sales pay for the recipe**: the ones whose item is selling first, the soonest of those on top. The ones above your skill come after,
+  and the ones that wouldn't earn anything are left out. It goes by usual prices: with View's tooltip off, the line under the list says how many days its price rests on.
 - **Crates**: Waylaid Crates and Merchant's Favor, a page of Buy. Each crate with what filling
   it costs you (the crate unless you carry one, and its cheapest bundle less what you carry), the
   Favor it gives and the **gold a Favor**, the cheapest first; crates in your bags come first, and

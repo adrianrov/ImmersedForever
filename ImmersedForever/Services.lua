@@ -219,20 +219,26 @@ DayLow = function(book, k, unit)
     d[today] = Whole(low) .. ":" .. (market and Whole(market) or "") .. ":" .. (qty and Whole(qty) or "")
 end
 -- (a full scan's listings of one item: its market price and quantity)
-local agg
-function Prices.Collect(id, suffix, unit, count)
+-- (left: the time it has left, as the scan gives it; CommitDay's leftOf reads it)
+local agg, aggCount
+-- (a new scan: what one that was cut short had gathered isn't counted in)
+function Prices.StartScan() agg, aggCount = nil, 0 end
+function Prices.Collect(id, suffix, unit, count, left)
     if not (IMF.Number(id) and IMF.Number(unit) and unit > 0) then return end
-    agg = agg or {}
+    agg, aggCount = agg or {}, (aggCount or 0) + 1
     for _, k in ipairs(suffix and suffix ~= 0 and { id .. ":" .. suffix, tostring(id) } or { tostring(id) }) do
         local a = agg[k]
         if not a then a = {}; agg[k] = a end
-        a[#a + 1] = { unit, math.max(1, count or 1) }
+        a[#a + 1] = { unit, math.max(1, count or 1), left }
     end
 end
-function Prices.CommitDay()
+local Moved   -- (below, with what sold)
+-- (leftOf: a listing's time left -> the least seconds it had to go)
+function Prices.CommitDay(leftOf)
     local book = Book()
     if not (book and agg) then agg = nil return end
     local today = Today()
+    local move = Moved(book, aggCount or 0, leftOf)
     for k, list in pairs(agg) do
         table.sort(list, function(x, y) return x[1] < y[1] end)
         local total = 0
@@ -247,8 +253,160 @@ function Prices.CommitDay()
         local low = ReadDay(d[today])
         low = math.min(low or list[1][1], list[1][1])
         d[today] = Whole(low) .. ":" .. Whole(sum / have) .. ":" .. Whole(total)
+        if not k:find(":", 1, true) then move.Item(k, list, total) end
     end
-    agg = nil
+    move.Done()
+    agg, aggCount = nil, 0
+end
+
+---------------------------------------------------------------------------
+-- What sells: the game never says, so it's worked out from one full scan to
+-- the next. A buyer takes the cheapest, so what's gone from the cheap end
+-- since the last scan was most likely bought. Counted out: what could have
+-- run out of time meanwhile, and as many as were put up cheaper since (a
+-- seller taking theirs down to undercut someone). Scans over 12 hours apart
+-- say nothing: anything could have run out. By item, its random suffixes
+-- together.
+--   Prices.Sold(id, days) -> how many, at about what each, seconds watched
+--   Prices.Listed(id)     -> for sale at the last full scan, when that was;
+--                            nil without a scan
+--   Prices.Trend(link)    -> its market price over the last 3 days against
+--                            the ones before (1.2: up 20%); nil: too few days
+-- book.snap: the last scan, { at, n, items = { [id] = "total;level,..." } },
+-- a level (the cheapest few prices) "price:how many", then, when not all of
+-- them, how many had at least 30 minutes, 2 hours and 12 hours to go.
+-- book.sold[id][day] = "how many:for how much"; book.watched[day] = seconds
+---------------------------------------------------------------------------
+local LEVELS = 6
+local LEFT = { 1800, 7200, 43200 }
+local SOLD_DAYS = 14
+local function ReadLevels(s)
+    local out = {}
+    for level in ((s or ""):match(";(.*)$") or ""):gmatch("[^,]+") do
+        local v = {}
+        for n in level:gmatch("%d+") do v[#v + 1] = tonumber(n) end
+        out[#out + 1] = { unit = v[1], qty = v[2], safe = { v[3] or v[2], v[4] or v[2], v[5] or v[2] } }
+    end
+    return out
+end
+-- (was: the last scan's cheapest prices; now: how many at each price today;
+-- cheaper: how many are up under all of them; at: which of LEFT the time
+-- between the scans fits in) -> how many sold, for how much
+local function Gone(was, now, cheaper, at)
+    local qty, value = 0, 0
+    for _, l in ipairs(was) do
+        local still = now[l.unit] or 0
+        local n = math.max(0, l.qty - still - (l.qty - l.safe[at]))
+        -- (the ones put up cheaper since: the first gone are those, taken
+        -- down and put up again)
+        local again = math.min(n, cheaper)
+        n, cheaper = n - again, cheaper - again
+        qty, value = qty + n, value + n * l.unit
+        -- (some left at this price: nobody bought past it)
+        if still > 0 then break end
+    end
+    return qty, value
+end
+Moved = function(book, count, leftOf)
+    local snap, now, today = book.snap, time(), Today()
+    local gap = snap and now - snap.at
+    local at
+    if gap and gap > 0 then
+        for i = #LEFT, 1, -1 do if gap <= LEFT[i] then at = i end end
+    end
+    -- (a scan that came back much shorter: not all of it was read)
+    if at and count < (snap.n or 0) * 0.7 then at = nil end
+    local fresh = { at = now, n = count, items = {} }
+    local seen = {}
+    book.sold, book.watched = book.sold or {}, book.watched or {}
+    local function Sold(id, was, by, low)
+        local cheaper = 0
+        for unit, q in pairs(by) do if low and unit < low then cheaper = cheaper + q end end
+        local qty, value = Gone(was, by, cheaper, at)
+        if qty <= 0 then return end
+        local d = book.sold[id] or {}
+        book.sold[id] = d
+        local q0, v0 = (d[today] or ""):match("^(%d+):(%d+)$")
+        d[today] = Whole((tonumber(q0) or 0) + qty) .. ":" .. Whole((tonumber(v0) or 0) + value)
+    end
+    local move = {}
+    -- (list: one item's listings, the cheapest first)
+    function move.Item(id, list, total)
+        seen[id] = true
+        local levels, by = {}, {}
+        for _, l in ipairs(list) do
+            by[l[1]] = (by[l[1]] or 0) + l[2]
+            local level = levels[#levels]
+            if not level or level.unit ~= l[1] then
+                level = #levels < LEVELS and { unit = l[1], qty = 0, safe = { 0, 0, 0 } } or nil
+                if level then levels[#levels + 1] = level end
+            end
+            if level then
+                level.qty = level.qty + l[2]
+                local left = leftOf and leftOf(l[3]) or 0
+                for i, least in ipairs(LEFT) do
+                    if left >= least then level.safe[i] = level.safe[i] + l[2] end
+                end
+            end
+        end
+        local out = {}
+        for i, l in ipairs(levels) do
+            local all = l.safe[1] == l.qty and l.safe[2] == l.qty and l.safe[3] == l.qty
+            out[i] = Whole(l.unit) .. ":" .. Whole(l.qty) .. (all and "" or ":" .. Whole(l.safe[1]) .. ":"
+                .. Whole(l.safe[2]) .. ":" .. Whole(l.safe[3]))
+        end
+        fresh.items[id] = Whole(total) .. ";" .. table.concat(out, ",")
+        local was = at and snap.items[id] and ReadLevels(snap.items[id])
+        if was and was[1] then Sold(id, was, by, was[1].unit) end
+    end
+    function move.Done()
+        if at then
+            -- (none left at all)
+            for id, s in pairs(snap.items) do
+                if not seen[id] then Sold(id, ReadLevels(s), {}) end
+            end
+            book.watched[today] = (book.watched[today] or 0) + gap
+        end
+        book.snap = fresh
+    end
+    return move
+end
+function Prices.Sold(id, days)
+    local book = Book()
+    local qty, value, watched = 0, 0, 0
+    if not book then return 0, nil, 0 end
+    local today = Today()
+    local d = (book.sold or {})[tostring(id)] or {}
+    for day = today - (days or 7) + 1, today do
+        local q, v = (d[day] or ""):match("^(%d+):(%d+)$")
+        qty, value = qty + (tonumber(q) or 0), value + (tonumber(v) or 0)
+        watched = watched + ((book.watched or {})[day] or 0)
+    end
+    return qty, qty > 0 and math.floor(value / qty + 0.5) or nil, watched
+end
+function Prices.Listed(id)
+    local book = Book()
+    local snap = book and book.snap
+    if not snap then return nil end
+    return tonumber((snap.items[tostring(id)] or ""):match("^(%d+);")) or 0, snap.at
+end
+local function Middle(vals)
+    table.sort(vals)
+    local n = #vals
+    return n % 2 == 1 and vals[(n + 1) / 2] or (vals[n / 2] + vals[n / 2 + 1]) / 2
+end
+function Prices.Trend(link)
+    local late, before = {}, {}
+    local days = Prices.History(link, 14)
+    for i, d in ipairs(days) do
+        -- (full scans only: a lookup's lowest isn't a market price)
+        if d and d.market and d.market > 0 then
+            local list = i > #days - 3 and late or before
+            list[#list + 1] = d.market
+        end
+    end
+    if #late < 2 or #before < 3 then return nil end
+    return Middle(late) / Middle(before)
 end
 function Prices.Usual(link)
     local book = Book()
@@ -320,6 +478,12 @@ IMF.OnLogin(function()
         for day in pairs(d) do if day < oldest then d[day] = nil else any = true end end
         if not any then book.days[k] = nil end
     end
+    oldest = oldest + HISTORY_DAYS - SOLD_DAYS
+    for id, d in pairs(book.sold or {}) do
+        for day in pairs(d) do if day < oldest then d[day] = nil end end
+        if next(d) == nil then book.sold[id] = nil end
+    end
+    for day in pairs(book.watched or {}) do if day < oldest then book.watched[day] = nil end end
 end)
 
 IMF.Provide("prices", "own", {

@@ -240,6 +240,10 @@ T.WorthHere = function(it) return WorthHere(it) end
 local function WhyHere(it)
     if it.section == 2 then return "No price known for it yet." end
     if it.section == 1 then
+        local t = it.market
+        if t and t.why then
+            return (t.rank == 1 and "Worth more here, but " .. t.why:sub(1, 1):lower() .. t.why:sub(2) or t.why) .. "."
+        end
         if it.verdict == "auction" then return "Worth selling here: " .. (it.why or "worth more than at a vendor") .. "." end
         if select(2, Known(it)) == "sales" then return "Worth selling here: you sold it for more than a vendor pays." end
         return "Worth selling here: it usually goes for more than a vendor pays."
@@ -461,18 +465,51 @@ end
 -- The list
 ---------------------------------------------------------------------------
 local current = {}   -- (the items last listed)
+-- What each is doing on the market and what all you carry goes for, read
+-- once as Sell opens and again after a full scan: landing on an item looks
+-- its price up, and the list shouldn't reorder itself under you for that.
+local places, placesAt = {}, nil
+local function Place(it)
+    local _, scan = IMF.Prices.Count()
+    if placesAt ~= (scan or 0) then places, placesAt = {}, scan or 0 end
+    local p = places[it.key]
+    if not p then
+        local price = Known(it) or it.ahEach
+        p = { market = SG.Trends.Of(it.id, price), each = IMF.Number(price) and price or 0 }
+        places[it.key] = p
+    end
+    it.market, it.worth = p.market, p.each * it.total
+end
+-- (what sells first, then what earns most)
+local function Before(a, b)
+    if a.market.rank ~= b.market.rank then return a.market.rank > b.market.rank end
+    if a.worth ~= b.worth then return a.worth > b.worth end
+    if a.name ~= b.name then return (a.name or "") < (b.name or "") end
+    return a.key < b.key
+end
 function T.Rows()
     local items = Items()
     current = items
     local by = { {}, {}, {} }
-    for _, it in ipairs(items) do table.insert(by[it.section], it) end
+    local quiet = {}
+    for _, it in ipairs(items) do
+        Place(it)
+        table.insert(it.section == 1 and it.market.rank == 1 and quiet or by[it.section], it)
+    end
+    local groups = { { 1, by[1], SECTIONS[1], SG.Trends.Hint() }, { 1, quiet, "Worth more here, but not trading lately" },
+        { 2, by[2], SECTIONS[2] }, { 3, by[3], SECTIONS[3] } }
     local rows = {}
-    for n, group in ipairs(by) do
+    for _, g in ipairs(groups) do
+        local n, group = g[1], g[2]
         if #group > 0 then
-            rows[#rows + 1] = { kind = "header", text = SECTIONS[n] .. ("  |cffaaaaaa(%d)|r"):format(#group) }
+            table.sort(group, Before)
+            rows[#rows + 1] = { kind = "header", text = g[3] .. ("  |cffaaaaaa(%d)|r"):format(#group), right = g[4] }
             for _, it in ipairs(group) do
                 local sale = sales[it.key]
                 local unit = sale and sale.unit
+                local listed = sale and sale.searchedAt and (Lowest(sale) and ("lowest " .. SG.Money((Lowest(sale)))) or "none listed")
+                    or (n == 2 and "no price yet" or nil)
+                local tag = SG.Trends.Tag(it.market)
                 if not unit then
                     unit = SG.History and SG.History.Price(it.id) or SG.AuctionPrice(it.link)
                 end
@@ -481,8 +518,7 @@ function T.Rows()
                     text = it.name .. (it.total > 1 and (" |cffaaaaaax" .. it.total .. "|r") or ""),
                     right = unit and ((unit < MinEach(it, sale and Qty(it, sale) or it.total) and "|cffff6650" or "")
                         .. SG.Money(unit) .. "|r") or "?",
-                    sub = sale and sale.searchedAt and (Lowest(sale) and ("lowest " .. SG.Money((Lowest(sale)))) or "none listed")
-                        or (n == 2 and "no price yet" or nil),
+                    sub = tag and listed and (tag .. "  ·  " .. listed) or tag or listed,
                 }
             end
         end
@@ -973,7 +1009,10 @@ function T.Act(row, action, repeats)
     end
 end
 
-function T.Shown() wipe(sales) end
+function T.Shown()
+    wipe(sales)
+    placesAt = nil
+end
 
 local function Ago(sec)
     if sec < 3600 then return math.max(1, math.floor(sec / 60)) .. " min" end
