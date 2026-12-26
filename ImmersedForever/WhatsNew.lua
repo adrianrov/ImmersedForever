@@ -18,6 +18,8 @@ N.entries = {
             "The budget fits on its line, and the scan button says when it can go again. Long names are cut short instead of running into the talent buttons." },
         { "Signet: buttons in one order",
             "Along the bottom of every page: A, B, X, Y, then the triggers, the sticks, View and the D-pad. L2 / R2 share one button, and so do left / right." },
+        { "Signet: recipes have their names",
+            "Some recipes worth buying showed a number and no icon. The list fills in now as the game loads them." },
     } },
     { version = "1.23.0", notes = {
         { "Satchel: bank bags, search, folding",
