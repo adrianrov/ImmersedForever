@@ -4,6 +4,7 @@ From 1.0.0 the whole suite (the core and every component) has one version and on
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
 ## Unreleased
+- **Signet: consumables picked for your class and spec.** A rogue was offered Lesser Mageblood Elixir as the Best deal. The game loads what an elixir does a moment after the elixir itself, and Signet read some too early and never looked again; it also didn't understand wording like "spell damage by up to 15". Now it waits for the text, reads Forever's own elixirs, and knows what each talent tree wants from a consumable: healing for a holy priest but not a shadow one, fire damage for a fire mage, no mana for a feral druid, armor for tanks, a sharpening stone only if your weapon has an edge. With **Pawn**, your scale still sets how much each of those stats is worth. **Top pick** and **Best deal** only go to what suits you, or to health, mana and explosives by level. Anything Signet can't weigh is listed last without a pick.
 - **Satchel: the bank window no longer looks switched off.** The game panel's own pale ground was laid over the vault's stone and greyed everything out, the focused row turned a flat pale grey, and the slot frames dimmed the icons. The stone is darker now, the focused row is a gold band again, and the icons sit on their frames at full colour. **Groups fold with the game's plus and minus buttons**, as in Signet.
 
 ## 1.23.0

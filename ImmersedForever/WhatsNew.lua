@@ -12,6 +12,8 @@ IMF.WhatsNew = N
 
 N.entries = {
     { version = "Unreleased", notes = {
+        { "Signet: consumables for your spec",
+            "No more mana elixirs for a rogue. Each talent tree has its own needs, and Top pick and Best deal only go to what suits you. L3 still shows the rest." },
         { "Satchel: bank window at full colour",
             "It looked greyed out, as if switched off. The stone is darker, the focused row gold, the icons bright, and groups fold with the game's plus and minus." },
     } },

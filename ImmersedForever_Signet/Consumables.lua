@@ -3,13 +3,12 @@
 -- own auction categories (its Consumables and their kinds; read, never
 -- changed).
 -- Each kind a group (folding like Upgrades' slots). What an item does is
--- read off its tooltip ("Increases Agility by 25", "+12 Stamina and
--- Spirit", "Restores 1200 mana") and weighed with the stats the profile
--- shopped for values (Pawn's scale when one is chosen, as on Upgrades; else
--- the class and talent tree's weights): what suits it first, the strongest
--- of those first; what does nothing for it (Agility for a mage, mana for a
--- warrior) is left out (L3: show it anyway). What gives no stats (health
--- potions, bandages) goes by level, as before.
+-- read off its tooltip and weighed with what the class and talent tree
+-- shopped for need (Needs.lua; with Pawn's values when a scale is chosen, as
+-- on Upgrades): what suits it first, the strongest of those first; what does
+-- nothing for it (Agility for a mage, mana for a rogue) is left out (L3:
+-- show it anyway). Health potions, bandages and the like go by level. What
+-- gives nothing Signet can weigh is listed last and never recommended.
 --   Top pick   what suits you best (the strongest you can use)
 --   Best deal  the most of it for the gold among the strong ones
 -- Left / right the quantity to buy; A opens the confirm window (a
@@ -73,68 +72,26 @@ end
 ---------------------------------------------------------------------------
 -- What it does: read off the tooltip, cached by item
 ---------------------------------------------------------------------------
-local STATS = {
-    strength = "str", agility = "agi", stamina = "sta", intellect = "int", spirit = "spi",
-    armor = "armor", ["attack power"] = "ap", ["ranged attack power"] = "rap",
-    ["spell power"] = "sp", ["spell damage"] = "sp", ["healing"] = "heal",
-    ["critical strike"] = "sec", ["hit"] = "sec", ["haste"] = "sec",
-}
+local N = SG.Needs
 local effects = {}
--- { stats = { agi = 25 }, mana = true, health = true } (nil while loading)
+-- (nil while its text loads: read again on the next draw, never kept)
 local function Effect(itemID)
-    if effects[itemID] then return effects[itemID] end
-    local lines = IMF.Items.TipLines and IMF.Items.TipLines(itemID)
-    if not lines then return nil end
-    local e = { stats = {} }
-    local function add(word, n)
-        word = word:lower():gsub("^%s+", ""):gsub("%s+$", ""):gsub("^your ", "")
-        word = word:gsub(" rating$", "")
-        local key = STATS[word]
-        n = tonumber(n)
-        if key and n then e.stats[key] = math.max(e.stats[key] or 0, n) end
-    end
-    for i = 2, #lines do
-        local l = lines[i]:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
-        local low = l:lower()
-        -- (requirements, flavour text and the like: not what it does)
-        if not low:find("^requires") then
-            -- "Increases your Agility by 25", "increases Strength and Stamina by 10"
-            for what, n in low:gmatch("increases? ([%a ]-) by (%d+)") do
-                local a, b = what:match("^(.-) and (.-)$")
-                if a then add(a, n) add(b, n) else add(what, n) end
-            end
-            -- "+25 Agility", "gain 12 Stamina and Spirit for 15 min"
-            for n, what in low:gmatch("(%d+) ([%a ]+)") do
-                what = what:gsub(" for .*$", ""):gsub(" until .*$", ""):gsub(" while .*$", ""):gsub(" to .*$", "")
-                local a, b = what:match("^(.-) and (.-)$")
-                if a then add(a, n) add(b, n) else add(what, n) end
-            end
-            local mp5 = low:match("(%d+) mana every 5 sec") or low:match("(%d+) mana per 5")
-            if mp5 then e.stats.mp5 = tonumber(mp5) end
-            if low:find("restores? [%d%s%-to]*mana") or low:find("%d+ mana over") then e.mana = true end
-            if low:find("restores? [%d%s%-to]*health") or low:find("%d+ health over") then e.health = true end
-        end
-    end
-    effects[itemID] = e
-    return e
+    if not effects[itemID] then effects[itemID] = N.Read(IMF.Items.TipLines(itemID)) end
+    return effects[itemID]
 end
 T.Effect = Effect
 
--- How much it does for the profile: a number (0: nothing), or nil for
--- what gives no stats (judged by level instead)
-local function Fit(e, weights, mana)
-    if not e then return nil end
-    local total, any = 0, false
-    for k, v in pairs(e.stats) do
-        any = true
-        total = total + v * (weights[k] or 0)
-    end
-    if any then return total end
-    -- (mana alone, for a class without it: nothing)
-    if e.mana and not e.health and not mana then return 0 end
-    return nil
+-- (drawn again while some are still to be read, for a few seconds at most)
+local RETRIES = 12
+local tries, retrying = 0, false
+local function ReadAgain()
+    if retrying or tries >= RETRIES or not (C_Timer and C_Timer.After) then return end
+    retrying, tries = true, tries + 1
+    C_Timer.After(0.5, function()
+        retrying = false
+        if P.Current() == T then P.Render() end
+    end)
 end
-T.Fit = Fit
 
 ---------------------------------------------------------------------------
 -- Searching: one browse a kind, queued
@@ -158,6 +115,7 @@ function T.Scan()
     M.Clear("browse", TAG)
     local level = Level()
     scan = { kinds = Kinds(), at = GetTime(), level = level }
+    tries = 0
     local F = Enum.AuctionHouseFilter or {}
     local filters = {}
     for _, q in ipairs({ "CommonQuality", "UncommonQuality", "RareQuality", "EpicQuality" }) do
@@ -188,6 +146,10 @@ local function QualityColor(q)
     return { 1, 1, 1 }
 end
 
+-- (the order they're listed in; only the first two are ever recommended)
+local RANK = { suits = 4, basic = 3, other = 2, none = 0 }
+RANK[""] = 1   -- (not read yet)
+
 -- A kind's items, what suits the profile first: { itemID, key, name,
 -- level, unit, available, commodity, icon, quality, link, fit }; and how
 -- many were left out as doing nothing for it
@@ -195,45 +157,46 @@ local function Items(kind)
     local out, waiting, skipped = {}, false, 0
     local pr = Profile()
     local who = pr and pr.profile or IMF.Items.Me()
-    local weights = IMF.Items.Weights and IMF.Items.Weights(who) or {}
-    local mana = not IMF.Items.UsesMana or IMF.Items.UsesMana(who)
+    local needs = N.For(who)
     local all = IMF.DB("signet").consumablesAll
     for _, r in ipairs(kind.results or {}) do
         local id = r.key and r.key.itemID
         local d = id and ItemData(id)
         if not d then
             waiting = waiting or id ~= nil
+            if id then ReadAgain() end
         elseif d.level <= (scan and scan.level or Level()) then
-            local fit = Fit(Effect(id), weights, mana)
-            if fit == 0 and not all then
+            local how, fit = N.Fit(Effect(id), who, needs)
+            if not how then ReadAgain() end
+            if how == "none" and not all then
                 skipped = skipped + 1
             else
                 local info = KeyInfo(r.key)
                 out[#out + 1] = { itemID = id, key = r.key, name = d.name, level = d.level, unit = r.price,
                     available = r.quantity, commodity = info and info.isCommodity, icon = d.icon, quality = d.quality,
-                    link = d.link, stack = d.stack, fit = fit }
+                    link = d.link, stack = d.stack, how = how, fit = fit or 0 }
             end
         end
     end
     table.sort(out, function(a, b)
-        -- (what suits you first, the most first; then by level)
-        local fa, fb = a.fit or -1, b.fit or -1
-        if (fa > 0) ~= (fb > 0) then return fa > 0 end
-        if fa > 0 and math.abs(fa - fb) > 1e-6 then return fa > fb end
+        -- (what suits you first, the most first; then health, mana and the
+        -- like by level; then what gives nothing Signet can weigh)
+        local ra, rb = RANK[a.how or ""] or 0, RANK[b.how or ""] or 0
+        if ra ~= rb then return ra > rb end
+        if math.abs(a.fit - b.fit) > 1e-6 then return a.fit > b.fit end
         if a.level ~= b.level then return a.level > b.level end
         return (a.unit or 0) < (b.unit or 0)
     end)
     local top = out[1]
-    if top then
+    if top and (top.how == "suits" or top.how == "basic") then
         top.top = true
         local deal, dealValue
         for _, c in ipairs(out) do
-            local strong
-            if (top.fit or 0) > 0 then strong = (c.fit or 0) >= top.fit * 0.75
-            else strong = (c.fit or 0) <= 0 and c.level >= top.level - 5 end
+            local strong = c.how == top.how
+                and (c.how == "suits" and c.fit >= top.fit * 0.75 or c.how == "basic" and c.level >= top.level - 5)
             if strong and (c.unit or 0) > 0 then
                 -- (the most it does for each copper; level stands in for what gives no stats)
-                local value = ((top.fit or 0) > 0 and c.fit or 1) / c.unit
+                local value = (c.how == "suits" and c.fit or 1) / c.unit
                 if not dealValue or value > dealValue then deal, dealValue = c, value end
             end
         end
