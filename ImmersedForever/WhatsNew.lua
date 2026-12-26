@@ -12,6 +12,8 @@ IMF.WhatsNew = N
 
 N.entries = {
     { version = "Unreleased", notes = {
+        { "Lens: reminders for your own buffs",
+            "A glowing diamond beside your player frame while an aspect, armor, shield, blessing... is missing, with the button it's on. Hunters get one for Hunter's Mark on the target too. Each is a switch: Lens > Buff reminders." },
         { "Signet: four tabs instead of seven",
             "Buy, Sell, Auctions, Crafting. Upgrades, Consumables and Waylaid Crates open from Buy's first page: A opens one, B steps back." },
         { "Signet: a shopping list",

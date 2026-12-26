@@ -21,6 +21,7 @@ function IMF.Lens.Options(root, rootLayout)
     Checkbox(root, "tracker", "showBar", "Cooldown manager bar",
         "Off: no cooldown bar on screen, ours or the game's. The spell tracker's alerts still show while it's on.")
     Checkbox(root, "notices", "enabled", "Buff and debuff notices", "A card left of your character for each one you gain.")
+    Checkbox(root, "reminders", "enabled", "Buff reminders", "A glowing diamond beside your player frame while a buff of your own is missing.")
     Checkbox(root, "party", "enabled", "Party frames", "Your party in the player frame's look, top left.")
     Checkbox(root, "banners", "enabled", "Banners and notices", "Zone, level up, quest progress and more, in the quest arrow's place.")
     Checkbox(root, "timers", "enabled", "Timer bars", "Breath, fatigue and feign death in the banners' look.")
@@ -101,6 +102,20 @@ function IMF.Lens.Options(root, rootLayout)
     Slider(cat, "notices", "titleSize", "Title size", 11, 24, 1)
     Slider(cat, "notices", "textSize", "Text size", 9, 18, 1)
     Position(cat, layout, "notices")
+
+    -- Buff reminders (your class's own)
+    cat, layout = Page(root, "Buff reminders")
+    Header(layout, "A glowing diamond while one of these is missing, until it's on. Never while mounted, flying or dead. /imf reminders tells what they see.")
+    for _, g in ipairs(IMF.Reminders.Mine()) do
+        Checkbox(cat, "reminders", g.key, g.name, "Only once you've learned it.")
+        if g.target then
+            Checkbox(cat, "reminders", "markElite", "Hunter's Mark: elites and bosses only")
+        end
+    end
+    Checkbox(cat, "reminders", "resting", "Also in inns and cities")
+    Checkbox(cat, "reminders", "showButton", "Show the button it's on", "When the spell is on the gamepad bar's page you're on.")
+    Checkbox(cat, "reminders", "dock", "Beside the player frame", "Off, or moved in Edit layout: it stays where you put it.")
+    Position(cat, layout, "reminders")
 
     -- Party frames
     cat, layout = Page(root, "Party frames")

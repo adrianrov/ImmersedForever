@@ -890,6 +890,30 @@ local function Place(s)
     B.docked = docked and true or false
 end
 
+-- The buttons a spell of yours is under (glyph keys: "LT", "PAD1"), the first
+-- found from the main set to L2 + R2's, on the page up now; nil when it's on none.
+-- match(spellID): is it the one
+local SPOTS = { { "topBar" }, { "leftBar", "LT" }, { "rightBar", "RT" }, { "bottomBar", "LT", "RT" } }
+function B.ButtonOf(match)
+    local pu = PageUnit()
+    local bars = pu and pu.actionBars
+    if type(bars) ~= "table" then return nil end
+    for _, spot in ipairs(SPOTS) do
+        for i = 1, 8 do
+            local native = Native(bars[spot[1]], i)
+            local action = native and native.action
+            if Number(action) then
+                local ok, kind, id = pcall(GetActionInfo, action)
+                if ok and kind == "spell" and Number(id) and match(id) then
+                    local keys = { spot[2], spot[3] }
+                    keys[#keys + 1] = i <= 4 and DPAD_KEYS[i] or FACE_KEYS[i - 4]
+                    return keys
+                end
+            end
+        end
+    end
+end
+
 ---------------------------------------------------------------------------
 -- The other sets, small, over the bar (an option): what L2, L2 + R2 and R2
 -- hold, as the game's own bar shows them round its main set; the one up lit

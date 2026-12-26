@@ -33,6 +33,7 @@ globals = {
 -- have is a typo; add one here only once it's checked against the client.
 read_globals = {
     table = { fields = { "unpack", "wipe" } },
+    "GetActionInfo", "C_SpellBook", "C_Secrets", "UnitInVehicle",
     "GetPetActionInfo", "GetPetActionSlotUsable", "GetPetActionCooldown", "SecureHandlerSetFrameRef",
     "GetWeaponEnchantInfo", "IsFishingLoot", "IsMounted", "GetBindingKey",
     "ATTACHMENTS_MAX_RECEIVE", "AbbreviateLargeNumbers", "AuraContainerSortDirection",
