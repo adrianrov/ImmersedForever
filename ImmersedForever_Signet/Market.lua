@@ -303,7 +303,8 @@ for _, e in ipairs({ "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "AUCTION_HOUS
     "AUCTION_HOUSE_BROWSE_RESULTS_ADDED", "AUCTION_HOUSE_BROWSE_FAILURE", "ITEM_SEARCH_RESULTS_UPDATED",
     "COMMODITY_SEARCH_RESULTS_UPDATED", "AUCTION_HOUSE_THROTTLED_SYSTEM_READY", "AUCTION_HOUSE_PURCHASE_COMPLETED",
     "AUCTION_HOUSE_SHOW_ERROR", "AUCTION_HOUSE_AUCTION_CREATED", "AUCTION_HOUSE_POST_ERROR",
-    "AUCTION_HOUSE_POST_WARNING", "OWNED_AUCTIONS_UPDATED", "AUCTION_CANCELED" }) do
+    "AUCTION_HOUSE_POST_WARNING", "OWNED_AUCTIONS_UPDATED", "AUCTION_CANCELED",
+    "AUCTION_MULTISELL_START", "AUCTION_MULTISELL_UPDATE", "AUCTION_MULTISELL_FAILURE" }) do
     pcall(ev.RegisterEvent, ev, e)
 end
 local listeners = {}
@@ -471,7 +472,7 @@ fullEv:SetScript("OnEvent", function(_, event)
     reader:Show()
 end)
 
-ev:SetScript("OnEvent", function(_, event, arg)
+ev:SetScript("OnEvent", function(_, event, arg, arg2)
     if event ~= "AUCTION_HOUSE_THROTTLED_SYSTEM_READY" then
         Note(event .. (current and (" (ours: " .. current.kind .. (current.interrupted and ", interrupted" or "") .. ")") or ""))
     end
@@ -510,5 +511,5 @@ ev:SetScript("OnEvent", function(_, event, arg)
             ReadOwned(job)
         end
     end
-    for _, fn in ipairs(listeners) do pcall(fn, event, arg) end
+    for _, fn in ipairs(listeners) do pcall(fn, event, arg, arg2) end
 end)
