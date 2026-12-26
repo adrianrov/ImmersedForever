@@ -394,6 +394,9 @@ function IMF.Lens.Options(root, rootLayout)
     Checkbox(cat, "bar", "glyphs", "Button glyphs")
     Checkbox(cat, "bar", "cooldownText", "Cooldown time on the icons")
     Checkbox(cat, "bar", "classActions", "Class actions (L1 + L2, R1 + R2)")
+    Dropdown(cat, "bar", "petMenu", "Your pet's commands and abilities", { { "bar", "On the bar, a button each" },
+        { "wheel", "On the game's wheel" } },
+        "L1 + L2 opens your pet's commands, R1 + R2 its abilities (hunters and warlocks). On the bar, the D-pad and face buttons run them; the right stick picks too.")
     Header(layout, "Glyph style: at the top of the main Immersed Forever page")
     Position(cat, layout, "bar")
 
