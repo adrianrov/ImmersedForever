@@ -58,7 +58,7 @@ read_globals = {
     "GetRaidTargetIndex", "GetReadyCheckStatus", "GetRealZoneText", "GetRealmName",
     "GetRepairAllCost", "GetSkillLineInfo", "GetSpecialization", "GetSpecializationInfo", "GetSpellInfo",
     "GetSubZoneText", "GetTalentTabInfo", "GetTaxiMapID", "GetTime", "GetXPExhaustion",
-    "GetZonePVPInfo", "GetZoneText", "HideUIPanel", "INTERRUPTED", "ITEM_MIN_LEVEL", "ITEM_QUALITY_COLORS",
+    "GetZonePVPInfo", "GetZoneText", "HideUIPanel", "INTERRUPTED", "ITEM_MIN_LEVEL", "ITEM_QUALITY_COLORS", "ITEM_SPELL_KNOWN",
     "InCombatLockdown", "InboxFrame", "IsActionInRange", "IsAutoRepeatAction", "IsCurrentAction",
     "IsInGuild", "IsInInstance", "IsInRaid", "IsKeyDown", "IsModifierKeyDown", "IsPlayerSpell",
     "IsResting", "IsUsableAction", "IsXPUserDisabled", "ItemLocation", "MailFrame",

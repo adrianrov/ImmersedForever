@@ -12,6 +12,12 @@ IMF.WhatsNew = N
 
 N.entries = {
     { version = "Unreleased", notes = {
+        { "Signet: four tabs instead of seven",
+            "Buy, Sell, Auctions, Crafting. Upgrades, Consumables and Waylaid Crates open from Buy's first page: A opens one, B steps back." },
+        { "Signet: a shopping list",
+            "Y in a Buy window adds what you're looking at, and a recipe on Crafting adds all it's missing. It counts what you carry, then Buy it all goes through the rest one after another." },
+        { "Signet: recipes worth buying",
+            "On Crafting: recipes for sale that you don't know, and how many sales it takes for each to pay for itself." },
         { "Lens: pick the quests' order",
             "The sidebar's other quests go nearest first, with their yards, and a line over them says so. Or by level, by progress, by zone, or the game's order: Lens > Sidebar." },
         { "Lens: an icon and level on every quest",

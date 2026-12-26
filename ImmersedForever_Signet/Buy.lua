@@ -325,7 +325,10 @@ end
 
 local function SearchRows()
     local s = S()
-    local rows = { { kind = "header", text = "Search" } }
+    -- (the other ways to shop first, each a page of this tab)
+    local rows = { { kind = "header", text = "Shop" } }
+    for _, r in ipairs(P.PageRows(T)) do rows[#rows + 1] = r end
+    rows[#rows + 1] = { kind = "header", text = "Search" }
     rows[#rows + 1] = { kind = "option", id = "name", text = "Search by name",
         right = ("%s Type a name"):format(Glyph("PAD3")), act = "type" }
     if AH and AH.SearchForFavorites and (not AH.FavoritesAreAvailable or AH.FavoritesAreAvailable() ~= false) then
@@ -437,12 +440,12 @@ end
 local TIME_LEFT = { [0] = "< 30 min", "30 min - 2 h", "2 - 12 h", "12 - 48 h" }
 
 -- (a commodity: how many, and what that many costs at the cheapest prices)
-local function Available(it)
+function T.Available(it)
     local n = 0
     for _, r in ipairs(it.results or {}) do if not r.mine then n = n + (r.quantity or 0) end end
     return n
 end
-local function Cost(it, qty)
+function T.Cost(it, qty)
     local left, total = qty, 0
     local list = {}
     for _, r in ipairs(it.results or {}) do if not r.mine and r.unit then list[#list + 1] = r end end
@@ -456,6 +459,7 @@ local function Cost(it, qty)
     if left > 0 then return nil end
     return total
 end
+local Available, Cost = T.Available, T.Cost
 local function Qty(it)
     local have = Available(it)
     return math.max(1, math.min(qtyOf[it.itemID] or 1, math.max(1, have)))
@@ -768,6 +772,7 @@ local function Buyout(l)
     end
     local o = { icon = it.icon, name = name, color = QualityColor(it.quality), okText = "Buy", ready = false,
         lines = lines(nil), wait = "Checking it's still for sale..." }
+    if SG.List then SG.List.Offer(o, it, 1) end
     local why = CantPay(l.buyout)
     if why then
         o.okText, o.wait = false, why
@@ -783,7 +788,11 @@ local function Buyout(l)
             local ok = pcall(AH.PlaceBid, l.auctionID, price)
             if not ok then return P.Banner("fail", "Not bought: the auction house didn't take the order. Try again.") end
             P.Banner("info", ("Buying %s for %s..."):format(name, SG.Money(price)))
-            M.Watch({ name = name, onDone = Watched(name, "buy") })
+            local watched = Watched(name, "buy")
+            M.Watch({ name = name, onDone = function(bought, no)
+                if bought and SG.List then SG.List.Bought(it.itemID, l.quantity or 1) end
+                watched(bought, no)
+            end })
         end
         P.ConfirmUpdate({ ready = cant == nil, okText = cant == nil and "Buy" or false, lines = lines(price), wait = cant,
             warn = changed and ("The buyout changed since the search: %s, now %s."):format(SG.Money(l.buyout), SG.Money(price)) or nil })
@@ -1032,7 +1041,7 @@ function T.Legend()
             H({ "PAD4" }, "Budget", "Y"), H({ "PADLTRIGGER" }, "Page", "groupPrev"), H({ "PADRTRIGGER" }, "Page", "groupNext"),
             H({ "PADBACK" }, "Tooltip", "BACK"), H({ "PADRSTICK" }, "Search again", "R3"), H({ "PAD2" }, "Back", "B") }
     end
-    local list = { H({ "PAD1" }, row and row.act == "type" and "Type" or "Search", "A") }
+    local list = { H({ "PAD1" }, row and (row.page and "Open" or row.act == "type" and "Type") or "Search", "A") }
     if row and row.act == "category" and row.subs then
         list[#list + 1] = row.opened and H({ "PADDLEFT" }, "Close", "left") or H({ "PADDRIGHT" }, "Open", "right")
     end

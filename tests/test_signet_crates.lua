@@ -36,10 +36,11 @@ local function Entry(label)
 end
 local function Plain(s) return (s:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 
-T.test("Crates: a tab after Crafting", function()
-    local names = {}
-    for i = 1, P.TabCount() do P.SetTab(i); names[#names + 1] = P.Current().name end
-    T.ok(table.concat(names, ","):find("Crafting,Crates", 1, true), "order: " .. table.concat(names, ","))
+T.test("Crates: a page of Buy", function()
+    P.Go(K)
+    T.eq(P.Current(), K, "open")
+    T.ok(P.LeavePage(), "B leaves it")
+    T.eq(P.Current().name, "Buy", "back on Buy")
 end)
 
 T.test("Crates: 30 crates, crafted ones give twice the Favor", function()
@@ -152,7 +153,7 @@ T.test("Crates: left / right how many, Buy all buys the crate then the bundle", 
         got[2].onBought()
         for _, fn in ipairs(W.timers) do pcall(fn) end
         W.timers = {}
-        T.eq(K.Chain(), nil, "done")
+        T.eq(SG.Orders.Chain(), nil, "done")
         K.Dirty()
         T.eq(Entry("Apprentice Ore").best.short, 0, "what's in the mail counts")
     end)
