@@ -19,8 +19,8 @@
 -- your bags and from the auction house's answers (kept for every character).
 local IMF = ImmersedForever
 local SG = IMF.Signet
-local M, P = SG.Market, SG.Panel
-local T = { name = "Crates", budget = false, chips = false, tipKey = "cratesTooltip",
+local M, P, Or = SG.Market, SG.Panel, SG.Orders
+local T = { name = "Crates", title = "Waylaid Crates", under = "Buy", budget = false, chips = false, tipKey = "cratesTooltip",
     keys = { left = true, right = true } }
 SG.Crates = T
 
@@ -384,58 +384,14 @@ end
 -- Buying: a bundle's missing part, or the crate and its cheapest bundle
 -- one after another (each through Buy...'s confirm window)
 ---------------------------------------------------------------------------
-local chain = nil
-local function Commodity(id, info)
-    local AH = C_AuctionHouse
-    if AH and AH.GetItemCommodityStatus then
-        local ok, st = pcall(AH.GetItemCommodityStatus, id)
-        local E = Enum and Enum.ItemCommodityStatus
-        if ok and E and st == E.Commodity then return true end
-        if ok and E and st == E.Item then return false end
+-- (an order that counts as yours once bought: it's in the mail)
+local function Order(o)
+    o.bought = function(got)
+        mailed[o.id] = (mailed[o.id] or 0) + got
+        Dirty()
     end
-    return not info or (info.stack or 1) > 1
+    return o
 end
-local function ItemKey(id)
-    if C_AuctionHouse and C_AuctionHouse.MakeItemKey then
-        local ok, k = pcall(C_AuctionHouse.MakeItemKey, id)
-        if ok and type(k) == "table" and rawget(k, "itemID") then return k end
-    end
-    return { itemID = id, itemLevel = 0, itemSuffix = 0, battlePetSpeciesID = 0 }
-end
-
--- (one purchase: { id, qty, each, name, why }; done() when it's bought)
-local function Order(o, done)
-    local info = Info(o.id)
-    local commodity = Commodity(o.id, info)
-    SG.Consumables.OpenBuy({ itemID = o.id, key = ItemKey(o.id), name = info and info.name or o.name,
-        icon = info and info.icon, quality = info and info.quality, link = info and info.link, commodity = commodity,
-        unit = o.each, available = commodity and o.qty or 1, qty = commodity and o.qty or 1, qtyHint = o.why,
-        onBought = function()
-            mailed[o.id] = (mailed[o.id] or 0) + (commodity and o.qty or 1)
-            Dirty()
-            if done then done(commodity and o.qty or 1) end
-        end })
-    return commodity
-end
-
-local function RunChain()
-    local ch = chain
-    if not ch then return end
-    local o = ch.steps[ch.at]
-    if not o then
-        chain = nil
-        return P.Banner("ok", ch.doneText or "All bought: it's in your mailbox.", 6)
-    end
-    local function nextStep(got)
-        if chain ~= ch then return end
-        o.qty = o.qty - (got or o.qty)
-        if o.qty <= 0 then ch.at = ch.at + 1 end
-        -- (the auction house answers one purchase at a time)
-        C_Timer.After(0.5, RunChain)
-    end
-    Order(o, nextStep)
-end
-function T.Chain() return chain end
 
 -- What filling the crate(s) takes: the purchases, or nil and why not
 local function Steps(entries)
@@ -446,7 +402,7 @@ local function Steps(entries)
             if not (IDs()[c.label] and e.crateEach) then
                 return nil, c.label .. ": the crate has no price yet. R3 checks prices."
             end
-            steps[#steps + 1] = { id = IDs()[c.label], qty = e.needCrates, each = e.crateEach, name = c.name,
+            steps[#steps + 1] = Order { id = IDs()[c.label], qty = e.needCrates, each = e.crateEach, name = c.name,
                 why = ("crates to fill: %d"):format(e.n) }
             total = total + e.crateEach * e.needCrates
         end
@@ -456,7 +412,7 @@ local function Steps(entries)
             if b.from == "merchant" then
                 return nil, ("A merchant sells %s for %s: buy it there."):format(b.b.name, SG.Money(b.each))
             end
-            steps[#steps + 1] = { id = b.b.id, qty = b.short, each = b.each, name = b.b.name,
+            steps[#steps + 1] = Order { id = b.b.id, qty = b.short, each = b.each, name = b.b.name,
                 why = ("what's missing to fill %d"):format(e.n) }
             total = total + b.each * b.short
         end
@@ -472,8 +428,7 @@ local function BuyAll(entries, what)
     if #steps == 0 then
         return P.Banner("info", "You have all it takes: right-click the crate and add the bundle.")
     end
-    chain = { steps = steps, at = 1, doneText = ("All bought for %s: it's in your mailbox."):format(what) }
-    RunChain()
+    Or.Run(steps, ("All bought for %s: it's in your mailbox."):format(what))
 end
 T.BuyAll = BuyAll
 
@@ -484,8 +439,7 @@ local function BuyBundle(e, o)
         return P.Banner("info", ("A merchant sells %s for %s: cheaper than here."):format(o.b.name, SG.Money(o.each)))
     end
     if not o.each then return P.Banner("warn", ("%s has no price yet: R3 checks prices."):format(o.b.name)) end
-    chain = nil
-    Order({ id = o.b.id, qty = o.short, each = o.each, name = o.b.name,
+    Or.Buy(Order { id = o.b.id, qty = o.short, each = o.each, name = o.b.name,
         why = ("what's missing to fill %d"):format(e.n) })
 end
 
@@ -724,7 +678,7 @@ function T.Check()
     end)
     for _, id in ipairs(want) do
         local info = Info(id)
-        M.Ask({ kind = "search", tag = TAG, key = ItemKey(id), commodity = Commodity(id, info), cap = 20 }, one)
+        M.Ask({ kind = "search", tag = TAG, key = Or.ItemKey(id), commodity = Or.Commodity(id, info), cap = 20 }, one)
     end
     P.Banner("info", ("Checking the crates and %d materials..."):format(#want), 4)
 end
@@ -792,12 +746,17 @@ function T.Act(row, action)
 end
 
 function T.Shown() Dirty() end
+function T.Blurb()
+    local best = T.BestBuy()
+    return best and ("Merchant's Favor from %s each"):format(Money(best.perFavor)) or "Merchant's Favor"
+end
 
 function T.Busy()
     if check and check.left > 0 then return ("Checking prices: %d to go..."):format(check.left) end
 end
 
 function T.Status()
+    local chain = Or.Chain()
     if chain then return ("Buying: step %d of %d"):format(chain.at, #chain.steps) end
     if not (check and check.at) then
         local best = T.BestBuy()
@@ -844,7 +803,7 @@ ev:SetScript("OnEvent", function(_, event)
         -- (what you bought last time is in your bags or mailbox by now)
         for k in pairs(mailed) do mailed[k] = nil end
     elseif event == "AUCTION_HOUSE_CLOSED" then
-        check, chain = nil, nil
+        check = nil
     end
     if P.Current() ~= T then return Dirty() end
     if event == "GET_ITEM_INFO_RECEIVED" then

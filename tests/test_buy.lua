@@ -186,7 +186,7 @@ T.test("Buy: an item's listings, a buyout and a bid, each confirmed first", func
     T.ok(P.Focused() and P.Focused().cand, "back on the results")
     P.Click("B")
     T.ok(P.Current() == Buy, "still on Buy")
-    T.eq(P.state.rows[2] and P.state.rows[2].text, "Search by name", "back on the Search step")
+    T.eq(P.state.rows[2] and P.state.rows[2].text, "Shopping list", "back on the first page")
     local n, text = Logged()
     T.eq(n, 0, "errors logged (" .. tostring(text) .. ")")
     Teardown()

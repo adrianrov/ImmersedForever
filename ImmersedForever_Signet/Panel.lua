@@ -16,6 +16,9 @@
 -- The confirm window can take keys of its own (o.keys: Sell's quantity on
 -- left / right, its duration on L2 / R2).
 -- The pad's presses are lent to it (override bindings) while it's up.
+-- A tab can be a page of another (tab.under = "Buy"): opened from a line on
+-- that tab (P.PageRows; tab.title and tab.Blurb() are its words), B steps
+-- back, and L1 / R1 come back to it. So the tabs' line stays four long.
 -- Tabs register with P.Tab(tab): tab.name, tab.Rows() -> rows, and
 -- tab.Act(row, action) for "A", "hold", "left", "right", "X", "R3"; tab.Columns()
 -- (a table: one line a row, row.cols = { key = text }) and tab.Summary();
@@ -779,13 +782,21 @@ end
 ---------------------------------------------------------------------------
 -- State and drawing
 ---------------------------------------------------------------------------
-local tabs = {}
-local state = { tab = 1, focus = 1, top = 1, rows = {}, message = nil }
+local tabs = {}               -- (the ones on the line)
+local pages = {}              -- (every one, pages of a tab too)
+local state = { tab = 1, page = {}, focus = 1, top = 1, rows = {}, message = nil }
 P.state = state
 
-function P.Tab(tab) tabs[#tabs + 1] = tab end
+function P.Tab(tab)
+    pages[#pages + 1] = tab
+    if not tab.under then tabs[#tabs + 1] = tab end
+end
 function P.TabCount() return #tabs end
-local function Current() return tabs[state.tab] end
+function P.Pages() return pages end
+local function Current()
+    local tab = tabs[state.tab]
+    return tab and state.page[tab.name] or tab
+end
 P.Current = Current
 
 -- (items, and the headers that fold: A opens or closes them)
@@ -918,6 +929,14 @@ box.hint:SetPoint("RIGHT", box, "RIGHT", -16, 0)
 box.hint:SetJustifyH("LEFT")
 box.hint:SetWordWrap(false)
 box.hint:SetTextColor(GREY[1], GREY[2], GREY[3])
+-- (the hint says a key's press: a click on it does the same)
+box.hintClick = CreateFrame("Button", nil, box)
+box.hintClick:SetPoint("TOPLEFT", box.hint, "TOPLEFT")
+box.hintClick:SetPoint("BOTTOMRIGHT", box.hint, "BOTTOMRIGHT")
+box.hintClick:SetScript("OnClick", function()
+    local o = P.Confirming()
+    if o and o.keys and o.keys.Y then P.Click("Y") end
+end)
 box.rows = {}
 for i = 1, 6 do
     local l = Text(box, 13)
@@ -1063,7 +1082,9 @@ function P.Render(focusOnly)
     local parts = {}
     for i, t in ipairs(tabs) do
         if i == state.tab then
-            parts[#parts + 1] = ("|cff%02x%02x%02x%s|r"):format(math.floor(accent[1] * 255), math.floor(accent[2] * 255), math.floor(accent[3] * 255), t.name)
+            local page = state.page[t.name]
+            parts[#parts + 1] = ("|cff%02x%02x%02x%s|r"):format(math.floor(accent[1] * 255), math.floor(accent[2] * 255), math.floor(accent[3] * 255),
+                t.name .. (page and (": " .. page.name) or ""))
         else
             parts[#parts + 1] = "|cff999999" .. t.name .. "|r"
         end
@@ -1073,12 +1094,12 @@ function P.Render(focusOnly)
     local scanning = SG.Market.full and SG.Market.full.state ~= "idle"
     scanButton:SetAlpha((scanning or SG.Market.FullScanWait() > 0) and 0.55 or 1)
     local pieces = { { Glyph("PADLSHOULDER", 28), function() P.Click("tabPrev") end } }
-    for i, part in ipairs(parts) do pieces[#pieces + 1] = { part, function() P.SetTab(i) end } end
+    for i, part in ipairs(parts) do pieces[#pieces + 1] = { part, function() P.TabClicked(i) end } end
     pieces[#pieces + 1] = { Glyph("PADRSHOULDER", 28), function() P.Click("tabNext") end }
     local lineW = tabsLine:GetWidth()
     local total, widths
-    -- (the names a size smaller while they'd overflow the line: eight tabs
-    -- in the narrow window beside the auction house)
+    -- (the names a size smaller while they'd overflow the line, in the
+    -- narrow window beside the auction house)
     for size = 17, 12, -1 do
         total, widths = 0, {}
         for i, piece in ipairs(pieces) do
@@ -1142,7 +1163,7 @@ function P.Render(focusOnly)
     end
     -- (a tab's own line in the chips, where whom it shops for goes: Buy's
     -- search box; each tab told whether it's the one showing)
-    for _, t in ipairs(tabs) do
+    for _, t in ipairs(pages) do
         if t.DrawChips then
             local ok, err = pcall(t.DrawChips, t == tab)
             if not ok and IMF.LogError then IMF.LogError("Signet chips", err) end
@@ -1497,7 +1518,12 @@ function P.Act(action)
         -- (View: the item's tooltip, on every tab)
         return P.ToggleTip()
     end
-    if tab.Act then tab.Act(P.Focused(), action) end
+    local row = P.Focused()
+    if row and row.page then
+        if action == "A" or action == "hold" or action == "right" then return P.Go(row.page) end
+        if action == "left" then return end
+    end
+    if tab.Act then tab.Act(row, action) end
     P.Render()
 end
 
@@ -1511,6 +1537,45 @@ function P.SetTab(i)
     local tab = Current()
     if tab.Shown then tab.Shown() end
     P.Render()
+end
+
+-- Any tab or page, wherever it lives
+function P.Go(tab)
+    for i, t in ipairs(tabs) do
+        if t == tab or t.name == tab.under then
+            state.page[t.name] = t ~= tab and tab or nil
+            PlaySound(SOUNDKIT and SOUNDKIT.U_CHAT_SCROLL_BUTTON or 1115)
+            return P.SetTab(i)
+        end
+    end
+end
+-- (out of a page, to its line on the tab it's under; false on a tab)
+function P.LeavePage()
+    local top = tabs[state.tab]
+    local page = top and state.page[top.name]
+    if not page then return false end
+    P.Go(top)
+    state.focusId = "page:" .. page.name
+    P.Render()
+    return true
+end
+-- (a click on the tab you're in: out of its page)
+function P.TabClicked(i)
+    if i == state.tab and tabs[i] and state.page[tabs[i].name] then return P.Go(tabs[i]) end
+    P.SetTab(i)
+end
+-- The lines that open a tab's pages, for its own list
+function P.PageRows(under)
+    local rows = {}
+    for _, t in ipairs(pages) do
+        if t.under == under.name then
+            local ok, words = true, nil
+            if t.Blurb then ok, words = pcall(t.Blurb) end
+            rows[#rows + 1] = { kind = "option", id = "page:" .. t.name, page = t, text = t.title or t.name,
+                right = ok and words or "" }
+        end
+    end
+    return rows
 end
 
 ---------------------------------------------------------------------------
@@ -1648,8 +1713,10 @@ local function Do(action, repeats)
         PlaySound(SOUNDKIT and SOUNDKIT.U_CHAT_SCROLL_BUTTON or 1115)
         return P.Render()
     end
+    if action == "B" and not state.filters and P.LeavePage() then return end
     -- (a tab can take a button for itself: Sell's triggers are its duration)
-    if tab and tab.keys and tab.keys[action] and not state.filters then
+    local on = P.Focused()
+    if tab and tab.keys and tab.keys[action] and not state.filters and not (on and on.page) then
         state.message = nil
         if tab.Act then tab.Act(P.Focused(), action, repeats) end
         return P.Render()

@@ -20,7 +20,7 @@ local IMF = ImmersedForever
 local SG = IMF.Signet
 local U = IMF.Items
 local M, P = SG.Market, SG.Panel
-local T = { name = "Upgrades", profile = true }
+local T = { name = "Upgrades", under = "Buy", profile = true }
 SG.Upgrades = T
 
 local GOLD = 10000
@@ -757,6 +757,7 @@ local function OpenBuy(c)
     local o = { icon = c.icon, name = c.name, color = QualityColor(c.quality), okText = "Buy",
         ready = fresh and true or false, lines = Lines(c, fresh and l.buyout or nil),
         wait = "Checking the price now...", onOK = function() Purchase(c, listing[c.lk]) end }
+    if SG.List then SG.List.Offer(o, { itemID = c.key and c.key.itemID, key = c.key, name = c.name }, 1) end
     P.Confirm(o)
     if fresh then return end
     listing[c.lk] = nil
@@ -824,6 +825,7 @@ function T.Shown()
 end
 T.ProfileChanged = T.Shown
 function T.BudgetChanged() end
+function T.Blurb() return "Better gear within your budget" end
 
 local function OverviewTotal()
     local t = T.overviewTotal
