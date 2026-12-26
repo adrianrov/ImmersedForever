@@ -77,7 +77,7 @@ function IMF.Satchel.Options(root, rootLayout)
 
     -- The bank
     cat, layout = Page(root, "Bank")
-    Header(layout, "D-pad: move, left / right the other side. L2 / R2: the groups. A: move all of it. X: one stack. Y: bank the usual (bags) or take what quests need (bank). L3: usually banked on / off. R3: sort. B: the game's bank (View brings this back).")
+    Header(layout, "D-pad: move, left / right the other side. L2 / R2: the groups. A: move all of it. X: one stack. Y: bank the usual (bags) or take what quests need (bank). A on a group: fold it. L3: options (order, clean up, usually banked). R3: search. Atop the bank: its bag slots (A puts a bag in, or buys the next, A twice). B: the game's bank (View brings this back).")
     Checkbox(cat, "satchel", "bankHideGame", "Hide the game's bank and bags while it's up",
         "They come back when you leave it with B.")
     Checkbox(cat, "satchel", "bankTip", "Show the item's tooltip", "Beside the window. View turns it on and off.")
