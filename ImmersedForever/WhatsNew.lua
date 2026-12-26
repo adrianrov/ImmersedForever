@@ -14,6 +14,8 @@ N.entries = {
     { version = "Unreleased", notes = {
         { "Satchel: bank window at full colour",
             "It looked greyed out, as if switched off. The stone is darker, the focused row gold, the icons bright, and groups fold with the game's plus and minus." },
+        { "Signet: recipes have their names",
+            "Some recipes worth buying showed a number and no icon. The list fills in now as the game loads them." },
     } },
     { version = "1.23.0", notes = {
         { "Satchel: bank bags, search, folding",
