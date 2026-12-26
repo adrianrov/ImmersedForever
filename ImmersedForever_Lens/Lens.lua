@@ -28,7 +28,7 @@ IMF.RegisterDefaults({
         dock = true, x = 0, y = 250,
         repair = true, repairAt = 20, bags = true, bagsAt = 2, upkeep = true, upkeepWarn = 60,
     },
-    timers = { enabled = true, hideGame = true, scale = 1.0, offset = 105, flight = true, flights = {},
+    timers = { enabled = true, hideGame = true, scale = 1.0, offset = 105, flight = true,
         dock = true, x = 0, y = 100 },   -- (dock: under the banners; moved: at x, y)
     -- the game's error and info line, ours (banners.copyErrors): under the
     -- banners (banners.noticeOffset) while docked; moved: at x, y

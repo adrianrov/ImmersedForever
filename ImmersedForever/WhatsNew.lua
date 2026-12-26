@@ -12,6 +12,8 @@ IMF.WhatsNew = N
 
 N.entries = {
     { version = "Unreleased", notes = {
+        { "Flight bar: the right time left",
+            "It could sit at about 10 seconds while you still flew. It counts down by the clock now, knows most flights before you've flown them, and counts the Frequent Flier perk. /imf flight lists your last flights." },
         { "Lens: raid markers on the compass",
             "A star, skull... on a party member now shows in place of their dot, and over their portrait on the party frames. The game doesn't tell addons where a marked enemy or NPC is." },
         { "Lens: party names on the compass",
