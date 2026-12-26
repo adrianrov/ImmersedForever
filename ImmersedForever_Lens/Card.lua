@@ -8,6 +8,9 @@
 -- card:Update(elapsed, content) each frame. content = { key, sig, lines,
 -- portrait = fn(icon), tint, level = { text, color } } or nil (nothing to show).
 -- lines: { lt, lr, lg, lb, rt, rr, rg, rb } (left and right text and colour).
+-- opts.list: a card that's a list. No large diamond or large first line; a
+-- line with node = fn(icon) has a small diamond of its own beside it, on the
+-- gold line.
 local IMF = ImmersedForever
 
 local Card = {}
@@ -20,6 +23,7 @@ local PAD_Y = 6
 local MAX_W = 360
 local GAP = 10            -- (between the diamond and the words)
 local TILE = 24
+local NODE = 13             -- (a list's small diamonds)
 local BADGE = 18
 local GOLD = { 1, 0.82, 0 }
 Card.GOLD = GOLD
@@ -157,6 +161,7 @@ function Card.New(name, opts)
     skull:Hide()
     self.badge, self.level, self.skull = badge, level, skull
     self.rows, self.lineH, self.T, self.dir, self.width = {}, 0, 0, 0, 0
+    if self.opts.list then tile:Hide() end
     return self
 end
 
@@ -166,7 +171,7 @@ function Card:SetSide(side)
     if self.side == side then return end
     self.side = side
     local deco = side ~= "none"
-    self.tile:SetShown(deco)
+    self.tile:SetShown(deco and not self.opts.list)
     self.line:SetShown(deco)
     self.textX = side == "left" and (self.across + GAP) or 0
     for _, r in ipairs(self.rows) do
@@ -219,7 +224,7 @@ end
 function Card:StyleRow(i, r)
     local f = self.fonts or { IMF.FONT, 20, STANDARD_TEXT_FONT, 13 }
     for _, fs in ipairs({ r.left, r.right }) do
-        if i == 1 then IMF.SetFont(fs, f[1], f[2]) else IMF.SetFont(fs, f[3], f[4]) end
+        if i == 1 and not self.opts.list then IMF.SetFont(fs, f[1], f[2]) else IMF.SetFont(fs, f[3], f[4]) end
     end
 end
 
@@ -239,6 +244,17 @@ function Card:Row(i)
     self:StyleRow(i, r)
     self.rows[i] = r
     return r
+end
+
+-- A list line's own small diamond (made the first time it needs one)
+function Card:Node(r, paint)
+    r.hasNode = paint ~= nil
+    if not paint then return end
+    if not r.node then
+        r.node = Tile(self.panel, NODE)
+        r.node.icon:SetSize(r.node.across * 0.72, r.node.across * 0.72)
+    end
+    paint(r.node.icon, r.node)
 end
 
 -- Where each line, the width and the height should be; shown from nothing they
@@ -261,13 +277,15 @@ function Card:Layout(lines)
         r.rw = l.rt and ((r.right:GetStringWidth() or 0) + 16) or 0
         width = math.max(width, (r.left:GetStringWidth() or 0) + r.rw)
         r.has, r.hasRight = true, l.rt ~= nil
+        self:Node(r, l.node)
     end
     -- (its own width: what the stack compares; the stack's: what it's drawn at)
     self.natural = math.max(self.minWidth or 0, math.min(maxW, width))
     local tw = math.max(self.natural, math.min(maxW, self.shared or 0))
     -- (then each line held to that width: too long, it wraps onto more lines
     -- or ends in "...", and the rows below make room)
-    local y = self.side == "none" and -4 or -(self.across / 2 - 10)
+    local short = self.side == "none" or self.opts.list
+    local y = short and -4 or -(self.across / 2 - 10)
     for i = 1, #lines do
         local r = self.rows[i]
         r.left:SetWidth(math.max(20, tw - r.rw))
@@ -286,7 +304,7 @@ function Card:Layout(lines)
     end
     self.count = #lines
     self.tw = tw
-    self.th = math.max(-y + PAD_Y, self.side == "none" and 0 or (self.across + 24))
+    self.th = math.max(-y + PAD_Y, short and 0 or (self.across + 24))
     if snap or not self.height then self.width, self.height = self.tw, self.th end
 end
 
@@ -310,6 +328,11 @@ function Card:Flash()
     self.flash = 1.6
 end
 
+-- (how far down a small diamond's centre is: the middle of its line's first row)
+function Card:NodeY(r)
+    return -(r.y or 0) + (self.fonts and self.fonts[4] or 13) / 2
+end
+
 function Card:Draw(T)
     local k = 1 - math.exp(-(self.dt or 0) * 14)
     if self.flash > 0 then
@@ -323,7 +346,18 @@ function Card:Draw(T)
     self.width, self.height = Toward(self.width, self.tw, k), Toward(self.height, self.th, k)
     local deco = self:DecoWidth()
     self.panel:SetSize(deco + self.width, self.height)
-    self.lineH = self.height - (self.across + 4)
+    -- (the line starts under the diamond; in a list, at the first small one)
+    local lineTop = self.across + 4
+    if self.opts.list then
+        lineTop = 4
+        for _, r in ipairs(self.rows) do
+            if r.has and r.hasNode then
+                lineTop = self:NodeY(r)
+                break
+            end
+        end
+    end
+    self.lineH = math.max(0, self.height - lineTop)
     -- (the diamond's centre, and the line under it: at the left, or after the words)
     local cx = self.side == "right" and (self.width + GAP + self.across / 2) or self.across / 2
     self.band:SetAlpha(Ease(T, 0, 0.5))
@@ -335,7 +369,7 @@ function Card:Draw(T)
     tile:SetPoint("CENTER", self.panel, "TOPLEFT", cx / scale, -across / 2 / scale)
     tile:SetAlpha(pop)
     self.line:ClearAllPoints()
-    self.line:SetPoint("TOPLEFT", self.panel, "TOPLEFT", cx, -(across + 4))
+    self.line:SetPoint("TOPLEFT", self.panel, "TOPLEFT", cx, -lineTop)
     self.line:SetHeight(math.max(0.001, self.lineH * Ease(T, 0.2, 0.75)))
     local beat = math.min(0.07, 0.3 / math.max(1, (self.count or 1) - 1))
     for i, r in ipairs(self.rows) do
@@ -360,6 +394,12 @@ function Card:Draw(T)
         r.right:SetAlpha(e)
         r.left:SetShown(e > 0.01)
         r.right:SetShown(r.hasRight and e > 0.01 or false)
+        if r.node then
+            r.node:ClearAllPoints()
+            r.node:SetPoint("CENTER", self.panel, "TOPLEFT", cx, -self:NodeY(r))
+            r.node:SetAlpha(e)
+            r.node:SetShown(r.has and r.hasNode and self.side ~= "none" and e > 0.01 or false)
+        end
     end
 end
 

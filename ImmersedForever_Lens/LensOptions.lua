@@ -433,6 +433,13 @@ function IMF.Lens.Options(root, rootLayout)
     Checkbox(cat, "sidebar", "quests", "Show quests")
     Checkbox(cat, "sidebar", "allObjectives", "All objectives of the focused quest", "Off: only the next one.")
     Checkbox(cat, "sidebar", "showDistance", "Yards to the focused quest")
+    Dropdown(cat, "sidebar", "order", "Order of the other quests", function()
+        local list = {}
+        for _, o in ipairs(IMF.Sidebar.ORDERS) do list[#list + 1] = { o.key, o.name } end
+        return list
+    end, "Top to bottom. The quest the arrow points to always has its own card.")
+    Checkbox(cat, "sidebar", "sayOrder", "Say the order over the list", "\"Other quests, nearest first\".")
+    Checkbox(cat, "sidebar", "questLevels", "Levels of the other quests", "\"[12]\" before the name, in its difficulty's colour; \"+\" for an elite quest.")
     Slider(cat, "sidebar", "maxLines", "Lines for the other quests", 4, 40, 1)
     Checkbox(cat, "sidebar", "hideGameTracker", "Hide the game's quest tracker")
     Checkbox(cat, "sidebar", "flourish", "Shine when a quest is done")

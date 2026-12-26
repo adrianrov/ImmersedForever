@@ -123,6 +123,7 @@ IMF.RegisterDefaults({
         collapsed = false, showTab = true, tabSize = 15, tabOnlyCollapsed = false, toggleChord = "view_double", maxWidth = 360, overflow = "wrap", sameWidth = true, flourish = true,
         collapseInCombat = false, tooltipWhenCollapsed = true,
         quests = true, allObjectives = true, showDistance = true, maxLines = 16, hideGameTracker = true,
+        order = "near", sayOrder = true, questLevels = true,
         tooltip = true,
         titleFont = "morpheus", titleSize = 20, textFont = "friz", textSize = 13,
     },

@@ -3,8 +3,11 @@
 -- or down, lined up on the left or the right:
 -- * the focused quest: its title, the yards to it, the waypoint's words, its
 --   objectives (done ones greyed, "Ready to turn in" in green), its level;
--- * your other tracked quests together: each title and its next objective,
---   "+N more" when they don't fit;
+-- * your other tracked quests as a list, in the order you pick (S.ORDERS),
+--   said over it: each its own small diamond, its level, its title and its
+--   next objective, "+N more" when they don't fit;
+--   (a note's the icon of a quest under way, the game's "?" only of one ready
+--   to turn in)
 -- * the world tooltip (the unit or object under the cursor or your soft
 --   target), with its portrait and level, in place of the game's.
 -- By default: bottom right, growing up. Built on Improved Forever's
@@ -17,9 +20,11 @@ local S = IMF.Module("Sidebar")
 
 local GOLD, DONE, GREY, WHITE = Card.GOLD, { 0.35, 0.9, 0.35 }, { 0.6, 0.6, 0.6 }, { 1, 1, 1 }
 local CREAM, DIST = { 1, 0.95, 0.8 }, { 0.45, 0.9, 0.8 }
-local ICON = "Interface\\GossipFrame\\ActiveQuestIcon"
+local READY_ICON = "Interface\\GossipFrame\\ActiveQuestIcon"
+local QUEST_ICON = "Interface\\Icons\\INV_Misc_Note_01"
 local BLANK = " "
 local QUEST_STEP = 0.25
+local NEAR_STEP = 3      -- (how often "nearest first" looks again, so rows don't jump about)
 local TIP_LINES = 9
 local TAB_GAP = 2
 
@@ -30,7 +35,7 @@ anchor:EnableMouse(false)
 IMF.Movable(anchor, "sidebar", "Sidebar")
 
 local focusCard = Card.New("ImmersedForeverQuestCard", { seamless = true })
-local groupCard = Card.New("ImmersedForeverQuestGroup", { seamless = true })
+local groupCard = Card.New("ImmersedForeverQuestGroup", { seamless = true, list = true })
 local tipCard = Card.New("ImmersedForeverTooltip", { seamless = true, grace = 0.15 })
 local cards = { focusCard, groupCard, tipCard }
 -- (the quest cards step back while Creel fishes)
@@ -111,22 +116,125 @@ local function Objectives(id, all, sig)
     return out
 end
 
-local function LevelOf(info)
-    if not (info and IMF.Number(info.level)) then return nil end
-    local c = GetQuestDifficultyColor and GetQuestDifficultyColor(info.level)
-    local r, g, b = GOLD[1], GOLD[2], GOLD[3]
-    if c then r, g, b = c.r or r, c.g or g, c.b or b end
-    return { text = tostring(info.level), color = { r, g, b } }
+local function Done(id)
+    return C_QuestLog.IsComplete and C_QuestLog.IsComplete(id) and true or false
 end
 
-local function QuestPortrait(icon, tile)
-    Card.Icon(icon, ICON)
+-- (the level the game's own tracker shows)
+local function LevelNumber(info)
+    if not info then return nil end
+    for _, v in ipairs({ info.difficultyLevel or 0, info.level or 0 }) do
+        if IMF.Number(v) and v > 0 then return v end
+    end
+end
+
+local function LevelOf(info)
+    local level = LevelNumber(info)
+    if not level then return nil end
+    local c = GetQuestDifficultyColor and GetQuestDifficultyColor(level)
+    local r, g, b = GOLD[1], GOLD[2], GOLD[3]
+    if c then r, g, b = c.r or r, c.g or g, c.b or b end
+    return { text = tostring(level), color = { r, g, b } }
+end
+
+-- "[12] ", "[12+] " (elite) in its difficulty's colour, for the list
+local function LevelTag(id, info)
+    local level = LevelOf(info)
+    if not level then return "" end
+    local c = level.color
+    return ("|cff%02x%02x%02x[%s%s]|r "):format(math.floor(c[1] * 255 + 0.5), math.floor(c[2] * 255 + 0.5),
+        math.floor(c[3] * 255 + 0.5), level.text, IMF.Flag(C_QuestLog.IsEliteQuest, id) and "+" or "")
+end
+
+local function ReadyPortrait(icon)
+    icon:SetTexture(READY_ICON)
     icon:SetTexCoord(0, 1, 0, 1)
+end
+local function UnderWayPortrait(icon) Card.Icon(icon, QUEST_ICON) end
+local function PortraitOf(done) return done and ReadyPortrait or UnderWayPortrait end
+
+---------------------------------------------------------------------------
+-- The other quests' order
+---------------------------------------------------------------------------
+S.ORDERS = {
+    { key = "near", name = "Nearest first", says = "nearest first" },
+    { key = "level", name = "Lowest level first", says = "lowest level first" },
+    { key = "progress", name = "Closest to done first", says = "closest to done first" },
+    { key = "zone", name = "By zone (each zone named)", says = "by zone" },
+    { key = "game", name = "The game's order" },
+}
+
+-- How far along: 0 to 1, each objective counting the same
+local function Progress(id)
+    if Done(id) then return 1 end
+    local ok, list = pcall(C_QuestLog.GetQuestObjectives, id)
+    local sum, n = 0, 0
+    for _, o in ipairs(ok and type(list) == "table" and list or {}) do
+        n = n + 1
+        local have, need = o.numFulfilled, o.numRequired
+        if o.finished then sum = sum + 1
+        elseif IMF.Number(have) and IMF.Number(need) and need > 0 then
+            sum = sum + math.max(0, math.min(1, have / need))
+        end
+    end
+    -- (only a quest that's done counts as whole)
+    return n > 0 and math.min(0.999, sum / n) or 0
+end
+
+-- The quest log's heading over it (its zone, or "Dungeons", a class...)
+local function Zone(id)
+    if not C_QuestLog.GetHeaderIndexForQuest then return nil end
+    local ok, index = pcall(C_QuestLog.GetHeaderIndexForQuest, id)
+    local info = ok and IMF.Number(index) and C_QuestLog.GetInfo(index)
+    local name = info and info.title
+    if type(name) == "string" and not Secret(name) and name ~= "" then return name end
+end
+
+-- ids in the order asked for (ties, and what isn't known, in the game's
+-- order), and whether anything was known to order them by
+function S.Sort(ids, order)
+    local by, known = {}, false
+    local here = order == "zone" and GetRealZoneText and GetRealZoneText()
+    for i, id in ipairs(ids) do
+        local v
+        if order == "near" then v = Geo.Yards(id)
+        elseif order == "level" then v = LevelNumber(select(2, Title(id)))
+        elseif order == "progress" then v = -Progress(id)
+        elseif order == "zone" then
+            v = Zone(id)
+            -- (the zone you're in before the others)
+            if v then v = (v == here and "0" or "1") .. v end
+        end
+        by[id] = { v = v, i = i }
+        known = known or v ~= nil
+    end
+    local out = {}
+    for i, id in ipairs(ids) do out[i] = id end
+    table.sort(out, function(a, b)
+        local x, y = by[a], by[b]
+        if x.v ~= y.v then
+            if x.v == nil or y.v == nil then return y.v == nil end
+            return x.v < y.v
+        end
+        return x.i < y.i
+    end)
+    return out, known
+end
+
+local nearKey, nearAt, nearIds, nearKnown = nil, 0, nil, false
+local function Sorted(ids, order)
+    if order ~= "near" then return S.Sort(ids, order) end
+    local key, now = table.concat(ids, ","), GetTime()
+    if key ~= nearKey or now - nearAt >= NEAR_STEP then
+        nearKey, nearAt = key, now
+        nearIds, nearKnown = S.Sort(ids, order)
+    end
+    return nearIds, nearKnown
 end
 
 -- The yards to the focused quest and its waypoint's words, when known
 local function Way(id)
-    if not Geo.Update() then return nil end
+    if not Geo.me.ok then return nil end
     local t = Geo.Quests()
     if not (t and t.quest == id) then return nil end
     local east, north = Geo.FromMe(t.continent, t.wx, t.wy)
@@ -150,21 +258,51 @@ local function BuildFocus(id, s)
     for _, l in ipairs(Objectives(id, s.allObjectives, sig)) do lines[#lines + 1] = l end
     local level = LevelOf(info)
     return { key = "q" .. id, sig = table.concat(sig, "|") .. "|" .. tostring(level and level.text), lines = lines,
-        tint = GOLD, level = level, portrait = QuestPortrait }
+        tint = GOLD, level = level, portrait = PortraitOf(Done(id)) }
+end
+
+local function OrderWords(order, known, count)
+    if count > 1 and known then
+        for _, o in ipairs(S.ORDERS) do
+            if o.key == order and o.says then return "Other quests, " .. o.says end
+        end
+    end
+    return "Other quests"
 end
 
 local function BuildGroup(ids, s)
+    local order = s.order or "near"
+    local known
+    ids, known = Sorted(ids, order)
     local lines, sig = {}, { "group" }
-    local shown = 0
+    local shown, extra, zone = 0, 0, nil
     local budget = math.max(4, s.maxLines or 16)
+    if s.sayOrder then
+        lines[1] = { lt = OrderWords(order, known, #ids), lr = GREY[1], lg = GREY[2], lb = GREY[3] }
+        sig[2] = lines[1].lt
+        extra = 1    -- (not counted in the lines you allow)
+    end
     for i, id in ipairs(ids) do
-        local name = Title(id)
+        local name, info = Title(id)
+        local done = Done(id)
         local goal = Objectives(id, false, sig)
-        local need = 1 + #goal + (shown > 0 and 1 or 0)
-        if #lines + need > budget - 2 and i < #ids then break end
+        local heading = order == "zone" and (Zone(id) or "Elsewhere") or nil
+        if heading == zone then heading = nil end
+        local need = 1 + #goal + (shown > 0 and 1 or 0) + (heading and 1 or 0)
+        if #lines - extra + need > budget - 2 and i < #ids then break end
         if shown > 0 then lines[#lines + 1] = { lt = BLANK } end
-        lines[#lines + 1] = { lt = name, lr = CREAM[1], lg = CREAM[2], lb = CREAM[3] }
-        sig[#sig + 1] = id
+        if heading then
+            zone = heading
+            lines[#lines + 1] = { lt = heading, lr = GOLD[1], lg = GOLD[2], lb = GOLD[3] }
+            sig[#sig + 1] = heading
+        end
+        local title = (s.questLevels and LevelTag(id, info) or "") .. name
+        local line = { lt = title, lr = CREAM[1], lg = CREAM[2], lb = CREAM[3], node = PortraitOf(done) }
+        -- (nearest first: the yards that say so)
+        local yards = order == "near" and s.showDistance and Geo.Yards(id)
+        if yards then line.rt, line.rr, line.rg, line.rb = IMF.Distance(yards), DIST[1], DIST[2], DIST[3] end
+        lines[#lines + 1] = line
+        sig[#sig + 1] = id .. title .. (line.rt or "")
         for _, l in ipairs(goal) do lines[#lines + 1] = l end
         shown = shown + 1
     end
@@ -174,8 +312,7 @@ local function BuildGroup(ids, s)
         sig[#sig + 1] = "more" .. (#ids - shown)
     end
     if shown == 0 then return nil end
-    return { key = "group", sig = table.concat(sig, "|"), lines = lines, tint = GOLD,
-        level = { text = tostring(#ids), color = { 1, 1, 1 } }, portrait = QuestPortrait }
+    return { key = "group", sig = table.concat(sig, "|"), lines = lines, tint = GOLD }
 end
 
 local focusContent, groupContent
@@ -186,7 +323,7 @@ local doneBefore, focusId = nil, nil
 local function Flourish(s, focus, others)
     local now = {}
     local function Check(id, card)
-        local done = C_QuestLog.IsComplete and C_QuestLog.IsComplete(id) and true or false
+        local done = Done(id)
         now[id] = done
         if done and doneBefore and doneBefore[id] == false and s.flourish then
             card:Flash()
@@ -204,13 +341,22 @@ local function BuildQuests(s)
     local focus = C_SuperTrack and C_SuperTrack.GetSuperTrackedQuestID and C_SuperTrack.GetSuperTrackedQuestID()
     if not IMF.Number(focus) or focus == 0 or not (C_QuestLog.GetLogIndexForQuestID
         and C_QuestLog.GetLogIndexForQuestID(focus)) then focus = nil end
-    local others = {}
+    Geo.Update()
+    local watched, lead = {}, nil
     local n = C_QuestLog.GetNumQuestWatches and C_QuestLog.GetNumQuestWatches() or 0
+    local arrow = not focus and Geo.Quests()
     for i = 1, n do
         local id = C_QuestLog.GetQuestIDForQuestWatchIndex(i)
-        if IMF.Number(id) and id ~= focus then
-            if not focus then focus = id else others[#others + 1] = id end
+        if IMF.Number(id) then
+            watched[#watched + 1] = id
+            if arrow and arrow.quest == id then lead = id end
         end
+    end
+    -- (none focused: the one the arrow points to, else the first)
+    focus = focus or lead or watched[1]
+    local others = {}
+    for _, id in ipairs(watched) do
+        if id ~= focus then others[#others + 1] = id end
     end
     if focus then focusContent = BuildFocus(focus, s) end
     if #others > 0 then groupContent = BuildGroup(others, s) end
@@ -397,14 +543,19 @@ end
 local function Demo()
     return {
         { key = "demo", sig = "demo", tint = GOLD, level = { text = "12", color = { 1, 1, 0 } },
-            portrait = QuestPortrait, lines = {
+            portrait = UnderWayPortrait, lines = {
                 { lt = "Your focused quest", lr = GOLD[1], lg = GOLD[2], lb = GOLD[3] },
                 { lt = IMF.Distance(135), lr = DIST[1], lg = DIST[2], lb = DIST[3] },
                 { lt = "Kobold Vermin slain: 4/10" } } },
-        { key = "demog", sig = "demog", tint = GOLD, level = { text = "2", color = { 1, 1, 1 } },
-            portrait = QuestPortrait, lines = {
-                { lt = "Another tracked quest", lr = CREAM[1], lg = CREAM[2], lb = CREAM[3] },
-                { lt = "Gold Dust: 3/10" } } },
+        { key = "demog", sig = "demog", tint = GOLD, lines = {
+            { lt = "Other quests", lr = GREY[1], lg = GREY[2], lb = GREY[3] },
+            { lt = "|cffffff00[12]|r Another tracked quest", lr = CREAM[1], lg = CREAM[2], lb = CREAM[3],
+                node = UnderWayPortrait },
+            { lt = "Gold Dust: 3/10" },
+            { lt = BLANK },
+            { lt = "|cff40bf40[9]|r One to hand in", lr = CREAM[1], lg = CREAM[2], lb = CREAM[3],
+                node = ReadyPortrait },
+            { lt = "Ready to turn in", lr = DONE[1], lg = DONE[2], lb = DONE[3] } } },
     }
 end
 
