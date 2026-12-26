@@ -178,7 +178,7 @@ the pad, each button meaning the same thing on every tab:
   copper boxes (X to set, left / right to nudge), where it starts (Y: undercut the lowest, match
   it, what you sold it for, the usual price, your last price), what your own sales say ("sells in
   about 2 h at 9s"), the duration, the deposit and what you get. A opens
-  Post...: left / right the quantity (one, a stack, all), L2 / R2 the duration, A posts, never
+  Post...: left / right the quantity (one, a stack, all; one at a time for what does not stack, which goes up as that many auctions in one post), L2 / R2 the duration, A posts, never
   before the live prices are in. Defaults in the settings.
 - **Auctions**: your own auctions, after Sell. Each listed item is looked up as the auction house
   opens, and the ones someone else now sells for less come first, under **Undercut**, with by how
