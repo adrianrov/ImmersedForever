@@ -118,11 +118,13 @@ Satchel adds to the game's bags and never replaces them; it only draws over the 
   `/imf satchel room` opens it any time.
 - **The bank on the pad**: at a banker, your bags (left) and the bank (right) side by side, one row
   per item with all its stacks counted together, grouped: for your quests, usually banked, reagents
-  and trade goods, gear, food and potions, recipes, the rest. D-pad moves (left / right or L1 / R1:
-  the other side), L2 / R2 jump a group, **A** moves all of it across, **X** one stack. What you bank
-  with A is remembered: **Y** on your bags banks the usual, **Y** on the bank takes what your quests
-  need. **L3** marks an item usually banked or not, **R3** sorts that side, **View** the tooltip,
-  **B** hands you back to the game's bank (View there brings it back, B closes the bank).
+  and trade goods, gear, food and potions, recipes, the rest. The bank's bag slots sit on top of its
+  side (A puts an empty bag you carry in a free slot, A twice buys the next slot). D-pad moves
+  (left / right or L1 / R1: the other side), L2 / R2 jump a group, **A** moves all of it across
+  (on a group's name: folds it), **X** one stack. What you bank with A is remembered: **Y** on your
+  bags banks the usual, **Y** on the bank takes what your quests need. **R3** searches by name,
+  **L3** has the options (order, the game's clean up, usually banked, fold all), **View** the
+  tooltip, **B** hands you back to the game's bank (View there brings it back, B closes the bank).
   `/imf satchel bank probe` says how it reads the bank.
 
 ## Signet: what's in it

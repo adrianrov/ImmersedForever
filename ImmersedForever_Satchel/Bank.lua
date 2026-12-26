@@ -1,16 +1,22 @@
 -- Satchel: the bank on the pad. When the bank opens, a window in two
 -- columns, your bags on the left and the bank on the right, one row per
--- item (every stack of it together), grouped: what your quests need first,
--- then what you usually bank, reagents and trade goods, gear, food and
--- potions, recipes, the rest. Signet's buttons, as far as they fit:
+-- item (every stack of it together), grouped (each group folds): what
+-- your quests need first, then what you usually bank, reagents and trade
+-- goods, gear, food and potions, recipes, the rest. Atop the bank: its bag
+-- slots (on this game each is a bank tab: C_Bank), with a bag to put in an
+-- empty one and the next to buy. Signet's buttons, as far as they fit:
 --   D-pad up / down   move          D-pad left / right, L1 / R1   the other column
 --   L2 / R2           the previous / next group
---   A                 move all of it to the other side
+--   A                 move all of it to the other side; on a group: fold /
+--                     unfold; on an empty bag slot: put a bag in; on the
+--                     next bag slot: buy it (A twice)
 --   X                 move one stack
 --   Y                 bags: bank the usual (what you've banked before);
 --                     bank: take what your quests need
---   L3                usually banked: on / off for the item
---   R3                sort that side (the game's own sort)
+--   L3                options: the order (by group, name, most, best), the
+--                     game's clean up of either side, usually banked on /
+--                     off, fold every group
+--   R3                search by name (B clears it)
 --   View              the item's tooltip
 --   B                 leave it to the game's bank window (View brings it
 --                     back; B there closes the bank)
@@ -24,7 +30,7 @@ local S = IMF.Satchel
 local B = IMF.Module("SatchelBank")
 S.Bank = B
 
-IMF.RegisterDefaults({ satchel = { bank = true, bankHideGame = true, bankTip = true } })
+IMF.RegisterDefaults({ satchel = { bank = true, bankHideGame = true, bankTip = true, bankOrder = "group" } })
 
 B.ROWS = 10        -- (rows on the screen at once, in each column)
 B.STEP = 0.2       -- (seconds between moves: the server's pace)
@@ -180,17 +186,155 @@ function B.Items(side)
     return list
 end
 
--- The rows of a side: headers and items
+-- (the list's order: "group" (default), "name", "count" (most first),
+-- "quality" (best first); folds per character, by side and group)
+local ORDERS = { { "group", "By group" }, { "name", "By name" }, { "count", "Most first" }, { "quality", "Best first" } }
+B.ORDERS = ORDERS
+local function Order() return IMF.DB("satchel").bankOrder or "group" end
+local function Folds() local c = S.Char(); c.bankFold = c.bankFold or {}; return c.bankFold end
+function B.Folded(side, key) return Folds()[side .. ":" .. key] == true end
+function B.SetFolded(side, key, on) Folds()[side .. ":" .. key] = on and true or nil end
+
+B.search = ""
+local function Matches(it)
+    local q = B.search
+    if q == "" then return true end
+    return (it.name or ""):lower():find(q:lower(), 1, true) ~= nil
+end
+
+local SORTS = {
+    name = function(a, b) if a.name ~= b.name then return a.name < b.name end return a.key < b.key end,
+    count = function(a, b) if a.count ~= b.count then return a.count > b.count end return a.name < b.name end,
+    quality = function(a, b)
+        if (a.quality or 1) ~= (b.quality or 1) then return (a.quality or 1) > (b.quality or 1) end
+        return a.name < b.name
+    end,
+}
+
+-- The rows of a side: headers (kind "header": key, text, n, folded), items
+-- (kind "item": it) and, on the bank's side, its bag slots (kind "bagslot")
 function B.Rows(side)
-    local rows, last = {}, nil
-    for _, it in ipairs(B.Items(side)) do
+    local rows = {}
+    if side == 2 and B.search == "" then
+        local slots = B.BagSlots()
+        if #slots > 0 then
+            local folded = B.Folded(2, "bags")
+            local owned = 0
+            for _, s in ipairs(slots) do if s.state ~= "buy" then owned = owned + 1 end end
+            rows[#rows + 1] = { kind = "header", key = "bags", n = owned, folded = folded,
+                text = ("Bank bags (%d of %d)"):format(owned, B.maxBags or owned) }
+            if not folded then
+                for _, s in ipairs(slots) do rows[#rows + 1] = { kind = "bagslot", slot = s } end
+            end
+        end
+    end
+    local items = {}
+    for _, it in ipairs(B.Items(side)) do if Matches(it) then items[#items + 1] = it end end
+    local order = Order()
+    if order ~= "group" and SORTS[order] then
+        table.sort(items, SORTS[order])
+        for _, it in ipairs(items) do rows[#rows + 1] = { kind = "item", it = it } end
+        return rows
+    end
+    local counts = {}
+    for _, it in ipairs(items) do counts[it.group] = (counts[it.group] or 0) + 1 end
+    local last, folded
+    for _, it in ipairs(items) do
         if it.group ~= last then
             last = it.group
-            rows[#rows + 1] = { kind = "header", text = GROUPS[ORDER[it.group]].text }
+            folded = B.search == "" and B.Folded(side, it.group)
+            rows[#rows + 1] = { kind = "header", key = it.group, n = counts[it.group], folded = folded,
+                text = GROUPS[ORDER[it.group]].text }
         end
-        rows[#rows + 1] = { kind = "item", it = it }
+        if not folded then rows[#rows + 1] = { kind = "item", it = it } end
     end
     return rows
+end
+
+---------------------------------------------------------------------------
+-- The bank's bag slots (this game: each is a bank tab, the first is the
+-- bank itself): what's in each, a bag to put in, the next one to buy
+---------------------------------------------------------------------------
+B.maxBags = nil
+local function TabBag() return Enum and type(Enum.BagIndex) == "table" and tonumber(Enum.BagIndex.Characterbanktab) or -2 end
+local function TabContainer(n)
+    local first = Enum and type(Enum.BagIndex) == "table" and tonumber(Enum.BagIndex.CharacterBankTab_1) or 6
+    return first + n - 1
+end
+
+-- The best empty bag you carry, to put in a bank bag slot: bag, slot, name, icon
+function B.SpareBag()
+    local best
+    for _, bag in ipairs(IMF.BagIDs()) do
+        for slot = 1, Slots(bag) do
+            local info = C_Container.GetContainerItemInfo(bag, slot)
+            local it = info and info.hyperlink and S.ItemInfo(info.hyperlink)
+            if it and it.classID == 1 and (it.subclassID == 0 or it.subclassID == nil) and not info.isLocked then
+                local q = it.quality or 1
+                if not best or q > best.quality or (q == best.quality and (it.name or "") < best.name) then
+                    best = { bag = bag, slot = slot, name = it.name or NameOf(info.hyperlink), icon = info.iconFileID,
+                        quality = q, link = info.hyperlink }
+                end
+            end
+        end
+    end
+    return best
+end
+
+-- { { n, state = "bag" | "empty" | "buy", name, icon, quality, slots, cost, canAfford } }
+function B.BagSlots()
+    local kind = CharacterBankType()
+    if not (kind and C_Bank and C_Bank.FetchMaxNumBankTabs and C_Bank.FetchPurchasedBankTabData) then return {} end
+    local okM, max = pcall(C_Bank.FetchMaxNumBankTabs, kind)
+    local okD, data = pcall(C_Bank.FetchPurchasedBankTabData, kind)
+    if not (okM and IMF.Number(max) and okD and type(data) == "table") then return {} end
+    B.maxBags = math.max(0, max - 1)
+    local out = {}
+    for n = 2, max do
+        if data[n] then
+            local info = C_Container.GetContainerItemInfo(TabBag(), n)
+            if info and info.hyperlink then
+                local it = S.ItemInfo(info.hyperlink)
+                out[#out + 1] = { n = n, state = "bag", name = it and it.name or NameOf(info.hyperlink),
+                    icon = info.iconFileID, quality = it and it.quality or 1, slots = Slots(TabContainer(n)),
+                    link = info.hyperlink }
+            else
+                out[#out + 1] = { n = n, state = "empty" }
+            end
+        else
+            local okN, nextTab = pcall(C_Bank.FetchNextPurchasableBankTabData, kind)
+            if okN and type(nextTab) == "table" then
+                out[#out + 1] = { n = n, state = "buy", cost = nextTab.tabCost, canAfford = nextTab.canAfford }
+            end
+            break
+        end
+    end
+    return out
+end
+
+-- A spare bag of yours into an empty bank bag slot
+function B.PutBag(slot)
+    local spare = B.SpareBag()
+    if not spare then B.message = "You carry no empty bag to put in." return false end
+    if CursorHasItem and CursorHasItem() then ClearCursor() end
+    C_Container.PickupContainerItem(spare.bag, spare.slot)
+    if not (CursorHasItem and CursorHasItem()) then return false end
+    C_Container.PickupContainerItem(TabBag(), slot.n)
+    if CursorHasItem and CursorHasItem() then
+        ClearCursor()
+        B.message = "The game wouldn't take that bag there."
+        return false
+    end
+    B.message = ("%s is now a bank bag."):format(spare.name)
+    return true
+end
+
+-- The next bank bag slot, bought (A twice)
+function B.BuySlot(slot)
+    if not slot.canAfford then B.message = "Not enough money for the next bag slot." return false end
+    local ok = pcall(C_Bank.PurchaseBankTab, CharacterBankType())
+    B.message = ok and ("Bought a bank bag slot for %s."):format(S.Money(slot.cost or 0)) or "The game didn't sell it."
+    return ok
 end
 
 ---------------------------------------------------------------------------
@@ -317,6 +461,9 @@ end
 local ROW_H, COL_W, PAD, HEAD, FOOT = 34, 380, 10, 62, 58
 local frame, buttons = nil, {}
 local cols = {}
+local searchBox
+B.armed = nil      -- (the bag slot A was pressed on once: the next A buys it)
+B.options = nil    -- (L3's list is open: the focused line)
 
 local function Accent() return IMF.Color(IMF.DB("menu").accent, "gold") end
 local function QualityColor(q)
@@ -324,6 +471,8 @@ local function QualityColor(q)
     if c then return c.r, c.g, c.b end
     return 1, 1, 1
 end
+local EMPTY_BAG = "Interface\\PaperDoll\\UI-Backpack-EmptySlot"
+local LOCKED = "Interface\\Buttons\\LockButton-Locked-Up"
 
 local function Row(col, i)
     local row = CreateFrame("Button", nil, col)
@@ -365,38 +514,85 @@ local function First(side, n)
     if f < first then first = f end
     if f > first + B.ROWS - 1 then first = f - B.ROWS + 1 end
     first = math.max(1, math.min(first, math.max(1, n - B.ROWS + 1)))
-    -- (the focus on its group's first item: its header shown too)
-    local rows = B.rows[side]
-    if f == first and first > 1 and rows[first - 1] and rows[first - 1].kind == "header" then first = first - 1 end
     return first
 end
 
-local function Nearest(side, from, dir)
-    local rows = B.rows[side]
-    local i = from
-    while rows[i] and rows[i].kind ~= "item" do i = i + (dir or 1) end
-    if rows[i] then return i end
-    i = from
-    while i >= 1 and rows[i] and rows[i].kind ~= "item" do i = i - (dir or 1) end
-    return rows[i] and rows[i].kind == "item" and i or 1
+function B.FocusedRow(side)
+    side = side or B.side
+    return B.rows[side][B.focus[side]]
+end
+function B.Focused(side)
+    local r = B.FocusedRow(side)
+    return r and r.kind == "item" and r.it or nil
 end
 
-function B.Focused(side)
-    side = side or B.side
-    local r = B.rows[side][B.focus[side]]
-    return r and r.kind == "item" and r.it or nil
+local function DrawHeader(row, e, focused, r, g, b)
+    row.icon:Hide(); row.label:SetText(""); row.why:SetText("")
+    row.head:SetText(("%s  %s"):format(e.folded and "+" or "-", e.text))
+    row.head:SetTextColor(r, g, b)
+    row.count:SetText(e.n and e.n > 0 and ("(%d)"):format(e.n) or "")
+    row.count:SetTextColor(0.75, 0.75, 0.75)
+    row.bg:SetVertexColor(r, g, b, focused and 0.25 or 0)
+end
+
+local function DrawSlot(row, s, focused, r, g, b)
+    row.head:SetText("")
+    row.icon:Show()
+    row.count:SetText("")
+    row.why:SetTextColor(0.7, 0.7, 0.7)
+    row.label:SetTextColor(1, 1, 1)
+    if s.state == "bag" then
+        row.icon:SetTexture(s.icon)
+        row.label:SetText(s.name or "?")
+        row.label:SetTextColor(QualityColor(s.quality))
+        row.why:SetText(("%d slots"):format(s.slots or 0))
+    elseif s.state == "empty" then
+        row.icon:SetTexture(EMPTY_BAG)
+        row.label:SetText("Empty bag slot")
+        local spare = B.SpareBag()
+        row.why:SetText(spare and ("%s puts in your %s"):format(Glyph("PAD1", 13), spare.name) or "Carry an empty bag to put one in")
+    else
+        row.icon:SetTexture(LOCKED)
+        row.label:SetText("Buy a bag slot")
+        local armed = B.armed == s.n
+        if armed then
+            row.why:SetText(("%s again: buy it for %s"):format(Glyph("PAD1", 13), S.Money(s.cost or 0)))
+            row.why:SetTextColor(1, 0.35, 0.25)
+        elseif s.canAfford == false then
+            row.why:SetText(S.Money(s.cost or 0) .. " (not enough money)")
+            row.why:SetTextColor(1, 0.35, 0.25)
+        else
+            row.why:SetText(S.Money(s.cost or 0))
+        end
+    end
+    row.bg:SetVertexColor(r, g, b, focused and 0.3 or 0)
+end
+
+local function DrawItem(row, it, focused, faint, r, g, b)
+    row.head:SetText("")
+    row.icon:Show()
+    row.icon:SetTexture(it.icon)
+    row.label:SetText(it.name or "?")
+    row.label:SetTextColor(QualityColor(it.quality))
+    local why = it.why or ""
+    if #it.stacks > 1 then why = (why ~= "" and (why .. ", ") or "") .. #it.stacks .. " stacks" end
+    row.why:SetText(why)
+    if it.group == "quest" then row.why:SetTextColor(1, 0.5, 0.1) else row.why:SetTextColor(0.7, 0.7, 0.7) end
+    row.count:SetText(it.count > 1 and ("x" .. it.count) or "")
+    row.count:SetTextColor(1, 1, 1)
+    row.bg:SetVertexColor(r, g, b, focused and 0.3 or (faint and 0.1 or 0))
 end
 
 local function DrawColumn(side)
     local col = cols[side]
     local rows = B.rows[side]
-    local active = side == B.side
+    local active = side == B.side and not B.options
     local r, g, b = Accent()
     local first = First(side, #rows)
     col_first[side] = first
     local free, total = B.Free(side)
     col.title:SetText(side == 1 and "Your bags" or "Bank")
-    if active then col.title:SetTextColor(r, g, b) else col.title:SetTextColor(0.75, 0.75, 0.75) end
+    if side == B.side then col.title:SetTextColor(r, g, b) else col.title:SetTextColor(0.75, 0.75, 0.75) end
     col.free:SetText(("%d of %d slots free"):format(free, total))
     local shown = math.min(B.ROWS, #rows)
     for i = 1, math.max(shown, #col.rows) do
@@ -405,32 +601,20 @@ local function DrawColumn(side)
         local e = i <= shown and rows[index]
         if row then
             row:SetShown(e and true or false)
-            row.index = e and e.kind == "item" and index or nil
-            if e and e.kind == "header" then
-                row.icon:Hide(); row.label:SetText(""); row.why:SetText(""); row.count:SetText("")
-                row.head:SetText(e.text)
-                row.head:SetTextColor(r, g, b)
-                row.bg:SetVertexColor(0, 0, 0, 0)
-            elseif e then
-                local it = e.it
-                local focused = active and index == B.focus[side]
-                row.head:SetText("")
-                row.icon:Show()
-                row.icon:SetTexture(it.icon)
-                row.label:SetText(it.name or "?")
-                row.label:SetTextColor(QualityColor(it.quality))
-                local why = it.why or ""
-                if #it.stacks > 1 then why = (why ~= "" and (why .. ", ") or "") .. #it.stacks .. " stacks" end
-                row.why:SetText(why)
-                if it.group == "quest" then row.why:SetTextColor(1, 0.5, 0.1) else row.why:SetTextColor(0.7, 0.7, 0.7) end
-                row.count:SetText(it.count > 1 and ("x" .. it.count) or "")
-                row.bg:SetVertexColor(r, g, b, focused and 0.3 or (index == B.focus[side] and 0.1 or 0))
-            end
+            row.index = e and index or nil
+            local focused = active and index == B.focus[side]
+            if e and e.kind == "header" then DrawHeader(row, e, focused, r, g, b)
+            elseif e and e.kind == "bagslot" then DrawSlot(row, e.slot, focused, r, g, b)
+            elseif e then DrawItem(row, e.it, focused, index == B.focus[side], r, g, b) end
         end
     end
     if #rows == 0 then
-        col.empty:SetText(side == 1 and "Nothing in your bags." or
-            ((select(2, B.BagIDs())) == "none" and "No bank slots yet:\nbuy a tab in the game's bank." or "The bank is empty."))
+        local text
+        if B.search ~= "" then text = ('Nothing called "%s" here.'):format(B.search)
+        elseif side == 1 then text = "Nothing in your bags."
+        elseif (select(2, B.BagIDs())) == "none" then text = "No bank slots yet:\nbuy a tab in the game's bank."
+        else text = "The bank is empty." end
+        col.empty:SetText(text)
         col.empty:Show()
     else
         col.empty:Hide()
@@ -439,8 +623,9 @@ end
 
 local function Tooltip()
     if not GameTooltip then return end
-    local it = B.Focused()
-    if not (frame and frame:IsShown() and IMF.DB("satchel").bankTip and it) then
+    local row = B.FocusedRow()
+    local it = row and (row.kind == "item" and row.it or row.kind == "bagslot" and row.slot.state == "bag" and row.slot)
+    if not (frame and frame:IsShown() and IMF.DB("satchel").bankTip and it and not B.options) then
         if GameTooltip:IsOwned(frame) then GameTooltip:Hide() end
         return
     end
@@ -449,19 +634,141 @@ local function Tooltip()
     if B.side == 1 then GameTooltip:SetPoint("TOPRIGHT", frame, "TOPLEFT", -6, 0)
     else GameTooltip:SetPoint("TOPLEFT", frame, "TOPRIGHT", 6, 0) end
     -- (the old bank's own slots, bag -1, aren't a bag to the tooltip: the link)
-    local st = it.stacks[1]
+    local st = it.stacks and it.stacks[1]
     local ok = st and st.bag >= 0 and pcall(GameTooltip.SetBagItem, GameTooltip, st.bag, st.slot)
     if not ok then pcall(GameTooltip.SetHyperlink, GameTooltip, it.link) end
     GameTooltip:Show()
 end
 
-local function Legend()
+---------------------------------------------------------------------------
+-- L3: the options (Signet's "filters and options" button)
+---------------------------------------------------------------------------
+function B.OptionLines()
+    local lines = {}
+    local order = Order()
+    local name = "By group"
+    for _, o in ipairs(ORDERS) do if o[1] == order then name = o[2] end end
+    lines[#lines + 1] = { key = "order", text = ("Order:  %s  %s  %s"):format(Glyph("PADDLEFT", 14), name, Glyph("PADDRIGHT", 14)) }
+    lines[#lines + 1] = { key = "cleanBags", text = "Clean up your bags (the game's sort)" }
+    lines[#lines + 1] = { key = "cleanBank", text = "Clean up the bank (the game's sort)" }
     local it = B.Focused()
+    if it and it.itemID then
+        lines[#lines + 1] = { key = "usual", text = ("%s: %s"):format(it.name, it.usual and "stop calling it usually banked" or "usually banked (Y banks it)") }
+    end
+    local anyOpen = false
+    for _, r in ipairs(B.rows[B.side]) do if r.kind == "header" and not r.folded then anyOpen = true end end
+    lines[#lines + 1] = { key = anyOpen and "foldAll" or "unfoldAll", text = anyOpen and "Fold every group on this side" or "Unfold every group on this side" }
+    return lines
+end
+
+local function CleanUp(side)
+    local ok
+    if side == 1 then
+        ok = C_Container.SortBags and pcall(C_Container.SortBags)
+    elseif C_Container.SortBank and CharacterBankType() then
+        ok = pcall(C_Container.SortBank, CharacterBankType())
+    elseif C_Container.SortBankBags then
+        ok = pcall(C_Container.SortBankBags)
+    elseif _G.SortBankBags then
+        ok = pcall(_G.SortBankBags)
+    end
+    B.message = ok and (side == 1 and "Cleaning up your bags..." or "Cleaning up the bank...") or "The game has no clean up for that here."
+end
+
+local function CycleOrder(dir)
+    local s, i = IMF.DB("satchel"), 1
+    for k, o in ipairs(ORDERS) do if o[1] == Order() then i = k end end
+    s.bankOrder = ORDERS[(i - 1 + dir) % #ORDERS + 1][1]
+end
+
+local function Option(name)
+    local lines = B.OptionLines()
+    B.options = math.max(1, math.min(B.options or 1, #lines))
+    local line = lines[B.options]
+    if name == "B" or name == "L3" then B.options = nil
+    elseif name == "UP" then B.options = B.options <= 1 and #lines or B.options - 1
+    elseif name == "DOWN" then B.options = B.options >= #lines and 1 or B.options + 1
+    elseif line.key == "order" and (name == "LEFT" or name == "RIGHT" or name == "A") then
+        CycleOrder(name == "LEFT" and -1 or 1)
+        return B.Refresh()
+    elseif name == "A" then
+        if line.key == "cleanBags" then CleanUp(1)
+        elseif line.key == "cleanBank" then CleanUp(2)
+        elseif line.key == "usual" then
+            local it = B.Focused()
+            B.SetUsual(it.itemID, not it.usual)
+            B.message = (B.IsUsual(it.itemID) and "%s: usually banked. Y banks it with the rest."
+                or "%s: no longer usually banked."):format(it.name)
+        elseif line.key == "foldAll" or line.key == "unfoldAll" then
+            for _, r in ipairs(B.rows[B.side]) do
+                if r.kind == "header" then B.SetFolded(B.side, r.key, line.key == "foldAll") end
+            end
+        end
+        B.options = nil
+        return B.Refresh()
+    end
+    B.Render()
+end
+
+local function DrawOptions()
+    local o = frame.opts
+    if not B.options then o:Hide() return end
+    local lines = B.OptionLines()
+    B.options = math.max(1, math.min(B.options, #lines))
+    local r, g, b = Accent()
+    for i = 1, math.max(#lines, #o.lines) do
+        local l = o.lines[i]
+        if not l then
+            l = CreateFrame("Frame", nil, o)
+            l:SetSize(360, 28)
+            l:SetPoint("TOP", 0, -36 - (i - 1) * 28)
+            l.bg = l:CreateTexture(nil, "BACKGROUND")
+            l.bg:SetAllPoints()
+            l.bg:SetTexture(IMF.WHITE)
+            l.text = IMF.Text(l, IMF.FONT_PLAIN, 14)
+            l.text:SetPoint("LEFT", 10, 0)
+            o.lines[i] = l
+        end
+        l:SetShown(lines[i] ~= nil)
+        if lines[i] then
+            l.text:SetText(lines[i].text)
+            l.bg:SetVertexColor(r, g, b, i == B.options and 0.3 or 0)
+        end
+    end
+    o:SetHeight(48 + #lines * 28)
+    o:Show()
+end
+
+---------------------------------------------------------------------------
+-- R3: search by name (Steam + X brings the Deck's keyboard)
+---------------------------------------------------------------------------
+function B.Typing() return searchBox ~= nil and searchBox:HasFocus() == true end
+function B.Search(text)
+    B.search = text or ""
+    if searchBox and searchBox:GetText() ~= B.search then searchBox:SetText(B.search) end
+    for side = 1, 2 do B.focus[side] = 1 end
+    B.Refresh()
+end
+
+local function Legend()
+    if B.options then
+        return ("%s Choose    %s Order    %s Close"):format(Glyph("PAD1"), Glyph("PADDLEFT") .. Glyph("PADDRIGHT"), Glyph("PAD2")), ""
+    end
+    if B.Typing() then
+        return "Type a name. On the Steam Deck: Steam + X for its keyboard.", ("%s Done"):format(Glyph("PAD1"))
+    end
+    local row = B.FocusedRow()
     local toBank = B.side == 1
     local parts = {}
-    if it then
+    if row and row.kind == "header" then
+        parts[#parts + 1] = ("%s %s"):format(Glyph("PAD1"), row.folded and "Unfold" or "Fold")
+    elseif row and row.kind == "bagslot" then
+        local s = row.slot
+        if s.state == "empty" and B.SpareBag() then parts[#parts + 1] = ("%s Put a bag in"):format(Glyph("PAD1"))
+        elseif s.state == "buy" then parts[#parts + 1] = ("%s Buy (%s)"):format(Glyph("PAD1"), S.Money(s.cost or 0)) end
+    elseif row then
         parts[#parts + 1] = ("%s %s"):format(Glyph("PAD1"), toBank and "Bank all" or "Take all")
-        if #it.stacks > 1 then parts[#parts + 1] = ("%s One stack"):format(Glyph("PAD3")) end
+        if #row.it.stacks > 1 then parts[#parts + 1] = ("%s One stack"):format(Glyph("PAD3")) end
     end
     if toBank then
         local n = #B.UsualInBags(Shown(1))
@@ -470,11 +777,10 @@ local function Legend()
         local n = #B.QuestInBank(Shown(2))
         if n > 0 then parts[#parts + 1] = ("%s Take quest items (%d)"):format(Glyph("PAD4"), n) end
     end
-    if it then
-        parts[#parts + 1] = ("%s %s"):format(Glyph("PADLSTICK"), it.usual and "Not usually banked" or "Usually banked")
-    end
     local line1 = table.concat(parts, "    ")
-    local line2 = ("%s Sort    %s Tooltip    %s Game's bank"):format(Glyph("PADRSTICK"), Glyph("PADBACK"), Glyph("PAD2"))
+    local search = B.search ~= "" and ('Search "%s"'):format(B.search) or "Search"
+    local line2 = ("%s Options    %s %s    %s Tooltip    %s %s"):format(Glyph("PADLSTICK"), Glyph("PADRSTICK"), search,
+        Glyph("PADBACK"), Glyph("PAD2"), B.search ~= "" and "Clear search" or "Game's bank")
     return line1, line2
 end
 
@@ -486,21 +792,24 @@ function B.Render()
     frame.legend2:SetText(l2)
     frame.message:SetText(B.message or "")
     frame:SetHeight(PAD * 2 + HEAD + B.ROWS * ROW_H + FOOT)
+    DrawOptions()
     Tooltip()
 end
 
 function B.Refresh()
     for side = 1, 2 do
-        -- (the focus stays on the same item where it's still there)
-        local was = B.Focused(side)
+        -- (the focus stays on the same row where it's still there)
+        local was = B.FocusedRow(side)
+        local wasKey = was and (was.kind == "item" and was.it.key or was.kind == "header" and ("h:" .. was.key)
+            or was.kind == "bagslot" and ("s:" .. was.slot.n))
         B.rows[side] = B.Rows(side)
         local n = #B.rows[side]
         local found
         for i, r in ipairs(B.rows[side]) do
-            if was and r.kind == "item" and r.it.key == was.key then found = i break end
+            local key = r.kind == "item" and r.it.key or r.kind == "header" and ("h:" .. r.key) or ("s:" .. r.slot.n)
+            if wasKey and key == wasKey then found = i break end
         end
         B.focus[side] = found or math.max(1, math.min(B.focus[side], math.max(1, n)))
-        if n > 0 then B.focus[side] = Nearest(side, B.focus[side], 1) end
     end
     B.Render()
 end
@@ -508,26 +817,23 @@ end
 local function Move(dir)
     local rows = B.rows[B.side]
     if #rows == 0 then return end
-    local i = B.focus[B.side]
-    for _ = 1, #rows do
-        i = i + dir
-        if i < 1 then i = #rows elseif i > #rows then i = 1 end
-        if rows[i].kind == "item" then break end
-    end
+    local i = B.focus[B.side] + dir
+    if i < 1 then i = #rows elseif i > #rows then i = 1 end
     B.focus[B.side] = i
 end
 
 local function Jump(dir)
     local rows = B.rows[B.side]
     local i = B.focus[B.side]
-    -- (to the first item of the previous / next group)
     local heads = {}
     for k, r in ipairs(rows) do if r.kind == "header" then heads[#heads + 1] = k end end
     if #heads == 0 then return end
-    local cur = 1
-    for h, k in ipairs(heads) do if k < i then cur = h end end
-    local nextH = heads[(cur - 1 + dir) % #heads + 1]
-    B.focus[B.side] = Nearest(B.side, nextH + 1, 1)
+    local cur = 0
+    for h, k in ipairs(heads) do if k <= i then cur = h end end
+    local target
+    if dir > 0 then target = heads[cur % #heads + 1]
+    else target = heads[cur > 1 and (rows[i].kind == "header" and cur - 1 or cur) or #heads] end
+    B.focus[B.side] = target or heads[1]
 end
 
 local function Sound(kit, id)
@@ -535,23 +841,50 @@ local function Sound(kit, id)
 end
 
 function B.Press(name)
-    if name == "B" then B.Close() return end
+    if B.Typing() then
+        if name == "A" or name == "B" or name == "R3" then searchBox:ClearFocus() end
+        return B.Render()
+    end
+    if B.options then return Option(name) end
     local side = B.side
-    if name == "UP" then Move(-1)
+    local row = B.FocusedRow()
+    if name ~= "A" then B.armed = nil end
+    if name == "B" then
+        if B.search ~= "" then return B.Search("") end
+        B.Close()
+        return
+    elseif name == "UP" then Move(-1)
     elseif name == "DOWN" then Move(1)
     elseif name == "LEFT" or name == "RIGHT" or name == "TABPREV" or name == "TABNEXT" then
         B.side = side == 1 and 2 or 1
         Sound("U_CHAT_SCROLL_BUTTON", 1115)
     elseif name == "GROUPPREV" then Jump(-1)
     elseif name == "GROUPNEXT" then Jump(1)
-    elseif name == "A" or name == "X" then
-        local it = B.Focused()
-        if it then
-            local toBank = side == 1
-            if toBank and name == "A" and it.group ~= "quest" then B.SetUsual(it.itemID, true) end
-            B.Move(it, toBank, name == "X")
-            Sound("IG_BACKPACK_OPEN", 862)
+    elseif name == "A" and row and row.kind == "header" then
+        B.armed = nil
+        B.SetFolded(side, row.key, not row.folded)
+        Sound("U_CHAT_SCROLL_BUTTON", 1115)
+        return B.Refresh()
+    elseif name == "A" and row and row.kind == "bagslot" then
+        local s = row.slot
+        if s.state == "empty" then
+            B.armed = nil
+            B.PutBag(s)
+        elseif s.state == "buy" then
+            if B.armed ~= s.n then
+                B.armed = s.n
+                Sound("IG_MAINMENU_OPTION_CHECKBOX_ON", 856)
+            else
+                B.armed = nil
+                B.BuySlot(s)
+            end
         end
+    elseif (name == "A" or name == "X") and row and row.kind == "item" then
+        local it = row.it
+        local toBank = side == 1
+        if toBank and name == "A" and it.group ~= "quest" then B.SetUsual(it.itemID, true) end
+        B.Move(it, toBank, name == "X")
+        Sound("IG_BACKPACK_OPEN", 862)
     elseif name == "Y" then
         local list = side == 1 and B.UsualInBags() or B.QuestInBank()
         for _, it in ipairs(list) do B.Move(it, side == 1) end
@@ -560,25 +893,12 @@ function B.Press(name)
                 or "Nothing your quests need is in the bank."
         end
     elseif name == "L3" then
-        local it = B.Focused()
-        if it and it.itemID then
-            B.SetUsual(it.itemID, not it.usual)
-            B.message = (B.IsUsual(it.itemID) and "%s: usually banked. Y banks it with the rest."
-                or "%s: no longer usually banked."):format(it.name)
-            return B.Refresh()
-        end
+        B.options = 1
     elseif name == "R3" then
-        local ok
-        if side == 1 then
-            ok = C_Container.SortBags and pcall(C_Container.SortBags)
-        elseif C_Container.SortBank and CharacterBankType() then
-            ok = pcall(C_Container.SortBank, CharacterBankType())
-        elseif C_Container.SortBankBags then
-            ok = pcall(C_Container.SortBankBags)
-        elseif _G.SortBankBags then
-            ok = pcall(_G.SortBankBags)
+        if searchBox then
+            searchBox:SetFocus()
+            if searchBox.HighlightText then searchBox:HighlightText() end
         end
-        B.message = ok and (side == 1 and "Sorting your bags..." or "Sorting the bank...") or "The game has no sort for that here."
     elseif name == "BACK" then
         local s = IMF.DB("satchel")
         s.bankTip = not s.bankTip
@@ -611,6 +931,36 @@ local function Column(side)
     cols[side] = col
 end
 
+local function MakeSearch()
+    local edge = frame:CreateTexture(nil, "BORDER")
+    edge:SetTexture(IMF.WHITE)
+    edge:SetVertexColor(0.45, 0.4, 0.3, 1)
+    edge:SetSize(220, 22)
+    edge:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -PAD - 4, -PAD - 6)
+    local fill = frame:CreateTexture(nil, "ARTWORK")
+    fill:SetTexture(IMF.WHITE)
+    fill:SetVertexColor(0.02, 0.02, 0.02, 1)
+    fill:SetPoint("TOPLEFT", edge, "TOPLEFT", 1, -1)
+    fill:SetPoint("BOTTOMRIGHT", edge, "BOTTOMRIGHT", -1, 1)
+    searchBox = CreateFrame("EditBox", "ImmersedForeverSatchelBankSearch", frame)
+    searchBox:SetAllPoints(edge)
+    searchBox:SetAutoFocus(false)
+    if searchBox.SetMaxLetters then searchBox:SetMaxLetters(40) end
+    if searchBox.SetFontObject then searchBox:SetFontObject("GameFontHighlight") end
+    if searchBox.SetTextInsets then searchBox:SetTextInsets(6, 6, 0, 0) end
+    searchBox:SetScript("OnTextChanged", function(self, user)
+        if user and self:GetText() ~= B.search then B.Search(self:GetText()) end
+    end)
+    searchBox:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    searchBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    searchBox:SetScript("OnEditFocusGained", function() edge:SetVertexColor(1, 0.82, 0.2, 1); B.Render() end)
+    searchBox:SetScript("OnEditFocusLost", function() edge:SetVertexColor(0.45, 0.4, 0.3, 1); B.Render() end)
+    frame.searchHint = IMF.Text(frame, IMF.FONT_PLAIN, 12)
+    frame.searchHint:SetPoint("RIGHT", edge, "LEFT", -6, 0)
+    frame.searchHint:SetText(Glyph("PADRSTICK", 14) .. " Search")
+    frame.searchHint:SetTextColor(0.75, 0.75, 0.75)
+end
+
 local function Make()
     frame = CreateFrame("Frame", "ImmersedForeverSatchelBank", nil, "BackdropTemplate")
     frame:SetFrameStrata("FULLSCREEN_DIALOG")
@@ -625,11 +975,12 @@ local function Make()
     end
     Column(1)
     Column(2)
+    MakeSearch()
     frame.divider = frame:CreateTexture(nil, "ARTWORK")
     frame.divider:SetTexture(IMF.WHITE)
     frame.divider:SetVertexColor(0.6, 0.5, 0.3, 0.4)
     frame.divider:SetWidth(1)
-    frame.divider:SetPoint("TOP", 0, -PAD - 6)
+    frame.divider:SetPoint("TOP", 0, -PAD - 34)
     frame.divider:SetPoint("BOTTOM", 0, FOOT)
     frame.message = IMF.Text(frame, IMF.FONT_PLAIN, 13)
     frame.message:SetPoint("BOTTOM", 0, PAD + 40)
@@ -638,6 +989,23 @@ local function Make()
     frame.legend:SetPoint("BOTTOM", 0, PAD + 20)
     frame.legend2 = IMF.Text(frame, IMF.FONT_PLAIN, 13)
     frame.legend2:SetPoint("BOTTOM", 0, PAD)
+    -- (L3's options, over the middle)
+    local o = CreateFrame("Frame", nil, frame, "BackdropTemplate")
+    o:SetSize(380, 200)
+    o:SetPoint("CENTER", 0, 20)
+    o:SetFrameLevel(frame:GetFrameLevel() + 20)
+    if o.SetBackdrop then
+        o:SetBackdrop({ bgFile = IMF.WHITE, edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+            edgeSize = 14, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+        o:SetBackdropColor(0.04, 0.035, 0.03, 0.98)
+        o:SetBackdropBorderColor(0.8, 0.65, 0.35, 1)
+    end
+    o.title = IMF.Text(o, IMF.FONT, 15)
+    o.title:SetPoint("TOP", 0, -10)
+    o.title:SetText("Options")
+    o.lines = {}
+    o:Hide()
+    frame.opts = o
     frame:Hide()
     for key, name in pairs(NAV) do
         local b = CreateFrame("Button", "ImmersedForeverSatchelBankKey" .. key, frame)
@@ -650,6 +1018,8 @@ local function Make()
     end)
     frame:SetScript("OnHide", function()
         if not InCombatLockdown() then ClearOverrideBindings(frame) end
+        if B.Typing() then searchBox:ClearFocus() end
+        B.options, B.armed = nil, nil
         if GameTooltip and GameTooltip:IsOwned(frame) then GameTooltip:Hide() end
     end)
 end
@@ -757,7 +1127,8 @@ end
 local ev = CreateFrame("Frame")
 for _, event in ipairs({ "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW",
     "PLAYER_INTERACTION_MANAGER_FRAME_HIDE", "BAG_UPDATE_DELAYED", "PLAYERBANKSLOTS_CHANGED",
-    "BANK_TABS_CHANGED", "PLAYER_REGEN_DISABLED", "GET_ITEM_INFO_RECEIVED" }) do
+    "BANK_TABS_CHANGED", "BAG_CONTAINER_UPDATE", "PLAYER_MONEY", "PLAYER_REGEN_DISABLED",
+    "GET_ITEM_INFO_RECEIVED" }) do
     pcall(ev.RegisterEvent, ev, event)
 end
 local refreshSoon = false
@@ -804,8 +1175,17 @@ function B.Probe()
         IMF.Print(("Satchel bank: warband bank: type %s, can view %s, %d tabs bought%s."):format(tostring(account),
             okV and tostring(canView) or "unknown", n, n > 0 and (" (" .. table.concat(tabs, ", ") .. ")") or ""))
     end
+    local slots = B.BagSlots()
+    local parts = {}
+    for _, sl in ipairs(slots) do
+        parts[#parts + 1] = sl.state == "bag" and ("%d: %s (%d)"):format(sl.n, sl.name or "?", sl.slots or 0)
+            or sl.state == "empty" and ("%d: empty"):format(sl.n) or ("%d: to buy, %s"):format(sl.n, S.Money(sl.cost or 0))
+    end
+    IMF.Print(("Satchel bank: bag slots (most %s): %s"):format(tostring(B.maxBags), #parts > 0 and table.concat(parts, "; ") or "none read"))
     local have = {}
     for _, name in ipairs({ "C_Bank.FetchPurchasedBankTabIDs", "C_Bank.CloseBankFrame", "C_Bank.AutoDepositItemsIntoBank", "C_Bank.CanViewBank",
+        "C_Bank.FetchMaxNumBankTabs", "C_Bank.FetchPurchasedBankTabData", "C_Bank.FetchNextPurchasableBankTabData",
+        "C_Bank.PurchaseBankTab",
         "C_Container.SortBank", "C_Container.SortBankBags", "SortBankBags", "CloseBankFrame", "BankFrame" }) do
         local v = _G
         for part in name:gmatch("[^%.]+") do v = type(v) == "table" and v[part] or nil end
