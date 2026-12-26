@@ -257,6 +257,49 @@ T.test("Recipes: for sale, not known, soonest paid off first; the rest apart", f
     end)
 end)
 
+T.test("Recipes: named once the game has loaded them, drawn again as they come", function()
+    local item, loaded = _G.C_Item, {}
+    Run(function()
+        _G.C_TradeSkillUI = {}
+        _G.C_Item = {
+            GetItemInfo = function(id) if loaded[id] then return loaded[id], "item:" .. id .. ":link", 2, 1, 1, "", "", 1, "", 77 end end,
+            GetItemInfoInstant = function(id) return id, "Recipe", "Tailoring", "", 55 end,
+        }
+        IMF.Data.Recipes.recipes = { [21] = RECIPES[21], [22] = RECIPES[22] }
+        IMF.Game.Professions = function() return { [197] = 150 } end
+        -- (501's tooltip is there before its data; 502's is still loading)
+        IMF.Items.TipLines = function(id)
+            if id == 501 then return { "Pattern: Red Bag", "Requires Tailoring (125)" } end
+            return { "Retrieving item information" }
+        end
+        for id, price in pairs({ [101] = 100, [9001] = 1000, [9002] = 200, [501] = 2000, [502] = 280 }) do
+            Prices.Record(id, nil, price, W.now)
+        end
+        rawset(P.frame, "IsShown", function() return true end)
+        P.Go(R)
+        R.Dirty()
+        P.Render()
+        W.timers = {}
+        local function Shown(id) for _, r in ipairs(P.state.rows) do if r.id == id then return r end end end
+        T.eq(Shown("k21").text, "Pattern: Red Bag", "its tooltip's name")
+        T.eq(Shown("k21").icon, 55, "an icon at once")
+        T.eq(Shown("k21").link, "item:501", "and a tooltip to open")
+        T.eq(Shown("k22").text, "Recipe 502", "not the loading words")
+        W.Fire("GET_ITEM_INFO_RECEIVED", 4242, true)
+        W.Fire("GET_ITEM_INFO_RECEIVED", 502, false)
+        T.eq(#W.timers, 0, "nothing new to draw")
+        loaded[502] = "Pattern: Blue Bag"
+        W.Fire("GET_ITEM_INFO_RECEIVED", 502, true)
+        W.Fire("ITEM_DATA_LOAD_RESULT", 502, true)
+        T.eq(#W.timers, 1, "drawn again once")
+        Flush()
+        T.eq(Shown("k22").text, "Pattern: Blue Bag", "its name")
+        T.eq(Shown("k22").icon, 77, "its icon")
+    end)
+    _G.C_Item = item
+    rawset(P.frame, "IsShown", function() return false end)
+end)
+
 T.test("Crafting: a recipe's missing reagents go on the list at once", function()
     Run(function()
         _G.C_TradeSkillUI = {}
