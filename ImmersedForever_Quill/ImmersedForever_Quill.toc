@@ -2,7 +2,7 @@
 ## Title: Immersed Forever: Quill
 ## Notes: The game's chat, made for the Steam Deck: placed and sized with the layout editor, bigger text, fading out when nothing is said, short channel names, alerts for whispers and your name, quick replies and scrolling from the pad.
 ## Author: adrianrov
-## Version: 1.22.0
+## Version: 1.23.0
 ## Dependencies: ImmersedForever
 ## OptionalDeps: ImmersedForever_Lens
 ## X-License: MIT
