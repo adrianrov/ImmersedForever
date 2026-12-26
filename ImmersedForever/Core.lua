@@ -230,6 +230,17 @@ function IMF.ClassColor(unit)
     return c.r, c.g, c.b
 end
 
+-- A unit's raid marker (star, circle... skull) on a texture; answers whether
+-- it has one. The game may say which one as a secret (its docs mark every
+-- answer so): it can be drawn, never compared, so only "none" is told apart.
+function IMF.RaidMark(texture, unit)
+    if not (GetRaidTargetIndex and SetRaidTargetIconTexture) then return false end
+    local ok, index = pcall(GetRaidTargetIndex, unit)
+    if not ok or type(index) ~= "number" then return false end
+    if not Secret(index) and (index < 1 or index > 8) then return false end
+    return (pcall(SetRaidTargetIconTexture, texture, index))
+end
+
 ---------------------------------------------------------------------------
 -- A game frame drawn at alpha 0 without touching it (see the note at the top)
 ---------------------------------------------------------------------------

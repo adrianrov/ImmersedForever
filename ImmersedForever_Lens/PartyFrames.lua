@@ -245,13 +245,7 @@ local function Icons(m, unit, s)
     local role = s.roles and Bool(UnitGroupRolesAssigned, unit)
     if role and ROLE_ATLAS[role] and pcall(m.role.SetAtlas, m.role, ROLE_ATLAS[role]) then m.role:Show() else m.role:Hide() end
     -- raid marker
-    local mark = Bool(GetRaidTargetIndex, unit)
-    if type(mark) == "number" and mark >= 1 and mark <= 8 and SetRaidTargetIconTexture then
-        SetRaidTargetIconTexture(m.mark, mark)
-        m.mark:Show()
-    else
-        m.mark:Hide()
-    end
+    m.mark:SetShown(IMF.RaidMark(m.mark, unit))
     -- the ready check
     local answer = Bool(GetReadyCheckStatus, unit)
     if answer and READY[answer] then
