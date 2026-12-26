@@ -11,7 +11,7 @@ local N = {}
 IMF.WhatsNew = N
 
 N.entries = {
-    { version = "Unreleased", notes = {
+    { version = "1.24.0", notes = {
         { "Signet: what's selling comes first",
             "Sell, Crafting and Recipes worth buying put items that sell ahead of ones that only have a good price, with tags: Trending, Sells fast, Falling, Quiet... It learns from one scan to the next, so give it two." },
         { "Signet: consumables for your spec",
