@@ -5,6 +5,8 @@ Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries be
 
 ## Unreleased
 - **Satchel: the bank window no longer looks switched off.** The game panel's own pale ground was laid over the vault's stone and greyed everything out, the focused row turned a flat pale grey, and the slot frames dimmed the icons. The stone is darker now, the focused row is a gold band again, and the icons sit on their frames at full colour. **Groups fold with the game's plus and minus buttons**, as in Signet.
+- **Signet: nothing overlaps at the top any more.** "What you carry" broke over three lines into the tabs and the name box. The budget has the room on its row now: the scan button itself says when it can go again ("Scan again in 14 min"), and beside it only how old the last scan is. The lines under it stay clear of the list, and a long character or Pawn scale name is cut short instead of pushing the talent buttons out.
+- **Signet: the buttons at the bottom keep one order.** On every page: the face buttons (A, B, X, Y), the triggers, the sticks, View, and the D-pad last. **L2 / R2 share one button** (so do left / right), a glyph at each end; with a mouse, its left half goes back and its right half on. The list no longer changes height as you move between rows.
 - **Signet: recipes worth buying have their names.** Some showed "Recipe 5972" and no icon: the game hadn't loaded them yet when the list was made, and the list wasn't drawn again when it had. The icon and the tooltip are there at once now, and the name as soon as the game has it.
 
 ## 1.23.0

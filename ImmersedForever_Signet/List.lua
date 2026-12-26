@@ -410,8 +410,8 @@ function T.Legend()
     if row and row.all then out[1] = H({ "PAD1" }, "Buy all...", "A")
     elseif row and row.item then
         if row.item.state == "buy" then out[1] = H({ "PAD1" }, "Buy...", "A") end
-        out[#out + 1] = H({ "PADDLEFT" }, "Fewer", "left")
-        out[#out + 1] = H({ "PADDRIGHT" }, "More", "right")
+        out[#out + 1] = H({ "PADDLEFT" }, "Amount", "left")
+        out[#out + 1] = H({ "PADDRIGHT" }, "Amount", "right")
         out[#out + 1] = H({ "PAD3" }, "Remove", "X")
     end
     out[#out + 1] = H({ "PADLSTICK" }, "Options", "L3")
