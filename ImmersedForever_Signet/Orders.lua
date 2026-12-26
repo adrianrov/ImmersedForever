@@ -21,6 +21,24 @@ function Or.Info(id)
         stack = IMF.Number(stack) and stack or nil, icon = (IMF.Number(icon) or type(icon) == "string") and icon or nil }
 end
 
+-- What can be said of an item the game is still loading: its icon (always at
+-- hand), and its name from its tooltip, which can be there first. No stack
+-- or quality: those come with Or.Info.
+function Or.Early(id)
+    local C = C_Item
+    if C and C.RequestLoadItemDataByID then pcall(C.RequestLoadItemDataByID, id) end
+    local icon
+    if C and C.GetItemInfoInstant then
+        local ok, _, _, _, _, tex = pcall(C.GetItemInfoInstant, id)
+        icon = ok and (IMF.Number(tex) or type(tex) == "string") and tex or nil
+    end
+    -- (a line alone is the game's "Retrieving item information")
+    local lines = IMF.Items.TipLines and IMF.Items.TipLines(id)
+    local name = lines and #lines > 1 and type(lines[1]) == "string" and lines[1] ~= ""
+        and lines[1] ~= _G.RETRIEVING_ITEM_INFO and lines[1] or nil
+    return { name = name, icon = icon, link = "item:" .. id }
+end
+
 function Or.QualityColor(q)
     local c = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q or 1]
     if type(c) == "table" and IMF.Number(rawget(c, "r")) then return { c.r, c.g, c.b } end
