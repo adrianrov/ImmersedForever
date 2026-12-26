@@ -11,6 +11,12 @@ local N = {}
 IMF.WhatsNew = N
 
 N.entries = {
+    { version = "Unreleased", notes = {
+        { "Lens: raid markers on the compass",
+            "A star, skull... on a party member now shows in place of their dot, and over their portrait on the party frames. The game doesn't tell addons where a marked enemy or NPC is." },
+        { "Lens: party names on the compass",
+            "Compass > Name format: first name, first and last, or either one as an initial, as on your player frame." },
+    } },
     { version = "1.22.0", notes = {
         { "Signet: your sales history",
             "Y on the Auctions tab shows what sold, at what price, how long it took to sell, and what keeps coming back unsold. Kept 90 days." },

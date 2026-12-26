@@ -46,7 +46,8 @@ and extract it into `World of Warcraft/_forever_/Interface/AddOns`: it holds eve
   heading the right way, and turns small and plain in a fight.
 - **Compass**: a strip that turns with you. It shows N/E/S/W, a diamond for your focused quest (with
   the distance), smaller diamonds for other tracked quests, and your party in class colours with their
-  names. Things behind you wait at the edges.
+  names (first, last or initials, as you pick). A raid marker on a party member shows in place of their
+  dot. Things behind you wait at the edges.
 - **Cast bar**: Immersion's look (a line filling out from a diamond with the spell's icon), placed
   higher by default so it clears the gamepad buttons.
 - **Nameplates**: calm and pretty while you walk around; **in a fight** they switch to a detailed look
@@ -389,6 +390,7 @@ screenshot (Steam + R1) helps when something looks wrong.
 - Cast times are hidden by the game in a fight, so the cast bar's timer only shows outside combat.
   The fill still works.
 - Party members only show on the compass when the game reports their position (same zone, outdoors).
+- A raid marker on an enemy or NPC can't show on the compass: the game doesn't tell addons where they are.
 
 ## For developers: adding a component
 

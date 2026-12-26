@@ -3,6 +3,10 @@
 From 1.0.0 the whole suite (the core and every component) has one version and one release.
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
+## Unreleased
+- **Lens: raid markers show on the compass.** A star, skull or any other marker on a party member now takes the place of their dot, a little bigger than before. The setting was already there, but this game hides from addons which marker it is, so the compass kept drawing the dot. The marker over a member's portrait on the party frames had the same problem and shows now too. Only your group can be placed: the game doesn't tell addons where a marked enemy or NPC is.
+- **Lens: choose how party names are written on the compass.** Compass > **Name format**: first name, first and last name, or either one as an initial, the same choices as your player frame.
+
 ## 1.22.0
 - **Signet: your sales history, in the Auctions tab.** Signet used to forget a sale once its gold was on the way. Now it keeps what sold, for how much, how long it took to sell (from when Sell posted it to the game's "A buyer has been found" line), and what came back unsold, for 90 days per realm and faction. **Y** on Auctions switches to it (no new tab): one line an item with how many sold, the price they sold at (the middle of your last ten), how long they took, and how often it came back, under **Sells** and **Keeps coming back**. A on one you carry opens Sell's Post window; X forgets it; Y or B goes back to your auctions.
 - **Signet: Sell prices from your own sales.** The pane has a **You sold** line ("Sells in about 2 h at 9s, came back 1 of 4"), and with nobody listing the item, the price starts at **What you sold it for** before the usual price from scans (also a preset on Y and a choice for **The price starts at**). It warns when the lowest listed is well under what you sold it for, and when something came back unsold twice or more at the price you're asking. Cancelling in the game's own Auctions tab now also counts as cancelled, not sold.
