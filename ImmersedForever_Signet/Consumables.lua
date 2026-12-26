@@ -19,7 +19,7 @@
 local IMF = ImmersedForever
 local SG = IMF.Signet
 local M, P = SG.Market, SG.Panel
-local T = { name = "Consumables", keys = { left = true, right = true }, profile = true }
+local T = { name = "Consumables", under = "Buy", keys = { left = true, right = true }, profile = true }
 SG.Consumables = T
 
 IMF.RegisterDefaults({ signet = { consumablesAll = false } })
@@ -34,6 +34,7 @@ local quote       -- { itemID, qty, unit, total } while a commodity's price is a
 ---------------------------------------------------------------------------
 -- The kinds: the game's Consumables category and its subcategories
 ---------------------------------------------------------------------------
+function T.Blurb() return "Food, potions and elixirs for your level" end
 local function Kinds()
     local want = (_G.AUCTION_CATEGORY_CONSUMABLES or "Consumables"):lower()
     for _, cat in ipairs(_G.AuctionCategories or {}) do
@@ -399,13 +400,16 @@ local hold = IMF.Glyphs.Markup("PAD1", 20)
 local function Done(c, qty)
     return function(ok, why)
         if ok then
+            if SG.List then SG.List.Bought(c.itemID, qty) end
             local text = ("Bought %s%s. It's in your mailbox."):format(qty > 1 and (qty .. " x ") or "", c.name)
             P.Banner("ok", text)
             IMF.Print(text)
             if c.onBought then c.onBought() else T.Scan() end
         elseif ok == false then
             P.Banner("fail", ("Couldn't buy %s: %s."):format(c.name, why or "the auction house said no"))
+            if c.onFail then c.onFail() end
         else
+            if c.onFail then c.onFail() end
             P.Banner("fail", ("No answer buying %s: it most likely didn't go through. Check your mail before trying again."):format(c.name))
         end
         P.Render()
@@ -500,7 +504,13 @@ local function OpenBuy(c)
         }
     end
     local o = { icon = c.icon, name = c.name, color = QualityColor(c.quality), okText = "Buy", ready = false,
-        lines = lines(nil), wait = "Asking the auction house for the total..." }
+        lines = lines(nil), wait = "Asking the auction house for the total...",
+        onCancel = function()
+            T.HoldCancel()
+            if c.onCancel then c.onCancel() end
+        end }
+    -- (not when it's the list doing the buying)
+    if SG.List and not c.listed then SG.List.Offer(o, c, qty) end
     if c.unit * qty > (GetMoney() or 0) then
         o.okText, o.wait = false, "You don't have enough money for that many."
         return P.Confirm(o)
@@ -517,11 +527,13 @@ local function OpenBuy(c)
             q.buying = true
             quote = nil
             local ok = pcall(C_AuctionHouse.ConfirmCommoditiesPurchase, c.itemID, qty)
-            if not ok then return P.Banner("fail", "Not bought: the auction house didn't take the order. Try again.") end
+            if not ok then
+                if c.onFail then c.onFail() end
+                return P.Banner("fail", "Not bought: the auction house didn't take the order. Try again.")
+            end
             P.Banner("info", ("Buying %d x %s for %s..."):format(qty, c.name, SG.Money(q.total)))
             M.Watch({ name = c.name, onDone = Done(c, qty) })
         end
-        o.onCancel = function() T.HoldCancel() end
         o.update = function(total)
             local up = total > c.unit * qty * 1.1
             P.ConfirmUpdate({ ready = true, lines = lines(total),
@@ -544,11 +556,15 @@ local function OpenBuy(c)
         qty = 1
         o.onOK = function()
             local ok = pcall(C_AuctionHouse.PlaceBid, best.auctionID, best.buyout)
-            if not ok then return P.Banner("fail", "Not bought: the auction house didn't take the order. Try again.") end
+            if not ok then
+                if c.onFail then c.onFail() end
+                return P.Banner("fail", "Not bought: the auction house didn't take the order. Try again.")
+            end
             P.Banner("info", ("Buying %s for %s..."):format(c.name, SG.Money(best.buyout)))
             M.Watch({ name = c.name, onDone = Done(c, 1) })
         end
-        P.ConfirmUpdate({ ready = true, lines = lines(best.buyout) })
+        P.ConfirmUpdate({ ready = true, lines = lines(best.buyout),
+            warn = best.buyout > c.unit * 1.1 and ("It was %s when last looked at."):format(SG.Money(c.unit)) or nil })
     end)
 end
 
@@ -570,7 +586,8 @@ qev:SetScript("OnEvent", function(_, event, a1, a2)
         else
             P.Banner("fail", "Not bought: that many aren't for sale at that price any more. Searching again.")
         end
-        if c and c.onBought then c.onBought() else T.Scan() end
+        -- (nothing was bought: an order of several must not count it)
+        if c and c.onGone then c.onGone() elseif c and c.onBought then c.onBought() else T.Scan() end
     end
 end)
 

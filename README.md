@@ -132,18 +132,27 @@ the pad, each button meaning the same thing on every tab:
 
 | Button | Does |
 | --- | --- |
-| L1 / R1 | The tabs |
+| L1 / R1 | The tabs: **Buy, Sell, Auctions, Crafting** (each comes back to the page you left open) |
 | D-pad up / down | Move |
 | L2 / R2 | The previous / next group (slot, kind, category), else a page |
 | D-pad left / right | The row's number: how many (Consumables, Buy, Crafting, Crates), the price (Sell); on Upgrades' overview, the slot's option |
 | A | Open or fold a row, or **Buy... / Post... / Cancel...**: the confirm window, where A does it |
-| B | Back one step (an editor, the filters, an item's listings), then out of Signet |
+| B | Back one step (an editor, the filters, an item's listings, a page), then out of Signet |
 | X | Type or set an exact value: a name or a bid (Buy), the price (Sell); Sort on Upgrades, order on Crafting and Crates |
-| Y | Money: the budget (Upgrades, Consumables, Buy), the price preset (Sell); on Auctions, your sales history |
+| Y | Money: the budget (Upgrades, Consumables, Buy), the price preset (Sell); on Auctions, your sales history; in a Buy... window, onto your shopping list |
 | View | The item's tooltip, on and off |
 | L3 | Filters and options (on Upgrades, whom it shops for too) |
 | R3 | Search again (on Sell, a full price scan; on Auctions, look at your auctions again; on Crafting and Crates, check prices) |
 
+- **Four tabs, with pages**: Buy's first page opens the **Shopping list**, **Upgrades**, **Consumables** and
+  **Waylaid Crates**, above the search; Crafting's opens **Recipes worth buying**. A opens a page, B steps
+  back to its line.
+- **Shopping list**: what you need, less what you carry, at today's prices, with the total against your
+  budget. **Y in a Buy... window** adds what you're looking at (not gear with random stats); under a recipe
+  on Crafting, one line adds everything it's missing. **Buy it all** goes through it one Buy... window after
+  another; cancelling one stops there. Left / right how many, X takes one off, R3 checks prices. What a
+  merchant you've visited sells for less is set apart, and what you buy goes off the list. Kept for each
+  character.
 - **Prices of its own**: every search adds the lowest buyouts it sees to Immersed Forever's own price
   book, and R3 on Sell reads every listing's price (one full scan every 15 minutes). Auctionator's
   prices are used when it's installed; without it, nothing is missing.
@@ -208,7 +217,12 @@ the pad, each button meaning the same thing on every tab:
   you're missing. X changes the order (profit, profit for each gold, name); R3 checks prices on
   the auction house, what has none first; L3 also groups by profession and hides what doesn't
   profit.
-- **Crates**: Waylaid Crates and Merchant's Favor, after Crafting. Each crate with what filling
+- **Recipes worth buying**: a page of Crafting. The recipes of your professions you don't know that are for
+  sale now (or that a merchant you've visited sells), with what each earns every time you make and sell the
+  item, and **how many sales pay for the recipe**, the soonest first. The ones above your skill come after,
+  and the ones that wouldn't earn anything are left out. It goes by usual prices and can't tell how fast an
+  item sells: with View's tooltip off, the line under the list says how many days its price rests on.
+- **Crates**: Waylaid Crates and Merchant's Favor, a page of Buy. Each crate with what filling
   it costs you (the crate unless you carry one, and its cheapest bundle less what you carry), the
   Favor it gives and the **gold a Favor**, the cheapest first; crates in your bags come first, and
   sealed ones get a reminder of where to hand them in. A opens a crate's bundles (A on one buys

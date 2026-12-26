@@ -18,7 +18,8 @@
 --   L3         filters, L2 / R2 the groups, View the tooltip, B back
 local IMF = ImmersedForever
 local SG = IMF.Signet
-local M, P = SG.Market, SG.Panel
+local M, P, Or = SG.Market, SG.Panel, SG.Orders
+local Info, QualityColor, BagCounts, ItemKey = Or.Info, Or.QualityColor, Or.BagCounts, Or.ItemKey
 local T = { name = "Crafting", budget = false, chips = false, tipKey = "craftingTooltip",
     keys = { left = true, right = true } }
 SG.Crafting = T
@@ -43,6 +44,7 @@ local GREY = { 0.7, 0.7, 0.7 }
 local GREEN = { 0.4, 1, 0.5 }
 local RED = { 1, 0.45, 0.4 }
 local WHITE = { 0.9, 0.9, 0.9 }
+local GOLD = { 1, 0.82, 0.2 }
 local TIMES = { 1, 2, 3, 4, 5, 10, 15, 20, 25, 50, 100 }
 local function S() return IMF.DB("signet") end
 local function Glyph(key, size) return IMF.Glyphs.Markup(key, size or 20) end
@@ -154,35 +156,6 @@ T.Spells = Spells
 ---------------------------------------------------------------------------
 -- The list
 ---------------------------------------------------------------------------
-local function Info(id)
-    local get = C_Item and C_Item.GetItemInfo or _G.GetItemInfo
-    if not get then return nil end
-    local ok, name, link, quality, _, _, _, _, stack, _, icon = pcall(get, id)
-    if not ok or type(name) ~= "string" or name == "" then return nil end
-    return { name = name, link = type(link) == "string" and link or nil, quality = IMF.Number(quality) and quality or nil,
-        stack = IMF.Number(stack) and stack or nil, icon = (IMF.Number(icon) or type(icon) == "string") and icon or nil }
-end
-
-local function QualityColor(q)
-    local c = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q or 1]
-    if type(c) == "table" and IMF.Number(rawget(c, "r")) then return { c.r, c.g, c.b } end
-    return { 1, 1, 1 }
-end
-
-local function BagCounts()
-    local have = {}
-    for _, bag in ipairs(IMF.BagIDs()) do
-        local okN, n = pcall(C_Container.GetContainerNumSlots, bag)
-        for slot = 1, (okN and IMF.Number(n)) and n or 0 do
-            local ok, info = pcall(C_Container.GetContainerItemInfo, bag, slot)
-            if ok and type(info) == "table" and IMF.Number(rawget(info, "itemID")) then
-                have[info.itemID] = (have[info.itemID] or 0) + (IMF.Number(rawget(info, "stackCount")) and info.stackCount or 1)
-            end
-        end
-    end
-    return have
-end
-
 -- (how many it can make from what's in your bags)
 local function CanMake(c, have)
     local n
@@ -257,6 +230,25 @@ local function Signed(v)
     return (v >= 0 and "+" or "-") .. SG.Money(math.abs(v))
 end
 
+-- (the reagents you don't carry enough of, for the number you'll make)
+function T.Missing(e)
+    local out, have = {}, list and list.have or {}
+    for _, part in ipairs(e.c.parts) do
+        local need = part.count * Times(e.spell)
+        if need > (have[part.id] or 0) then out[#out + 1] = { id = part.id, need = need } end
+    end
+    return out
+end
+local function AddMissing(e)
+    local missing = T.Missing(e)
+    for _, m in ipairs(missing) do
+        local info = Info(m.id)
+        SG.List.For("r" .. e.spell, e.name, m.id, m.need, info and info.name)
+    end
+    P.Banner("ok", ("On your shopping list: %d reagent%s for %d x %s."):format(#missing, #missing == 1 and "" or "s",
+        Times(e.spell), e.name), 5)
+end
+
 local function RecipeRow(e)
     local c = e.c
     local made = c.made > 1 and (c.made % 1 == 0 and tostring(c.made) or ("%.1f"):format(c.made)) or nil
@@ -319,11 +311,19 @@ end
 function T.Rows()
     local entries = List().entries
     local s = S()
-    local rows = {}
+    -- (the recipes you could buy, when there are any you don't know)
+    local rows = SG.Recipes.Any() and P.PageRows(T) or {}
+    local links = #rows
     local function Add(e)
         rows[#rows + 1] = RecipeRow(e)
         if open[e.spell] then
             for _, part in ipairs(e.c.parts) do rows[#rows + 1] = ReagentRow(e, part) end
+            local short = #T.Missing(e)
+            if short > 0 then
+                rows[#rows + 1] = { kind = "item", id = "l" .. e.spell, entry = e, listAll = true, color = GOLD, cols = {},
+                    text = short == 1 and "      Add what's missing to your shopping list"
+                        or ("      Add all %d missing to your shopping list"):format(short) }
+            end
         end
     end
     if s.craftGroup then
@@ -356,7 +356,7 @@ function T.Rows()
             for _, e in ipairs(unpriced) do Add(e) end
         end
     end
-    if #rows == 0 then rows[1] = { kind = "note", text = NoneNote(), dim = true } end
+    if #rows == links then rows[#rows + 1] = { kind = "note", text = NoneNote(), dim = true } end
     return rows
 end
 
@@ -384,14 +384,6 @@ end
 -- Checking prices: each item searched on the auction house (its lowest
 -- price goes into the price book as the search comes back)
 ---------------------------------------------------------------------------
-local function ItemKey(id)
-    if C_AuctionHouse and C_AuctionHouse.MakeItemKey then
-        local ok, k = pcall(C_AuctionHouse.MakeItemKey, id)
-        if ok and type(k) == "table" and rawget(k, "itemID") then return k end
-    end
-    return { itemID = id, itemLevel = 0, itemSuffix = 0, battlePetSpeciesID = 0 }
-end
-
 -- (what it searches: what has no price first, then the top recipes')
 function T.ToCheck()
     local want, seen = {}, {}
@@ -456,7 +448,8 @@ local function BuyReagent(row)
     SG.Consumables.OpenBuy({ itemID = part.id, key = ItemKey(part.id), name = name, icon = info and info.icon,
         quality = info and info.quality, link = info and info.link, commodity = not info or (info.stack or 1) > 1,
         unit = part.each, available = short, qty = short,
-        qtyHint = ("what's missing to make %d"):format(Times(e.spell)), onBought = Dirty })
+        qtyHint = ("what's missing to make %d"):format(Times(e.spell)), onBought = Dirty,
+        recipe = { key = "r" .. e.spell, name = e.name, need = need } })
 end
 T.BuyReagent = BuyReagent
 
@@ -507,6 +500,7 @@ function T.Act(row, action)
         return Tick()
     end
     if action ~= "A" and action ~= "hold" then return end
+    if row.listAll then return AddMissing(e) end
     if row.part then return BuyReagent(row) end
     open[e.spell] = not open[e.spell] or nil
     Tick()
@@ -528,7 +522,9 @@ function T.Legend()
     local H = P.Hint
     local row = P.Focused()
     local out = {}
-    if row and row.part then out[#out + 1] = H({ "PAD1" }, "Buy...", "A")
+    if row and row.page then out[#out + 1] = H({ "PAD1" }, "Open", "A")
+    elseif row and row.listAll then out[#out + 1] = H({ "PAD1" }, "Add to list", "A")
+    elseif row and row.part then out[#out + 1] = H({ "PAD1" }, "Buy...", "A")
     elseif row and row.entry then out[#out + 1] = H({ "PAD1" }, open[row.entry.spell] and "Fold" or "Reagents", "A") end
     if row and row.entry then
         out[#out + 1] = H({ "PADDLEFT" }, "Fewer", "left")

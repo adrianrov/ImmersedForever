@@ -36,7 +36,7 @@ function SG.Options(root, rootLayout)
         "What it costs you: the buyout less what a vendor pays for the piece it replaces.")
     Slider(cat, "signet", "levelsBelow", "Search from this many levels below", 0, 60, 1,
         "Gear made for levels far below is rarely an upgrade; a smaller search is quicker.")
-    Checkbox(cat, "signet", "autoScan", "Search as the auction house opens", "Off: R3 in the panel searches.")
+    Checkbox(cat, "signet", "autoScan", "Search as Upgrades opens", "Off: R3 in the panel searches.")
     Header(layout, "How gear is scored (better by at least, the armour rule): Immersed Forever's Gear scoring page.")
 
     -- Another character
@@ -83,6 +83,9 @@ function SG.Options(root, rootLayout)
     Checkbox(cat, "signet", "craftGroup", "Group by profession")
     Checkbox(cat, "signet", "craftProfitOnly", "Only the ones that make a profit")
     Checkbox(cat, "signet", "craftUnpriced", "Show the ones not priced yet", "At the end of the list; R3 in the panel checks their prices.")
+    Dropdown(cat, "signet", "recipeSort", "Recipes worth buying: order", { { "soon", "Pays for itself soonest" },
+        { "profit", "Most profit first" }, { "price", "Cheapest first" } }, "X on that page switches it too.")
+    Checkbox(cat, "signet", "recipeLater", "Recipes worth buying: show the ones above your skill")
 
     -- Crates
     cat, layout = Page(root, "Crates")

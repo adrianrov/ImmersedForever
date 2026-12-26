@@ -12,8 +12,8 @@ end
 
 T.test("View turns the tooltip on and off on every tab", function()
     Show(true)
-    for i = 1, P.TabCount() do
-        P.SetTab(i)
+    for _, tab in ipairs(P.Pages()) do
+        P.Go(tab)
         local before = P.TipOn()
         local profile = _G.ImmersedForeverDB.signet.profile
         P.Click("BACK")
