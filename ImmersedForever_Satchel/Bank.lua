@@ -458,7 +458,7 @@ end
 ---------------------------------------------------------------------------
 -- The window: parented to nothing, so it stays when the interface is hidden
 ---------------------------------------------------------------------------
-local ROW_H, COL_W, PAD, HEAD, FOOT = 34, 380, 10, 62, 58
+local ROW_H, COL_W, PAD, HEAD, FOOT, TITLE = 36, 380, 12, 62, 64, 26
 local frame, buttons = nil, {}
 local cols = {}
 local searchBox
@@ -474,6 +474,32 @@ end
 local EMPTY_BAG = "Interface\\PaperDoll\\UI-Backpack-EmptySlot"
 local LOCKED = "Interface\\Buttons\\LockButton-Locked-Up"
 
+-- The game's own bank art (its vault look) where this client has it, else
+-- a plain stand-in: true when the atlas was set
+local function Atlas(tex, name)
+    if not (tex.SetAtlas and C_Texture and C_Texture.GetAtlasInfo) then return false end
+    local ok, info = pcall(C_Texture.GetAtlasInfo, name)
+    if not (ok and type(info) == "table") then return false end
+    return pcall(tex.SetAtlas, tex, name) == true
+end
+B.Atlas = Atlas
+local function NewFrame(kind, name, parent, template)
+    if template then
+        local ok, f = pcall(CreateFrame, kind, name, parent, template)
+        if ok and f then return f end
+    end
+    return CreateFrame(kind, name, parent)
+end
+-- (a focus band: the accent fading to the right, a bright edge on its left)
+local function Band(row, r, g, b, a)
+    local ok = a > 0 and CreateColor and pcall(row.bg.SetGradient, row.bg, "HORIZONTAL",
+        CreateColor(r, g, b, a), CreateColor(r, g, b, a * 0.1))
+    if not ok then row.bg:SetVertexColor(r, g, b, a) else row.bg:SetVertexColor(1, 1, 1, 1) end
+    if a == 0 then row.bg:SetVertexColor(r, g, b, 0) end
+    row.edge:SetShown(a >= 0.25)
+    row.edge:SetVertexColor(r, g, b, 1)
+end
+
 local function Row(col, i)
     local row = CreateFrame("Button", nil, col)
     row:SetSize(COL_W, ROW_H)
@@ -482,21 +508,42 @@ local function Row(col, i)
     row.bg = row:CreateTexture(nil, "BACKGROUND")
     row.bg:SetAllPoints()
     row.bg:SetTexture(IMF.WHITE)
+    row.edge = row:CreateTexture(nil, "BORDER")
+    row.edge:SetTexture(IMF.WHITE)
+    row.edge:SetWidth(2)
+    row.edge:SetPoint("TOPLEFT")
+    row.edge:SetPoint("BOTTOMLEFT")
+    row.edge:Hide()
     row.icon = row:CreateTexture(nil, "ARTWORK")
-    row.icon:SetSize(ROW_H - 6, ROW_H - 6)
-    row.icon:SetPoint("LEFT", 4, 0)
+    row.icon:SetSize(ROW_H - 10, ROW_H - 10)
+    row.icon:SetPoint("LEFT", 8, 0)
+    -- (the game's bank slot frame round the icon, and its quality's colour)
+    row.rim = row:CreateTexture(nil, "OVERLAY", nil, 1)
+    row.rim:SetPoint("TOPLEFT", row.icon, "TOPLEFT", -4, 4)
+    row.rim:SetPoint("BOTTOMRIGHT", row.icon, "BOTTOMRIGHT", 4, -4)
+    if not Atlas(row.rim, "bank-frame-item-slotframe") then row.rim:Hide(); row.rim.none = true end
+    row.quality = row:CreateTexture(nil, "OVERLAY", nil, 2)
+    row.quality:SetAllPoints(row.icon)
+    if row.quality:SetTexture("Interface\\Common\\WhiteIconFrame") == false then row.quality.none = true end
+    row.quality:Hide()
+    row.rule = row:CreateTexture(nil, "BORDER")
+    row.rule:SetTexture(IMF.WHITE)
+    row.rule:SetHeight(1)
+    row.rule:SetPoint("BOTTOMLEFT", 4, 2)
+    row.rule:SetPoint("BOTTOMRIGHT", -4, 2)
+    row.rule:Hide()
     row.label = IMF.Text(row, IMF.FONT_PLAIN, 14)
-    row.label:SetPoint("TOPLEFT", row.icon, "TOPRIGHT", 8, 0)
+    row.label:SetPoint("TOPLEFT", row.icon, "TOPRIGHT", 10, 0)
     row.label:SetPoint("RIGHT", row, "RIGHT", -60, 0)
     row.label:SetJustifyH("LEFT")
     row.why = IMF.Text(row, IMF.FONT_PLAIN, 11)
-    row.why:SetPoint("BOTTOMLEFT", row.icon, "BOTTOMRIGHT", 8, 0)
+    row.why:SetPoint("BOTTOMLEFT", row.icon, "BOTTOMRIGHT", 10, 0)
     row.why:SetPoint("RIGHT", row, "RIGHT", -60, 0)
     row.why:SetJustifyH("LEFT")
     row.count = IMF.Text(row, IMF.FONT_PLAIN, 14)
     row.count:SetPoint("RIGHT", -8, 0)
     row.head = IMF.Text(row, IMF.FONT, 13)
-    row.head:SetPoint("BOTTOMLEFT", 4, 4)
+    row.head:SetPoint("BOTTOMLEFT", 4, 7)
     row:SetScript("OnClick", function(self, mouse)
         if not self.index then return end
         B.side, B.focus[col.side] = col.side, self.index
@@ -526,18 +573,32 @@ function B.Focused(side)
     return r and r.kind == "item" and r.it or nil
 end
 
+-- (the icon's frame: the game's slot frame, tinted by its quality)
+local function Rim(row, quality, show)
+    if not row.rim.none then row.rim:SetShown(show) end
+    local q = show and not row.quality.none and quality and quality > 1
+    row.quality:SetShown(q and true or false)
+    if q then row.quality:SetVertexColor(QualityColor(quality)) end
+end
+
 local function DrawHeader(row, e, focused, r, g, b)
     row.icon:Hide(); row.label:SetText(""); row.why:SetText("")
+    Rim(row, nil, false)
+    row.rule:Show()
+    local ok = CreateColor and pcall(row.rule.SetGradient, row.rule, "HORIZONTAL", CreateColor(r, g, b, 0.8), CreateColor(r, g, b, 0))
+    if not ok then row.rule:SetVertexColor(r, g, b, 0.5) end
     row.head:SetText(("%s  %s"):format(e.folded and "+" or "-", e.text))
     row.head:SetTextColor(r, g, b)
     row.count:SetText(e.n and e.n > 0 and ("(%d)"):format(e.n) or "")
     row.count:SetTextColor(0.75, 0.75, 0.75)
-    row.bg:SetVertexColor(r, g, b, focused and 0.25 or 0)
+    Band(row, r, g, b, focused and 0.3 or 0)
 end
 
 local function DrawSlot(row, s, focused, r, g, b)
     row.head:SetText("")
+    row.rule:Hide()
     row.icon:Show()
+    Rim(row, s.state == "bag" and s.quality or nil, true)
     row.count:SetText("")
     row.why:SetTextColor(0.7, 0.7, 0.7)
     row.label:SetTextColor(1, 1, 1)
@@ -552,7 +613,7 @@ local function DrawSlot(row, s, focused, r, g, b)
         local spare = B.SpareBag()
         row.why:SetText(spare and ("%s puts in your %s"):format(Glyph("PAD1", 13), spare.name) or "Carry an empty bag to put one in")
     else
-        row.icon:SetTexture(LOCKED)
+        if not Atlas(row.icon, "bankslot-icon-lock") then row.icon:SetTexture(LOCKED) end
         row.label:SetText("Buy a bag slot")
         local armed = B.armed == s.n
         if armed then
@@ -565,13 +626,15 @@ local function DrawSlot(row, s, focused, r, g, b)
             row.why:SetText(S.Money(s.cost or 0))
         end
     end
-    row.bg:SetVertexColor(r, g, b, focused and 0.3 or 0)
+    Band(row, r, g, b, focused and 0.35 or 0)
 end
 
 local function DrawItem(row, it, focused, faint, r, g, b)
     row.head:SetText("")
+    row.rule:Hide()
     row.icon:Show()
     row.icon:SetTexture(it.icon)
+    Rim(row, it.quality, true)
     row.label:SetText(it.name or "?")
     row.label:SetTextColor(QualityColor(it.quality))
     local why = it.why or ""
@@ -580,7 +643,7 @@ local function DrawItem(row, it, focused, faint, r, g, b)
     if it.group == "quest" then row.why:SetTextColor(1, 0.5, 0.1) else row.why:SetTextColor(0.7, 0.7, 0.7) end
     row.count:SetText(it.count > 1 and ("x" .. it.count) or "")
     row.count:SetTextColor(1, 1, 1)
-    row.bg:SetVertexColor(r, g, b, focused and 0.3 or (faint and 0.1 or 0))
+    Band(row, r, g, b, focused and 0.35 or (faint and 0.12 or 0))
 end
 
 local function DrawColumn(side)
@@ -791,7 +854,8 @@ function B.Render()
     frame.legend:SetText(l1)
     frame.legend2:SetText(l2)
     frame.message:SetText(B.message or "")
-    frame:SetHeight(PAD * 2 + HEAD + B.ROWS * ROW_H + FOOT)
+    frame:SetHeight(PAD * 2 + TITLE + HEAD + B.ROWS * ROW_H + FOOT)
+    if frame.money then frame.money:SetText(S.Money(GetMoney and GetMoney() or 0)) end
     DrawOptions()
     Tooltip()
 end
@@ -918,7 +982,7 @@ B.NAV = NAV
 local function Column(side)
     local col = CreateFrame("Frame", nil, frame)
     col:SetSize(COL_W, HEAD + B.ROWS * ROW_H)
-    col:SetPoint("TOPLEFT", PAD + (side - 1) * (COL_W + PAD), -PAD)
+    col:SetPoint("TOPLEFT", PAD + (side - 1) * (COL_W + PAD), -PAD - TITLE)
     col.side, col.rows = side, {}
     col.title = IMF.Text(col, IMF.FONT, 16)
     col.title:SetPoint("TOPLEFT", 4, -4)
@@ -936,7 +1000,7 @@ local function MakeSearch()
     edge:SetTexture(IMF.WHITE)
     edge:SetVertexColor(0.45, 0.4, 0.3, 1)
     edge:SetSize(220, 22)
-    edge:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -PAD - 4, -PAD - 6)
+    edge:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -PAD - 4, -PAD - TITLE - 6)
     local fill = frame:CreateTexture(nil, "ARTWORK")
     fill:SetTexture(IMF.WHITE)
     fill:SetVertexColor(0.02, 0.02, 0.02, 1)
@@ -961,32 +1025,98 @@ local function MakeSearch()
     frame.searchHint:SetTextColor(0.75, 0.75, 0.75)
 end
 
+-- The vault: the game's flat panel (its metal frame and title, as Signet's
+-- window), the dark stone of the game's bank behind, the banker's face in a
+-- ring at the top left, your money at the foot
+local function Chrome()
+    local chrome = NewFrame("Frame", nil, frame, "DefaultPanelFlatTemplate")
+    chrome:SetAllPoints()
+    chrome:SetFrameLevel(frame:GetFrameLevel())
+    local tc = rawget(chrome, "TitleContainer")
+    frame.titleText = type(tc) == "table" and type(tc.TitleText) == "table" and tc.TitleText
+        or type(rawget(chrome, "TitleText")) == "table" and chrome.TitleText or nil
+    frame.chrome = chrome
+    local ground = frame:CreateTexture(nil, "BACKGROUND")
+    ground:SetPoint("TOPLEFT", 4, -TITLE + 4)
+    ground:SetPoint("BOTTOMRIGHT", -4, 4)
+    ground:SetColorTexture(0.06, 0.06, 0.07, 0.96)
+    local stone = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
+    stone:SetAllPoints(ground)
+    if not Atlas(stone, "bank-frame-background") then
+        if stone:SetTexture("Interface\\FrameGeneral\\UI-Background-Rock", "REPEAT", "REPEAT") == false then
+            stone:Hide()
+        else
+            if stone.SetHorizTile then stone:SetHorizTile(true); stone:SetVertTile(true) end
+            stone:SetVertexColor(0.5, 0.5, 0.52, 1)
+        end
+    end
+    -- (no flat panel on this client: a plain edge instead)
+    if not frame.titleText and frame.SetBackdrop then
+        frame:SetBackdrop({ edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 14 })
+        frame:SetBackdropBorderColor(0.6, 0.6, 0.62, 1)
+        frame.titleText = IMF.Text(frame, IMF.FONT, 14)
+        frame.titleText:SetPoint("TOP", 0, -6)
+    end
+    local face = frame:CreateTexture(nil, "OVERLAY", nil, 1)
+    face:SetSize(52, 52)
+    face:SetPoint("TOPLEFT", -14, 14)
+    local mask = frame.CreateMaskTexture and frame:CreateMaskTexture()
+    if mask then
+        mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        mask:SetAllPoints(face)
+        face:AddMaskTexture(mask)
+    end
+    local ring = frame:CreateTexture(nil, "OVERLAY", nil, 2)
+    ring:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+    ring:SetSize(88, 88)
+    ring:SetPoint("TOPLEFT", face, "TOPLEFT", -6, 6)
+    frame.face, frame.ring = face, ring
+    frame.money = IMF.Text(frame, IMF.FONT_PLAIN, 13)
+    frame.money:SetPoint("BOTTOMRIGHT", -PAD - 4, PAD)
+end
+
+-- (who you're banking with: their face and name)
+local function Banker()
+    local name = UnitName and UnitName("npc")
+    if frame.titleText then
+        frame.titleText:SetText(type(name) == "string" and not IMF.Secret(name) and (name .. "'s vault") or "Bank")
+    end
+    local shown = UnitExists and UnitExists("npc") and SetPortraitTexture and pcall(SetPortraitTexture, frame.face, "npc")
+    frame.face:SetShown(shown and true or false)
+    frame.ring:SetShown(shown and true or false)
+end
+
 local function Make()
     frame = CreateFrame("Frame", "ImmersedForeverSatchelBank", nil, "BackdropTemplate")
     frame:SetFrameStrata("FULLSCREEN_DIALOG")
     frame:SetSize(COL_W * 2 + PAD * 3, 300)
     frame:SetPoint("CENTER", 0, 30)
     frame:EnableMouse(true)
-    if frame.SetBackdrop then
-        frame:SetBackdrop({ bgFile = IMF.WHITE, edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-            edgeSize = 14, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
-        frame:SetBackdropColor(0.06, 0.05, 0.04, 0.94)
-        frame:SetBackdropBorderColor(0.6, 0.5, 0.3, 1)
-    end
+    Chrome()
     Column(1)
     Column(2)
     MakeSearch()
     frame.divider = frame:CreateTexture(nil, "ARTWORK")
     frame.divider:SetTexture(IMF.WHITE)
-    frame.divider:SetVertexColor(0.6, 0.5, 0.3, 0.4)
+    frame.divider:SetVertexColor(0.55, 0.55, 0.6, 0.45)
     frame.divider:SetWidth(1)
-    frame.divider:SetPoint("TOP", 0, -PAD - 34)
+    frame.divider:SetPoint("TOP", 0, -PAD - TITLE - 34)
     frame.divider:SetPoint("BOTTOM", 0, FOOT)
     frame.message = IMF.Text(frame, IMF.FONT_PLAIN, 13)
     frame.message:SetPoint("BOTTOM", 0, PAD + 40)
     frame.message:SetTextColor(1, 0.82, 0.2)
     frame.legend = IMF.Text(frame, IMF.FONT_PLAIN, 13)
     frame.legend:SetPoint("BOTTOM", 0, PAD + 20)
+    -- (a line over the foot: the game's metal edge where it has it)
+    frame.foot = frame:CreateTexture(nil, "ARTWORK")
+    frame.foot:SetHeight(8)
+    frame.foot:SetPoint("BOTTOMLEFT", PAD, FOOT - 4)
+    frame.foot:SetPoint("BOTTOMRIGHT", -PAD, FOOT - 4)
+    if not Atlas(frame.foot, "_UI-Frame-DiamondMetal-EdgeTop") then
+        frame.foot:SetTexture(IMF.WHITE)
+        frame.foot:SetHeight(1)
+        frame.foot:SetVertexColor(0.55, 0.55, 0.6, 0.45)
+    end
     frame.legend2 = IMF.Text(frame, IMF.FONT_PLAIN, 13)
     frame.legend2:SetPoint("BOTTOM", 0, PAD)
     -- (L3's options, over the middle)
@@ -1081,6 +1211,7 @@ function B.Open()
     local ok, scale = pcall(UIParent.GetEffectiveScale, UIParent)
     if ok and IMF.Number(scale) and scale > 0 then frame:SetScale(scale) end
     B.message = nil
+    Banker()
     frame:Show()
     Fade(true)
     B.Refresh()
