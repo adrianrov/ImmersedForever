@@ -494,8 +494,9 @@ end
 local function Band(row, r, g, b, a)
     local ok = a > 0 and CreateColor and pcall(row.bg.SetGradient, row.bg, "HORIZONTAL",
         CreateColor(r, g, b, a), CreateColor(r, g, b, a * 0.1))
-    if not ok then row.bg:SetVertexColor(r, g, b, a) else row.bg:SetVertexColor(1, 1, 1, 1) end
-    if a == 0 then row.bg:SetVertexColor(r, g, b, 0) end
+    -- (the gradient is the band's colour itself: no vertex colour over it,
+    -- which washed the focused row out to a pale grey)
+    if not ok then row.bg:SetVertexColor(r, g, b, a) end
     row.edge:SetShown(a >= 0.25)
     row.edge:SetVertexColor(r, g, b, 1)
 end
@@ -518,9 +519,10 @@ local function Row(col, i)
     row.icon:SetSize(ROW_H - 10, ROW_H - 10)
     row.icon:SetPoint("LEFT", 8, 0)
     -- (the game's bank slot frame round the icon, and its quality's colour)
-    row.rim = row:CreateTexture(nil, "OVERLAY", nil, 1)
-    row.rim:SetPoint("TOPLEFT", row.icon, "TOPLEFT", -4, 4)
-    row.rim:SetPoint("BOTTOMRIGHT", row.icon, "BOTTOMRIGHT", 4, -4)
+    -- (under the icon: drawn over it, the frame's grey middle dimmed it)
+    row.rim = row:CreateTexture(nil, "BORDER", nil, 2)
+    row.rim:SetPoint("TOPLEFT", row.icon, "TOPLEFT", -5, 5)
+    row.rim:SetPoint("BOTTOMRIGHT", row.icon, "BOTTOMRIGHT", 5, -5)
     if not Atlas(row.rim, "bank-frame-item-slotframe") then row.rim:Hide(); row.rim.none = true end
     row.quality = row:CreateTexture(nil, "OVERLAY", nil, 2)
     row.quality:SetAllPoints(row.icon)
@@ -542,8 +544,13 @@ local function Row(col, i)
     row.why:SetJustifyH("LEFT")
     row.count = IMF.Text(row, IMF.FONT_PLAIN, 14)
     row.count:SetPoint("RIGHT", -8, 0)
-    row.head = IMF.Text(row, IMF.FONT, 13)
-    row.head:SetPoint("BOTTOMLEFT", 4, 7)
+    -- (a group's fold button: the game's plus / minus, as in Signet)
+    row.toggle = row:CreateTexture(nil, "ARTWORK")
+    row.toggle:SetSize(16, 16)
+    row.toggle:SetPoint("BOTTOMLEFT", 4, 6)
+    row.toggle:Hide()
+    row.head = IMF.Text(row, IMF.FONT, 14)
+    row.head:SetPoint("BOTTOMLEFT", 26, 7)
     row:SetScript("OnClick", function(self, mouse)
         if not self.index then return end
         B.side, B.focus[col.side] = col.side, self.index
@@ -587,7 +594,9 @@ local function DrawHeader(row, e, focused, r, g, b)
     row.rule:Show()
     local ok = CreateColor and pcall(row.rule.SetGradient, row.rule, "HORIZONTAL", CreateColor(r, g, b, 0.8), CreateColor(r, g, b, 0))
     if not ok then row.rule:SetVertexColor(r, g, b, 0.5) end
-    row.head:SetText(("%s  %s"):format(e.folded and "+" or "-", e.text))
+    row.head:SetText(e.text)
+    row.toggle:SetTexture(e.folded and "Interface\\Buttons\\UI-PlusButton-Up" or "Interface\\Buttons\\UI-MinusButton-Up")
+    row.toggle:Show()
     row.head:SetTextColor(r, g, b)
     row.count:SetText(e.n and e.n > 0 and ("(%d)"):format(e.n) or "")
     row.count:SetTextColor(0.75, 0.75, 0.75)
@@ -596,6 +605,7 @@ end
 
 local function DrawSlot(row, s, focused, r, g, b)
     row.head:SetText("")
+    row.toggle:Hide()
     row.rule:Hide()
     row.icon:Show()
     Rim(row, s.state == "bag" and s.quality or nil, true)
@@ -631,6 +641,7 @@ end
 
 local function DrawItem(row, it, focused, faint, r, g, b)
     row.head:SetText("")
+    row.toggle:Hide()
     row.rule:Hide()
     row.icon:Show()
     row.icon:SetTexture(it.icon)
@@ -1036,18 +1047,29 @@ local function Chrome()
     frame.titleText = type(tc) == "table" and type(tc.TitleText) == "table" and tc.TitleText
         or type(rawget(chrome, "TitleText")) == "table" and chrome.TitleText or nil
     frame.chrome = chrome
-    local ground = frame:CreateTexture(nil, "BACKGROUND")
+    -- (the panel's own flat grey-blue ground hidden; ours goes on the panel
+    -- itself: a child frame draws over its parent's textures, so the
+    -- panel's ground was laid over the stone and greyed everything out)
+    for _, key in ipairs({ "Bg", "TopTileStreaks" }) do
+        local t = rawget(chrome, key)
+        if type(t) == "table" and t.Hide then t:Hide() end
+    end
+    local ground = chrome:CreateTexture(nil, "BACKGROUND", nil, 2)
     ground:SetPoint("TOPLEFT", 4, -TITLE + 4)
     ground:SetPoint("BOTTOMRIGHT", -4, 4)
-    ground:SetColorTexture(0.06, 0.06, 0.07, 0.96)
-    local stone = frame:CreateTexture(nil, "BACKGROUND", nil, 1)
+    ground:SetColorTexture(0.03, 0.03, 0.035, 0.97)
+    local stone = chrome:CreateTexture(nil, "BACKGROUND", nil, 3)
     stone:SetAllPoints(ground)
-    if not Atlas(stone, "bank-frame-background") then
+    -- (the stone darkened: at full strength it washed the window out, as if
+    -- it were turned off)
+    if Atlas(stone, "bank-frame-background") then
+        stone:SetVertexColor(0.42, 0.42, 0.45, 1)
+    else
         if stone:SetTexture("Interface\\FrameGeneral\\UI-Background-Rock", "REPEAT", "REPEAT") == false then
             stone:Hide()
         else
             if stone.SetHorizTile then stone:SetHorizTile(true); stone:SetVertTile(true) end
-            stone:SetVertexColor(0.5, 0.5, 0.52, 1)
+            stone:SetVertexColor(0.4, 0.4, 0.42, 1)
         end
     end
     -- (no flat panel on this client: a plain edge instead)
