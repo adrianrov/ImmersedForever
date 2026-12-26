@@ -85,3 +85,17 @@ T.test("the compass writes the name in its format and draws the marker", functio
     local _, none = Draw("first", nil)
     T.eq(none, nil, "no marker")
 end)
+
+T.test("your own tag on a member takes the dot's and the marker's place", function()
+    local PT, tagged = IMF.PartyTags, nil
+    local savedFor, savedDraw = PT.For, PT.Draw
+    PT.For = function(unit) return unit == "party1" and "heart" or nil end
+    PT.Draw = function(_, symbol) tagged = symbol return true end
+    local ok, err = pcall(function()
+        local _, drawn = Draw("first", 8)
+        T.eq(tagged, "heart", "the tag")
+        T.eq(drawn, nil, "not the marker")
+    end)
+    PT.For, PT.Draw = savedFor, savedDraw
+    if not ok then error(err, 0) end
+end)

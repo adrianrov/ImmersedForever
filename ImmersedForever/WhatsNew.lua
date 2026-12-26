@@ -12,6 +12,10 @@ IMF.WhatsNew = N
 
 N.entries = {
     { version = "Unreleased", notes = {
+        { "Lens: your own party tags",
+            "A heart, star, moon... over someone in your party that only you see, so nothing huge sits over your own head. Target them, L3 + R3, Your own tag. Size and more: Lens > Party tags." },
+        { "Lens: raid marker size",
+            "The star, skull... beside a nameplate has a size now, and keeps it farther away: Lens > Nameplates." },
         { "Lens: pick the quests' order",
             "The sidebar's other quests go nearest first, with their yards, and a line over them says so. Or by level, by progress, by zone, or the game's order: Lens > Sidebar." },
         { "Lens: an icon and level on every quest",

@@ -54,6 +54,7 @@ IMF.RegisterDefaults({
         debuffs = true, debuffsMineOnly = true, buffs = true,
         classColors = true, friendlyBars = false,
         font = "friz", outline = "OUTLINE",
+        markSize = 24,   -- (the game's raid marker beside the name)
     },
     target = {
         enabled = true, x = 0, y = 170, scale = 1.0, width = 420, showFor = "all", hideGame = true,
