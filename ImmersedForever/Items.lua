@@ -493,7 +493,7 @@ local PAWN_STAT = {
     ap = { "Ap" }, rap = { "Rap" }, sp = { "SpellPower", "SpellDamage" }, heal = { "Healing" }, armor = { "Armor" },
     mp5 = { "Mp5" }, sec = { "CritRating", "HitRating", "HasteRating", "SpellCritRating", "SpellHitRating" },
 }
-local function PawnWeights(scale)
+function I.PawnWeights(scale)
     local common = rawget(_G, "PawnCommon")
     local sc = type(common) == "table" and type(common.Scales) == "table" and common.Scales[scale]
     local values = type(sc) == "table" and sc.Values
@@ -511,7 +511,7 @@ local function PawnWeights(scale)
 end
 function I.Weights(p)
     p = p or I.Me()
-    local w = p.pawn and PawnWeights(p.pawn)
+    local w = p.pawn and I.PawnWeights(p.pawn)
     if not w then
         w = {}
         for k, v in pairs(Scale(p)) do
@@ -538,9 +538,29 @@ end
 
 -- An item's tooltip lines (the left texts), from the game's tooltip data
 -- when it has it, else read off a hidden tooltip; nil while it loads.
--- Cached by item once it has more than its name.
+-- Cached by item once it has more than its name, and what it does: the
+-- game loads the "Use:" text apart from the item, a moment later (kept too
+-- early, an elixir never said what it was for).
 local tipCache = {}
 local scanTip
+-- Whether the lines say what using it does ("Use: ...")
+function I.HasUse(lines)
+    local use = type(_G.ITEM_SPELL_TRIGGER_ONUSE) == "string" and _G.ITEM_SPELL_TRIGGER_ONUSE or "Use:"
+    for i = 2, #lines do
+        local text = lines[i]:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+        local from, to = text:find(use, 1, true)
+        if from and text:find("%S", to + 1) then return true end
+    end
+    return false
+end
+-- (an item with a spell to use, and no word of it yet: its text is asked for)
+local function UseLoading(item, lines)
+    if not (C_Item and C_Item.GetItemSpell) or I.HasUse(lines) then return false end
+    local ok, _, spellID = pcall(C_Item.GetItemSpell, item)
+    if not ok or not IMF.Number(spellID) then return false end
+    if C_Spell and C_Spell.RequestLoadSpellData then pcall(C_Spell.RequestLoadSpellData, spellID) end
+    return true
+end
 function I.TipLines(item)
     if item == nil then return nil end
     if tipCache[item] then return tipCache[item] end
@@ -574,7 +594,7 @@ function I.TipLines(item)
         end
     end
     if #lines == 0 then return nil end
-    if #lines > 1 then tipCache[item] = lines end
+    if #lines > 1 and not UseLoading(item, lines) then tipCache[item] = lines end
     return lines
 end
 
