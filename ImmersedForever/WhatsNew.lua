@@ -14,6 +14,10 @@ N.entries = {
     { version = "Unreleased", notes = {
         { "Satchel: bank window at full colour",
             "It looked greyed out, as if switched off. The stone is darker, the focused row gold, the icons bright, and groups fold with the game's plus and minus." },
+        { "Signet: no more overlapping text",
+            "The budget fits on its line, and the scan button says when it can go again. Long names are cut short instead of running into the talent buttons." },
+        { "Signet: buttons in one order",
+            "Along the bottom of every page: A, B, X, Y, then the triggers, the sticks, View and the D-pad. L2 / R2 share one button, and so do left / right." },
     } },
     { version = "1.23.0", notes = {
         { "Satchel: bank bags, search, folding",

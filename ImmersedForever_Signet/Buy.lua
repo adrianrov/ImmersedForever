@@ -604,8 +604,8 @@ local line, box, bidLine, bidBoxes
 local function BuildLine()
     if line then return end
     line = CreateFrame("Frame", nil, P.chips)
-    line:SetPoint("TOPLEFT", P.chips, "TOPLEFT", 2, -34)
-    line:SetPoint("RIGHT", P.chips, "RIGHT", -2, 0)
+    line:SetPoint("LEFT", P.chips, "TOPLEFT", 2, P.CHIP_Y[2])
+    line:SetPoint("RIGHT", P.chips, "TOPRIGHT", -2, P.CHIP_Y[2])
     line:SetHeight(26)
     local label = line:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     label:SetPoint("LEFT", 0, 0)
@@ -1024,7 +1024,7 @@ function T.Legend()
     if view == "listings" then
         local list = {}
         if item and item.commodity then
-            list = { H({ "PADDLEFT" }, "Fewer", "left"), H({ "PADDRIGHT" }, "More", "right"), H({ "PAD1" }, "Buy...", "A") }
+            list = { H({ "PADDLEFT" }, "Amount", "left"), H({ "PADDRIGHT" }, "Amount", "right"), H({ "PAD1" }, "Buy...", "A") }
         elseif row and row.act == "favorite" then
             list = { H({ "PAD1" }, row.fav and "Unfavorite" or "Favorite", "A") }
         else

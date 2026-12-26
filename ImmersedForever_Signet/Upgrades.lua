@@ -955,7 +955,7 @@ function T.Legend()
         list[#list + 1] = H({ "PADDRIGHT" }, "Option", "right")
     end
     for _, h in ipairs({ H({ "PAD1" }, "Buy...", "A"), H({ "PAD3" }, "Sort", "X"), H({ "PAD4" }, "Budget", "Y"),
-        H({ "PADLSTICK" }, "Filters, whom for", "L3"),
+        H({ "PADLSTICK" }, "Filters", "L3"),
         H({ "PADLTRIGGER" }, "Slot", "groupPrev"), H({ "PADRTRIGGER" }, "Slot", "groupNext"),
         H({ "PADBACK" }, "Tooltip", "BACK"), H({ "PADRSTICK" }, "Search", "R3"), H({ "PAD2" }, "Back", "B") }) do
         list[#list + 1] = h

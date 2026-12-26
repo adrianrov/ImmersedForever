@@ -655,7 +655,7 @@ function T.Legend()
             H({ "PADLTRIGGER" }, "Kind", "groupPrev"), H({ "PADRTRIGGER" }, "Kind", "groupNext"),
             H({ "PADRSTICK" }, "Search", "R3"), H({ "PAD2" }, "Back", "B") }
     end
-    return { H({ "PADDLEFT" }, "Fewer", "left"), H({ "PADDRIGHT" }, "More", "right"), H({ "PAD1" }, "Buy...", "A"),
+    return { H({ "PADDLEFT" }, "Amount", "left"), H({ "PADDRIGHT" }, "Amount", "right"), H({ "PAD1" }, "Buy...", "A"),
         H({ "PAD4" }, "Budget", "Y"), H({ "PADLSTICK" }, "Filters", "L3"), H({ "PADLTRIGGER" }, "Kind", "groupPrev"),
         H({ "PADRTRIGGER" }, "Kind", "groupNext"), H({ "PADBACK" }, "Tooltip", "BACK"), H({ "PADRSTICK" }, "Search", "R3"),
         H({ "PAD2" }, "Back", "B") }

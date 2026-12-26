@@ -994,7 +994,7 @@ end
 function T.Legend()
     local H = P.Hint
     return { H({ "PAD1" }, "Post...", "A"), H({ "PAD3" }, "Set price", "X"), H({ "PAD4" }, "Preset", "Y"),
-        H({ "PADDLEFT" }, "-", "left"), H({ "PADDRIGHT" }, "+", "right"),
+        H({ "PADDLEFT" }, "Price", "left"), H({ "PADDRIGHT" }, "Price", "right"),
         H({ "PADLTRIGGER" }, "Page", "groupPrev"), H({ "PADRTRIGGER" }, "Page", "groupNext"),
         H({ "PADBACK" }, "Tooltip", "BACK"), H({ "PADRSTICK" }, "Scan", "R3"), H({ "PAD2" }, "Back", "B") }
 end
