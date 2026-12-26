@@ -14,6 +14,12 @@ N.entries = {
     { version = "Unreleased", notes = {
         { "Flight bar: the right time left",
             "It could sit at about 10 seconds while you still flew. It counts down by the clock now, knows most flights before you've flown them, and counts the Frequent Flier perk. /imf flight lists your last flights." },
+        { "Lens: raid markers on the compass",
+            "A star, skull... on a party member now shows in place of their dot, and over their portrait on the party frames. The game doesn't tell addons where a marked enemy or NPC is." },
+        { "Lens: party names on the compass",
+            "Compass > Name format: first name, first and last, or either one as an initial, as on your player frame." },
+        { "Lens: hide the cooldown manager bar",
+            "Cooldown manager bar on the Lens page: off hides it altogether, ours and the game's. The spell alerts still show." },
     } },
     { version = "1.22.0", notes = {
         { "Signet: your sales history",

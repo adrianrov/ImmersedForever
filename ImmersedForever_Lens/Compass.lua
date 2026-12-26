@@ -1,8 +1,9 @@
 -- The compass: a slim strip that turns with you. The cardinal points and
 -- ticks slide past its middle; diamonds mark your focused quest (with the
 -- yards to it) and your other tracked quests; dots in your party's class
--- colours mark your group, their names over them. Something behind you
--- waits at the nearer edge, dimmed. Gone where the game hides your position
+-- colours mark your group, their names over them (a raid marker in place of
+-- the dot for a member who has one; the game gives no place for anything
+-- else that's marked). Something behind you waits at the nearer edge, dimmed. Gone where the game hides your position
 -- (instances).
 local IMF = ImmersedForever
 local Geo = IMF.Geo
@@ -201,7 +202,7 @@ local function Read(s)
     if s.showParty then
         for _, p in ipairs(Geo.Party()) do
             items[#items + 1] = { kind = "party", east = p.east, north = p.north, yards = p.yards,
-                name = p.name, unit = p.unit, dead = p.dead }
+                name = IMF.DisplayName(p.unit, s.nameFormat) or p.name, unit = p.unit, dead = p.dead }
         end
     end
     if focus then Add("focus", focus) end   -- (last: drawn on top)
@@ -296,14 +297,12 @@ local function Draw(s)
             if s.partyColor == "class" and it.unit then r, g, b = IMF.ClassColor(it.unit) end
             if not r then r, g, b = IMF.Color(s.partyColor ~= "class" and s.partyColor or "teal", "teal") end
             if it.dead then r, g, b = 0.5, 0.5, 0.5 end
-            local mark = s.raidMarks and it.unit and GetRaidTargetIndex and select(2, pcall(GetRaidTargetIndex, it.unit))
-            if type(mark) == "number" and not IMF.Secret(mark) and mark >= 1 and mark <= 8 and SetRaidTargetIconTexture then
+            if s.raidMarks and it.unit and IMF.RaidMark(m.mark, it.unit) then
                 m.rim:Hide()
                 m.fill:Hide()
                 m.dot:Hide()
                 m.dotRim:Hide()
-                SetRaidTargetIconTexture(m.mark, mark)
-                m.mark:SetSize(15, 15)
+                m.mark:SetSize(18, 18)
                 m.mark:SetAlpha(a)
                 m.mark:Show()
             else
