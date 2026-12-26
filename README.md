@@ -61,6 +61,8 @@ and extract it into `World of Warcraft/_forever_/Interface/AddOns`: it holds eve
 - **Gamepad action bar**: the game's gamepad bar in diamonds, centred and docked over your player
   frame, with glyphs in the style you choose (PlayStation, Xbox, Switch or automatic). It can fade
   when you haven't pressed a button for a while, so you see more of the world.
+  For hunters and warlocks, **L1 + L2** fills it with your pet's commands and **R1 + R2** with its
+  abilities, one press each on the D-pad and face buttons (`/imf pet` says what it sees).
 - **Sidebar**: Immersion's quest cards and world tooltip in one stack you can place anywhere. It
   shows your focused quest (yards, objectives, level), your other tracked quests, and the unit or
   object under the cursor. It grows up or down from its anchor, lined up left or right. Default:
