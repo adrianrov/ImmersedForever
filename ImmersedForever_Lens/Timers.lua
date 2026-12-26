@@ -73,106 +73,26 @@ local function NewBar()
     return b
 end
 
-
 -- (seconds with their unit: "42s", "1m 05s")
-local function MinSec(sec)
-    sec = math.max(0, math.floor(sec + 0.5))
-    return ("%dm %02ds"):format(math.floor(sec / 60), sec % 60)
-end
 local function Clock(sec)
     sec = math.max(0, math.ceil(sec))
     if sec < 60 then return sec .. "s" end
     return ("%dm %02ds"):format(math.floor(sec / 60), sec % 60)
 end
 
----------------------------------------------------------------------------
--- The flight: where you're flying to, picked at the flight master (the
--- game's TakeTaxiNode, read after it), and how far: a route flown before
--- by its time (learned on landing, kept), a new one by how much nearer
--- its end you are, the time left guessed from your pace so far
----------------------------------------------------------------------------
-local flight          -- { key, dest, mapID, sx, sy, dx, dy, start, known, near }
-local function Pos(mapID)
-    if not (C_Map and C_Map.GetPlayerMapPosition and mapID) then return end
-    local ok, p = pcall(C_Map.GetPlayerMapPosition, mapID, "player")
-    if ok and p and p.GetXY then
-        local x, y = p:GetXY()
-        if type(x) == "number" and not Secret(x) and type(y) == "number" and not Secret(y) then return x, y end
-    end
-end
-local function OnTakeTaxi(slot)
-    if not IMF.DB("timers").flight then return end
-    local ok, dest = pcall(TaxiNodeName, slot)
-    if not ok or type(dest) ~= "string" or Secret(dest) then return end
-    local from
-    for i = 1, (NumTaxiNodes and NumTaxiNodes() or 0) do
-        local okT, kind = pcall(TaxiNodeGetType, i)
-        if okT and kind == "CURRENT" then from = TaxiNodeName(i) break end
-    end
-    local mapID = GetTaxiMapID and GetTaxiMapID()
-    local okP, dx, dy = false, nil, nil
-    if C_TaxiMap and C_TaxiMap.GetAllTaxiNodes and mapID then
-        local okN, nodes = pcall(C_TaxiMap.GetAllTaxiNodes, mapID)
-        if okN and type(nodes) == "table" then
-            for _, n in ipairs(nodes) do
-                if n.slotIndex == slot and n.position and n.position.GetXY then
-                    dx, dy = n.position:GetXY()
-                    okP = true
-                end
-            end
-        end
-    end
-    if not okP then okP, dx, dy = pcall(TaxiNodePosition, slot) end
-    local sx, sy = Pos(mapID)
-    local key = tostring(from or "?") .. " > " .. dest
-    flight = { key = key, dest = dest:match("^([^,]+)") or dest, mapID = mapID, sx = sx, sy = sy,
-        dx = okP and dx or nil, dy = okP and dy or nil, start = nil, known = IMF.DB("timers").flights[key], near = 1 }
-end
-if hooksecurefunc and _G.TakeTaxiNode then pcall(hooksecurefunc, "TakeTaxiNode", OnTakeTaxi) end
-
-local wasOnTaxi = false
+-- The flight (Flight.lua keeps its time)
 local function FlightTick()
-    local on = UnitOnTaxi and UnitOnTaxi("player") and true or false
-    if on and not wasOnTaxi and flight then flight.start = GetTime() end
-    if not on and flight and flight.start and (GetTime() - flight.start) > 1 then
-        -- (landed: the route's time kept for next time)
-        local took = GetTime() - flight.start
-        if took > 5 then IMF.DB("timers").flights[flight.key] = math.floor(took + 0.5) end
-        flight = nil
-    end
-    wasOnTaxi = on
-    if not (on and flight and flight.start and IMF.DB("timers").flight) then
+    local share, text = IMF.Flight.Reading()
+    if not (share and IMF.DB("timers").flight) then
         running.FLIGHT = nil
         return
-    end
-    local gone = GetTime() - flight.start
-    local left, frac, text
-    if flight.known then
-        left = math.max(0, flight.known - gone)
-        frac = left / flight.known
-        text = MinSec(left) .. " left of " .. MinSec(flight.known)
-    else
-        local x, y = Pos(flight.mapID)
-        if x and flight.dx and flight.sx then
-            local d0 = math.sqrt((flight.dx - flight.sx) ^ 2 + (flight.dy - flight.sy) ^ 2)
-            local d = math.sqrt((flight.dx - x) ^ 2 + (flight.dy - y) ^ 2)
-            if d0 > 0 then flight.near = math.min(flight.near, math.max(0, d / d0)) end
-        end
-        frac = flight.near
-        if frac < 0.95 and gone > 3 then
-            local est = gone * frac / (1 - frac)
-            text = "~" .. MinSec(est) .. " left of ~" .. MinSec(gone + est)
-        else
-            -- (no reading yet: how long you've flown, a first trip timed for next time)
-            text = MinSec(gone) .. " (first trip: timing it)"
-        end
     end
     local kind = KINDS.FLIGHT
     kind.icon = (UnitFactionGroup and UnitFactionGroup("player") == "Horde") and "Interface\\Icons\\Ability_Mount_Wyvern_01"
         or "Interface\\Icons\\Ability_Mount_Gryphon_01"
     running.FLIGHT = running.FLIGHT or { custom = true, max = 1000 }
-    running.FLIGHT.value = frac * 1000
-    running.FLIGHT.label = flight.dest
+    running.FLIGHT.value = share * 1000
+    running.FLIGHT.label = IMF.Flight.now.dest
     running.FLIGHT.text = text
 end
 
@@ -269,7 +189,7 @@ holder:SetScript("OnUpdate", function(_, elapsed)
     if not IMF.DB("timers").enabled then return end
     local ok, err = pcall(Tick, elapsed)
     if not ok then
-        running.FLIGHT, flight = nil, nil
+        running.FLIGHT = nil
         if not told then
             told = true
             IMF.Print("The timer bars hit an error (they carry on): " .. tostring(err))
