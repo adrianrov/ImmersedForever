@@ -147,6 +147,17 @@ function IMF.Lens.Options(root, rootLayout)
     Position(cat, layout, "party")
 
     -- Banners and notices
+    cat, layout = Page(root, "Party tags")
+    Header(layout, "To tag someone: target them, open the quick menu (L3 + R3) and pick Your own tag. Only you see it.")
+    Checkbox(cat, "tags", "enabled", "Your own tags on party members",
+        "A heart, star, moon... over someone in your party, in place of the game's marker, which is huge over the head of whoever wears it. For a tag on each other, both of you need Lens.")
+    Slider(cat, "tags", "size", "Size", 16, 96, 2, "It stays this big however far they are, up to about 40 yards. Farther, look for it on the compass.")
+    Checkbox(cat, "tags", "compass", "On the compass too", "In place of their dot (and of a raid marker on them).")
+    Checkbox(cat, "tags", "friendlyPlates", "Turn on friendly nameplates for them",
+        "The tag sits on their nameplate, which the game keeps off for friendly players. On while someone you tagged is in your group, back as it was after, and off in dungeons and raids.")
+    Checkbox(cat, "tags", "strangers", "Names of players outside your group",
+        "Off: while your tags have turned friendly nameplates on, players who aren't in your group show no name nearby. Needs Lens's nameplates.")
+
     cat, layout = Page(root, "Banners and notices")
     Header(layout, "In the quest arrow's place, one at a time; the arrow steps out while one shows. /imf banner to see them.")
     Checkbox(cat, "banners", "zones", "Zone names", "Ours in place of the game's zone text.")
@@ -247,6 +258,8 @@ function IMF.Lens.Options(root, rootLayout)
     Slider(cat, "plates", "nameSize", "Name size", 8, 24, 1)
     Checkbox(cat, "plates", "classColors", "Class colours for players")
     Checkbox(cat, "plates", "friendlyBars", "Health line on friendly NPCs too")
+    Slider(cat, "plates", "markSize", "Raid marker size", 12, 64, 2,
+        "The game's star, skull... beside the name of whoever has a nameplate (about 40 yards). It stays this big as they get farther. The one over your own head can't be changed: see Party tags.")
 
     -- Target frame
     cat, layout = Page(root, "Target frame")

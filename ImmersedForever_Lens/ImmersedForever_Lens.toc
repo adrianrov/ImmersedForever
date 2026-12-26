@@ -19,6 +19,7 @@ Flight.lua
 Timers.lua
 Compass.lua
 CastBar.lua
+PartyTags.lua
 Nameplates.lua
 Plate.lua
 TargetFrame.lua

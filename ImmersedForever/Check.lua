@@ -75,6 +75,8 @@ IMF.Needs("ImmersedForever_Lens", "Lens", {
     { "C_Map.GetBestMapForUnit", "quest arrow, compass" },
     { "C_Map.GetPlayerMapPosition", "quest arrow, compass" },
     { "C_NamePlate.GetNamePlates", "nameplates" },
+    { "C_NamePlate.GetNamePlateForUnit", "nameplates, your party tags" },
+    { "cvar:nameplateShowFriendlyPlayers", "your party tags: friendly nameplates" },
     { "C_TooltipInfo.GetUnit", "target frame's words" },
     { "UIErrorsFrame:AddMessage", "banners: the error and info line" },
     { "PlayerFrame", "player frame: hiding the game's" },
