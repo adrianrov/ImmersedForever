@@ -10,6 +10,7 @@
 --   * Tracked bars: bars in the timer bars' look, the buff's name and time
 -- Docked over the gamepad bar by default (between its bumper plates), or
 -- anywhere (Edit layout).
+-- The bar can be hidden (showBar), the game's with it; the alerts go on.
 -- Alerts, as cards right of your character (in the notices' look):
 --   * a cooldown ready again (Essential, and Utility if you like), for one
 --     long enough to matter
@@ -380,7 +381,7 @@ local function Refresh()
                 if id then Watch(id, item, which) end
             end
         end
-        if not s[which] then
+        if not (s.showBar and s[which]) then
             for _, t in ipairs(tiles[which] or {}) do t:Hide() end
             return
         end
@@ -392,7 +393,7 @@ local function Refresh()
     Use("utility", math.floor(s.size * 0.75))
     Use("buffs", math.floor(s.size * 0.75))
     -- bars, over the rows
-    local items = s.bars and select(1, Items("bars")) or {}
+    local items = s.showBar and s.bars and select(1, Items("bars")) or {}
     for i, item in ipairs(items) do
         local b = Bar(i)
         b:SetWidth(s.barWidth or 200)
@@ -451,9 +452,12 @@ function TR.Apply()
     Place(s)
     local on = s.enabled and true or false
     holder:SetShown(on)
+    -- (the bar switched off: no cooldown bar at all, so the game's doesn't
+    -- come back in its place, whether the tracker is on or not)
+    local fade = not s.showBar or (on and s.hideGame) or false
     for _, n in pairs(VIEWERS) do
         local f = _G[n]
-        if f then IMF.FadeFor(f, "tracker", (on and s.hideGame) and true or false) end
+        if f then IMF.FadeFor(f, "tracker", fade) end
     end
     if not on then alerts:Clear() end
     since = STEP

@@ -3,6 +3,9 @@
 From 1.0.0 the whole suite (the core and every component) has one version and one release.
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
+## Unreleased
+- **Lens: show or hide the cooldown manager bar.** A new **Cooldown manager bar** switch on the Lens page, under **Spell tracker**. Off hides the bar altogether, ours and the game's (turning the spell tracker off only swapped ours for the game's), and the spell alerts still show while the tracker is on. On by default, as before.
+
 ## 1.22.0
 - **Signet: your sales history, in the Auctions tab.** Signet used to forget a sale once its gold was on the way. Now it keeps what sold, for how much, how long it took to sell (from when Sell posted it to the game's "A buyer has been found" line), and what came back unsold, for 90 days per realm and faction. **Y** on Auctions switches to it (no new tab): one line an item with how many sold, the price they sold at (the middle of your last ten), how long they took, and how often it came back, under **Sells** and **Keeps coming back**. A on one you carry opens Sell's Post window; X forgets it; Y or B goes back to your auctions.
 - **Signet: Sell prices from your own sales.** The pane has a **You sold** line ("Sells in about 2 h at 9s, came back 1 of 4"), and with nobody listing the item, the price starts at **What you sold it for** before the usual price from scans (also a preset on Y and a choice for **The price starts at**). It warns when the lowest listed is well under what you sold it for, and when something came back unsold twice or more at the price you're asking. Cancelling in the game's own Auctions tab now also counts as cancelled, not sold.
