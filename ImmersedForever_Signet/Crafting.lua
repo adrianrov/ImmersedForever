@@ -527,8 +527,8 @@ function T.Legend()
     elseif row and row.part then out[#out + 1] = H({ "PAD1" }, "Buy...", "A")
     elseif row and row.entry then out[#out + 1] = H({ "PAD1" }, open[row.entry.spell] and "Fold" or "Reagents", "A") end
     if row and row.entry then
-        out[#out + 1] = H({ "PADDLEFT" }, "Fewer", "left")
-        out[#out + 1] = H({ "PADDRIGHT" }, "More", "right")
+        out[#out + 1] = H({ "PADDLEFT" }, "Amount", "left")
+        out[#out + 1] = H({ "PADDRIGHT" }, "Amount", "right")
     end
     out[#out + 1] = H({ "PAD3" }, "Order", "X")
     out[#out + 1] = H({ "PADLSTICK" }, "Filters", "L3")
