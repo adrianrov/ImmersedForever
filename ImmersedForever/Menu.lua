@@ -29,6 +29,12 @@ local ROW_H = 34
 -- (text sizes: the settings and pages, headers, the tip and legend)
 local SIZE, HEAD, SMALL = 16, 14, 14
 local PAD = 12
+-- (a page's line on the left: as tall as they all fit, within these)
+local CAT_H, CAT_MIN = 30, 24
+-- (under the lists: the tip, three lines of it, then the buttons)
+local LEGEND_Y, TIP_H = 12, 52
+local GLYPH_MAX = 26
+local FOOT = LEGEND_Y + GLYPH_MAX + 2 + TIP_H + 6
 
 local function Accent()
     return IMF.Color(IMF.DB("menu").accent, "gold")
@@ -38,7 +44,7 @@ end
 -- The window
 ---------------------------------------------------------------------------
 local frame
-local state = { tab = 1, page = 1, row = 1, scroll = 0 }
+local state = { tab = 1, page = 1, row = 1, scroll = 0, catScroll = 0 }
 -- (a search: what's typed, its results as a page, the row to go back to)
 local search = { query = "", results = nil, row = 1, scroll = 0 }
 
@@ -80,8 +86,11 @@ local function Size(fs, size)
     local file, _, flags = fs:GetFont()
     if file then fs:SetFont(file, size, flags) end
 end
--- (glyphs as big as the gamepad bar's, a little smaller in a line of text)
-local function GlyphSize() return math.floor(((IMF.DB("bar") and IMF.DB("bar").glyphSize) or 36) * 0.7) end
+-- (glyphs as big as the gamepad bar's, a little smaller in a line of text;
+-- never so big that the line of buttons grows into the tip over it)
+local function GlyphSize()
+    return math.min(GLYPH_MAX, math.floor(((IMF.DB("bar") and IMF.DB("bar").glyphSize) or 36) * 0.7))
+end
 
 local rows, cats, tabs = {}, {}, {}
 local Render
@@ -318,6 +327,56 @@ local function VisibleRows()
     return math.floor((frame.right:GetHeight() - 8) / ROW_H)
 end
 
+-- The pages down the left: how tall each line is, how many show and how far
+-- they're scrolled. All of them when they fit (closer together if need be);
+-- past that they scroll, `keep` (the picked page) staying in view.
+function M.FitPages(height, count, scroll, keep)
+    local space = height - 8
+    local h = math.max(CAT_MIN, math.min(CAT_H, math.floor(space / math.max(1, count))))
+    local vis = math.max(1, math.min(count, math.floor(space / h)))
+    if keep then scroll = math.max(keep - vis, math.min(scroll, keep - 1)) end
+    return h, vis, math.max(0, math.min(scroll, count - vis))
+end
+
+local function RenderPages(tab, ar, ag, ab)
+    local count = #tab.pages
+    -- (brought into view when it's picked, not while the wheel looks around)
+    local picked = state.tab .. ":" .. state.page
+    local keep = picked ~= state.catPicked and state.page or nil
+    state.catPicked = picked
+    local height = frame.left:GetHeight()
+    local h, vis, scroll = M.FitPages(height, count, state.catScroll, keep)
+    state.catScroll = scroll
+    for n = 1, vis do
+        local i = n + scroll
+        local p = tab.pages[i]
+        local b = Cat(n)
+        b.index = i
+        b:SetHeight(h)
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", frame.left, "TOPLEFT", 4, -4 - (n - 1) * h)
+        b:SetPoint("TOPRIGHT", frame.left, "TOPRIGHT", -4, -4 - (n - 1) * h)
+        b.text:SetText(p.name)
+        local on = i == state.page and not search.results
+        b.focus:SetVertexColor(ar, ag, ab, on and 0.22 or 0)
+        b.mark:SetVertexColor(ar, ag, ab)
+        b.mark:SetShown(O.PageChanged(p))
+        b.text:SetTextColor(on and 1 or 0.85, on and 1 or 0.78, on and 1 or 0.55)
+        b:Show()
+    end
+    for n = vis + 1, #cats do cats[n]:Hide() end
+    -- (a thin bar at the edge when there are more than show)
+    local bar = frame.catBar
+    bar:SetShown(vis < count)
+    if vis < count then
+        local track = height - 8
+        bar:SetHeight(track * vis / count)
+        bar:ClearAllPoints()
+        bar:SetPoint("TOPRIGHT", frame.left, "TOPRIGHT", -4, -4 - track * scroll / count)
+        bar:SetVertexColor(ar, ag, ab, 0.6)
+    end
+end
+
 Render = function()
     if not (frame and frame:IsShown()) then return end
     local ar, ag, ab = Accent()
@@ -344,21 +403,7 @@ Render = function()
     end
     for i = #O.tabs + 1, #tabs do tabs[i]:Hide() end
     -- pages
-    for i, p in ipairs(tab.pages) do
-        local b = Cat(i)
-        b.index = i
-        b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", frame.left, "TOPLEFT", 4, -4 - (i - 1) * 30)
-        b:SetPoint("TOPRIGHT", frame.left, "TOPRIGHT", -4, -4 - (i - 1) * 30)
-        b.text:SetText(p.name)
-        local on = i == state.page and not search.results
-        b.focus:SetVertexColor(ar, ag, ab, on and 0.22 or 0)
-        b.mark:SetVertexColor(ar, ag, ab)
-        b.mark:SetShown(O.PageChanged(p))
-        b.text:SetTextColor(on and 1 or 0.85, on and 1 or 0.78, on and 1 or 0.55)
-        b:Show()
-    end
-    for i = #tab.pages + 1, #cats do cats[i]:Hide() end
+    RenderPages(tab, ar, ag, ab)
     -- rows, scrolled to keep the focused one in view
     local items = page.items
     if not Focusable(items[state.row]) then
@@ -474,7 +519,7 @@ Render = function()
     local tip = item and Focusable(item) and item.tip or ""
     if item and O.Changed(item) then
         tip = (tip ~= "" and (tip .. "  ") or "") .. ("|cff999999Default: %s.|r %s |cff999999puts it back.|r"):format(
-            Shown(item, O.Default(item)), IMF.Glyphs.Markup("PAD3", math.floor(GlyphSize() * 0.8)))
+            Shown(item, O.Default(item)), IMF.Glyphs.Markup("PAD3", math.floor(GlyphSize() * 0.7)))
     end
     frame.tip:SetText(tip)
     frame.tip:SetTextColor(0.8, 0.8, 0.8)
@@ -664,23 +709,33 @@ local function Make()
     frame.search = box
     frame.left = Inset(frame)
     frame.left:SetPoint("TOPLEFT", PAD, -30 - 32)
-    frame.left:SetPoint("BOTTOMLEFT", PAD, 70)
+    frame.left:SetPoint("BOTTOMLEFT", PAD, FOOT)
     frame.left:SetWidth(CAT_W)
+    frame.left:EnableMouseWheel(true)
+    frame.left:SetScript("OnMouseWheel", function(_, delta)
+        state.catScroll = state.catScroll - delta
+        Render()
+    end)
+    frame.catBar = frame.left:CreateTexture(nil, "OVERLAY")
+    frame.catBar:SetWidth(3)
+    frame.catBar:SetTexture("Interface\\Buttons\\WHITE8X8")
     frame.right = Inset(frame)
     frame.right:SetPoint("TOPLEFT", frame.left, "TOPRIGHT", 6, 0)
-    frame.right:SetPoint("BOTTOMRIGHT", -PAD, 70)
+    frame.right:SetPoint("BOTTOMRIGHT", -PAD, FOOT)
     frame.right:EnableMouseWheel(true)
     frame.right:SetScript("OnMouseWheel", function(_, delta) Step(-delta) Render() end)
     frame.tip = Text(frame, "GameFontHighlight", SMALL)
-    frame.tip:SetPoint("TOPLEFT", frame.right, "BOTTOMLEFT", 6, -6)
-    frame.tip:SetPoint("TOPRIGHT", frame.right, "BOTTOMRIGHT", -60, -6)
+    -- (the whole width of the window, so the long ones fit over the buttons)
+    frame.tip:SetPoint("TOPLEFT", frame.left, "BOTTOMLEFT", 4, -6)
+    frame.tip:SetPoint("TOPRIGHT", frame.right, "BOTTOMRIGHT", -64, -6)
     frame.tip:SetJustifyH("LEFT")
+    frame.tip:SetJustifyV("TOP")
     frame.tip:SetWordWrap(true)
-    frame.tip:SetHeight(34)
+    frame.tip:SetHeight(TIP_H)
     frame.scrollText = Text(frame, "GameFontDisable", SMALL)
     frame.scrollText:SetPoint("TOPRIGHT", frame.right, "BOTTOMRIGHT", -6, -6)
     frame.legend = Text(frame, "GameFontHighlight", SMALL + 1)
-    frame.legend:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", PAD + 4, 12)
+    frame.legend:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", PAD + 4, LEGEND_Y)
     frame:SetScript("OnShow", function() Bind() end)
     frame:SetScript("OnHide", function() Unbind() held.name = nil end)
     frame:SetScript("OnUpdate", function()
