@@ -163,6 +163,9 @@ function A.Back()
     end
 end
 
+-- Is an add-on's button out on its row now?
+function A.InUse() return using ~= nil end
+
 -- which: "LeftButton" or "RightButton"
 function A.Use(item, which, row)
     which = which or "LeftButton"

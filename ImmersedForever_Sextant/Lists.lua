@@ -7,7 +7,8 @@
 -- takes the D-pad, A, X and B while the rail or a list is up: up / down
 -- move, left / right zoom (on the rail), A opens or uses, X is the right
 -- click, B steps back, then lets go. Never in a fight (the bindings can't
--- change then); a fight starting closes it.
+-- change then); a fight starting closes it. A click anywhere outside the
+-- card closes it too, as the game's menus do.
 local IMF = ImmersedForever
 local X = IMF.Sextant
 local GOLD = X.GOLD
@@ -50,18 +51,47 @@ function T.Info(i)
     end
 end
 
+-- Choices that are one to a player share a key. Forever has two for bankers
+-- (the bank's and the account bank's; the game's own menu shows only the
+-- first), and any two of the same name would be as hard to tell apart.
+-- Spells stay as they are.
+local function Key(info)
+    if info.type == "spell" then return nil end
+    local f, filters = Api("GetTrackingFilter"), Enum and Enum.MinimapTrackingFilter
+    if f and type(filters) == "table" then
+        local ok, filter = pcall(f, info.index)
+        local id = ok and type(filter) == "table" and filter.filterID
+        if id and (id == filters.Banker or id == filters.AccountBanker) then return "banker" end
+    end
+    return info.name
+end
+
+-- Each choice once. One that stands for several has their indexes in
+-- "also", and is on when any of them is
 function T.List()
-    local list = {}
+    local list, byKey = {}, {}
     for i = 1, T.Count() do
         local info = T.Info(i)
-        if info then list[#list + 1] = info end
+        local key = info and Key(info)
+        local first = key and byKey[key]
+        if first then
+            first.also = first.also or {}
+            first.also[#first.also + 1] = i
+            first.active = first.active or info.active
+        elseif info then
+            list[#list + 1] = info
+            if key then byKey[key] = info end
+        end
     end
     return list
 end
 
-function T.Set(i, on)
+-- also: the other indexes the same row stands for
+function T.Set(i, on, also)
     local f = Api("SetTracking")
-    if f then pcall(f, i, on and true or false) end
+    if not f then return end
+    pcall(f, i, on and true or false)
+    for _, other in ipairs(also or {}) do pcall(f, other, on and true or false) end
 end
 
 -- The tile's icon: what you track now (a spell's: herbs, minerals...)
@@ -159,14 +189,15 @@ local KINDS = {
         items = function()
             local list = {}
             for _, info in ipairs(T.List()) do
-                list[#list + 1] = { label = info.name, icon = info.texture, on = info.active and true or false, index = info.index }
+                list[#list + 1] = { label = info.name, icon = info.texture, on = info.active and true or false,
+                    index = info.index, also = info.also }
             end
             return list
         end,
         empty = "Nothing to track here.",
         hint = function() return L.Glyph("A") .. " On / off    " .. L.Glyph("B") .. " Close" end,
         use = function(item)
-            T.Set(item.index, not item.on)
+            T.Set(item.index, not item.on, item.also)
             return "refresh"
         end,
     },
@@ -252,7 +283,7 @@ end
 function L.Open(kind, anchor)
     if not KINDS[kind] then return false end
     if L.kind == kind then L.Close() return false end
-    L.kind = kind
+    L.kind, L.tile, L.leaving = kind, anchor, nil
     L.items = KINDS[kind].items()
     L.pick, L.top = 1, 1
     local s = X.S()
@@ -265,6 +296,8 @@ function L.Open(kind, anchor)
     end
     card:SetClampedToScreen(true)
     card:Show()
+    card:RegisterEvent("GLOBAL_MOUSE_DOWN")
+    card:RegisterEvent("GLOBAL_MOUSE_UP")
     L.Draw()
     if X.Pad then X.Pad.ListOpened() end
     return true
@@ -272,13 +305,32 @@ end
 
 function L.Close(quiet)
     if not L.kind then return end
-    L.kind = nil
+    L.kind, L.tile, L.leaving = nil, nil, nil
     L.items = {}
+    card:UnregisterEvent("GLOBAL_MOUSE_DOWN")
+    card:UnregisterEvent("GLOBAL_MOUSE_UP")
     card:Hide()
     GameTooltip:Hide()
     if X.Addons and X.Addons.Back then X.Addons.Back() end
     if not quiet and X.Pad then X.Pad.ListClosed() end
 end
+
+-- A click outside the card closes it and lets go of the pad. Not one on the
+-- tile that opened it: that tile's own click closes it. While an add-on's
+-- button is out on its row, its menu may hang from it, so the card waits
+-- until that click is done.
+card:SetScript("OnEvent", function(_, event, button)
+    if not L.kind or (button ~= "LeftButton" and button ~= "RightButton") then return end
+    if event == "GLOBAL_MOUSE_DOWN" then
+        L.leaving = nil
+        if card:IsMouseOver() or (L.tile and L.tile:IsMouseOver()) then return end
+        if X.Addons.InUse() then L.leaving = L.kind else X.Pad.Stop() end
+    elseif L.leaving then
+        C_Timer.After(0, function()
+            if L.leaving and L.leaving == L.kind then X.Pad.Stop() end
+        end)
+    end
+end)
 
 function L.Move(d)
     if not L.kind then return end

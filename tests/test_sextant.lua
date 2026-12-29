@@ -316,6 +316,80 @@ T.test("Sextant: the rail and its lists on the pad", function()
     end)
 end)
 
+T.test("Sextant: the bank and the account bank are one tracking choice", function()
+    local on = { true, false, true, false, false }
+    local names = { "Banker", "Mailbox", "Account banker", "Find Minerals", "Find Minerals" }
+    local ids = { 2, 64, 4194304 }
+    With(Quiet({
+        Enum = { MinimapTrackingFilter = { Banker = 2, Mailbox = 64, AccountBanker = 4194304 } },
+        C_Minimap = {
+            GetNumTrackingTypes = function() return #names end,
+            GetTrackingInfo = function(i) return { name = names[i], active = on[i], type = i > 3 and "spell" or "other" } end,
+            GetTrackingFilter = function(i) return { filterID = ids[i] } end,
+            SetTracking = function(i, to) on[i] = to end,
+        } }), function()
+        local L = X.Lists
+        L.Open("tracking")
+        T.eq(#L.items, 4, "one banker, the mailbox, both spells")
+        T.eq(L.items[1].label, "Banker", "the bank's name")
+        L.pick = 1
+        L.Press("A")
+        T.ok(not on[1] and not on[3], "off: both of the game's")
+        T.ok(not L.items[1].on, "drawn off")
+        on[3] = true
+        L.items = L.KINDS.tracking.items()
+        T.ok(L.items[1].on, "on when either is")
+        L.Press("A")
+        T.ok(not on[1] and not on[3], "and off again")
+        X.Pad.Stop()
+        names[3], ids = "Banker", {}
+        T.eq(#X.Tracking.List(), 4, "the same name twice is one, without the game's ids too")
+    end)
+end)
+
+T.test("Sextant: a click outside a list closes it", function()
+    With(Quiet(), function()
+        local L, P, A = X.Lists, X.Pad, X.Addons
+        local overCard, overTile = false, false
+        local tile = CreateFrame("Button")
+        rawset(L.card, "IsMouseOver", function() return overCard end)
+        rawset(tile, "IsMouseOver", function() return overTile end)
+        local function Down(b) W.Fire("GLOBAL_MOUSE_DOWN", b or "LeftButton") end
+        L.Open("tracking", tile)
+        overCard = true
+        Down()
+        T.ok(L.IsOpen(), "a click on the card keeps it")
+        overCard, overTile = false, true
+        Down()
+        T.ok(L.IsOpen(), "its tile's own click closes it, not this")
+        overTile = false
+        Down("MiddleButton")
+        T.ok(L.IsOpen(), "left or right only")
+        Down()
+        T.ok(not L.IsOpen(), "outside: closed")
+        T.eq(P.mode, nil, "the pad let go")
+        T.ok(not L.card:IsEventRegistered("GLOBAL_MOUSE_DOWN"), "no listening while closed")
+        -- (an add-on's menu hanging from its button: its click goes through first)
+        local inUse, after, was = A.InUse, nil, C_Timer.After
+        A.InUse = function() return true end
+        rawset(C_Timer, "After", function(_, fn) after = fn end)
+        L.Open("addons", tile)
+        Down()
+        T.ok(L.IsOpen(), "still there while the button is down")
+        W.Fire("GLOBAL_MOUSE_UP", "LeftButton")
+        after()
+        T.ok(not L.IsOpen(), "closed once the click is done")
+        L.Open("addons", tile)
+        Down()
+        L.Open("tracking", tile)
+        W.Fire("GLOBAL_MOUSE_UP", "LeftButton")
+        T.ok(L.IsOpen(), "a list that click opened stays")
+        A.InUse = inUse
+        rawset(C_Timer, "After", was)
+        P.Stop()
+    end)
+end)
+
 -- (the step that runs once at login, run again by hand)
 local function Login(s)
     s.v3 = nil
