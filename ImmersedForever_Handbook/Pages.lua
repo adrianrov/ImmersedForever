@@ -137,7 +137,7 @@ function G.Now()
         local st = e.level <= A.Level() and A.Quest.Next(e.spell)
         if st then
             rows[#rows + 1] = { kind = "row", key = "quest" .. e.spell, icon = A.SpellIcon(e.spell), go = { "class" }, quest = e.spell,
-                title = "Quest for " .. A.SpellName(e.spell), sub = Join(st.title, st.text),
+                title = "Quest for " .. A.SpellName(e.spell), sub = st.title .. ": " .. st.text,
                 right = st.count > 1 and ("quest %d of %d"):format(st.index, st.count) or nil }
         end
     end
@@ -191,7 +191,7 @@ local function QuestRow(e)
     local st = A.Quest.Next(e.spell)
     row.quest, row.place = e.spell, nil
     if st then
-        row.sub = Join(st.title, st.text)
+        row.sub = st.title .. ": " .. st.text
         row.right = st.count > 1 and ("quest %d of %d"):format(st.index, st.count) or "a quest"
     end
     if e.level > A.Level() then row.dim = true end
