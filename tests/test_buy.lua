@@ -275,3 +275,104 @@ T.test("Buy: bag results get a Slots column, gear an Upgrade column", function()
     P.Click("B")
     Teardown()
 end)
+
+-- (a result opened, its answers up to the test)
+local HARNESS = { itemID = 6125, itemLevel = 0, itemSuffix = 0, battlePetSpeciesID = 0 }
+local function OpenHarness()
+    Setup()
+    local sv = _G.ImmersedForeverDB.signet
+    sv.buyIn, sv.buyRarity, sv.buyUsable, sv.buyExact = 0, 0, false, false
+    listings, commodity = {}, {}
+    browse = { { itemKey = HARNESS, minPrice = 25000, totalQuantity = 2 } }
+    Buy.Search("harness")
+    W.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+    Flush()
+    P.Render()
+    FocusOn(function(r) return r.cand end)
+    sent = {}
+    P.Act("A")
+end
+local ONE = { auctionID = 21, buyoutAmount = 25000, minBid = 18000, quantity = 1, timeLeft = 2 }
+local function Shows(test)
+    P.Render()
+    for _, r in ipairs(P.state.rows) do if test(r) then return true end end
+    return false
+end
+local function Listing(r) return r.listing ~= nil end
+local function Says(words) return function(r) return r.kind == "note" and r.text:find(words, 1, true) ~= nil end end
+local function Leave() P.Click("B") P.Click("B") SG.Market.full.state = "idle" Teardown() end
+
+T.test("Buy: listings that aren't answered are asked for again, then said to be unanswered", function()
+    OpenHarness()
+    T.eq(#sent, 1, "asked")
+    for _ = 1, 12 do Flush() end
+    T.eq(#sent, 3, "asked three times in all")
+    T.ok(Shows(Says("didn't answer")), "no answer, not \"none for sale\"")
+    Leave()
+end)
+
+T.test("Buy: a dropped search goes out again and its answer is shown", function()
+    OpenHarness()
+    W.timers = {}
+    W.Fire("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED")
+    Flush()
+    T.eq(#sent, 2, "asked again")
+    listings = { ONE }
+    W.Fire("ITEM_SEARCH_RESULTS_UPDATED", HARNESS)
+    T.ok(Shows(Listing), "the auction")
+    Leave()
+end)
+
+T.test("Buy: an empty answer for something that's for sale is asked again", function()
+    OpenHarness()
+    W.timers = {}
+    W.Fire("ITEM_SEARCH_RESULTS_UPDATED", HARNESS)
+    T.ok(not Shows(Says("None for sale")), "not believed the first time")
+    Flush()
+    T.eq(#sent, 2, "asked again")
+    listings = { ONE }
+    W.Fire("ITEM_SEARCH_RESULTS_UPDATED", HARNESS)
+    T.ok(Shows(Listing), "the auction")
+    Leave()
+end)
+
+T.test("Buy: during a full scan it keeps asking, and an empty list fills once the scan is in", function()
+    OpenHarness()
+    local full = SG.Market.full
+    full.state, full.at = "asking", GetTime()
+    for _ = 1, 10 do Flush() end
+    T.ok(#sent > 3, "still asking")
+    T.ok(not Shows(Says("didn't answer")), "still looking")
+    -- (given up on, then the scan's last listing is read)
+    full.state = "idle"
+    for _ = 1, 12 do Flush() end
+    T.ok(Shows(Says("didn't answer")), "given up on")
+    sent = {}
+    full.state, full.total, full.done, full.low, full.high = "reading", 0, 0, 0, 0
+    SG.Market.ReadFullStep()
+    T.eq(#sent, 1, "asked again by itself")
+    listings = { ONE }
+    W.Fire("ITEM_SEARCH_RESULTS_UPDATED", HARNESS)
+    T.ok(Shows(Listing), "the auction")
+    Leave()
+end)
+
+T.test("Buy: an item that turns out to be a commodity shows its listings", function()
+    local linen = items[2589]
+    items[2589] = nil   -- (not loaded yet: taken for a single item)
+    Setup()
+    local key = { itemID = 2589, itemLevel = 0, itemSuffix = 0, battlePetSpeciesID = 0 }
+    browse = { { itemKey = key, minPrice = 40, totalQuantity = 30 } }
+    listings, commodity = {}, { { auctionID = 1, unitPrice = 40, quantity = 30 } }
+    Buy.Search("linen")
+    W.Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+    Flush()
+    P.Render()
+    FocusOn(function(r) return r.cand end)
+    P.Act("A")
+    W.Fire("COMMODITY_SEARCH_RESULTS_UPDATED", 2589)
+    T.ok(Shows(function(r) return r.act == "buy" end), "how many")
+    T.ok(Shows(Listing), "what's for sale")
+    items[2589] = linen
+    Leave()
+end)

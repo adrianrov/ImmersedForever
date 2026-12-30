@@ -56,10 +56,20 @@ local function Ready()
     return true
 end
 
+-- (a full scan under way: the auction house is slow to answer anything else,
+-- or drops it. One that never answers isn't waited on for more than 3 minutes)
+local full = { state = "idle" }
+M.full = full
+local function Scanning() return full.state ~= "idle" and GetTime() - (full.at or 0) < 180 end
+M.Scanning = Scanning
+
+-- (results nil: no answer. job.failed says so to onDone, which gets an empty
+-- list: "no answer" isn't "none for sale")
 local Next
 local function Finish(job, results)
     if current ~= job then return end
     current = nil
+    job.failed = results == nil
     if job.onDone then
         local ok, err = pcall(job.onDone, results or {}, job)
         if not ok then IMF.Print("Signet: " .. tostring(err)) end
@@ -67,12 +77,54 @@ local function Finish(job, results)
     C_Timer.After(0, Next)
 end
 
-local function Send(job)
-    if not Ready() then job.waiting = true return end
-    job.waiting = false
-    job.sentAt = GetTime()
+-- Ask once more, a little later: false when it's been asked enough (3 times;
+-- as long as it takes while a full scan runs)
+local Send
+local RETRIES = 2
+local function Again(job, delay)
+    if not Scanning() then
+        if (job.again or 0) >= RETRIES then return false end
+        job.again = (job.again or 0) + 1
+    end
     job.token = (job.token or 0) + 1
     local token = job.token
+    C_Timer.After(delay, function()
+        if current == job and job.token == token then Send(job) end
+    end)
+    return true
+end
+
+-- (what the game holds for a search, whether or not it said so)
+local function Held(job)
+    local ok, n
+    if job.commodity then ok, n = pcall(AH.GetNumCommoditySearchResults, job.key.itemID)
+    else ok, n = pcall(AH.GetNumItemSearchResults, job.key) end
+    return ok and type(n) == "number" and n > 0
+end
+
+local ReadSearch
+-- No answer in time: what you're waiting on is asked again, then what came
+-- is taken, or nothing
+local function Unanswered(job)
+    Note("no answer: " .. job.kind)
+    if job.urgent and not job.results and Again(job, 0) then return end
+    if job.kind == "search" and not job.results and Held(job) then return ReadSearch(job) end
+    Finish(job, job.results)
+end
+
+Send = function(job)
+    job.token = (job.token or 0) + 1
+    local token = job.token
+    if not Ready() then
+        job.waiting = true
+        -- (the game says when it's ready; looked at too, should that be missed)
+        C_Timer.After(2, function()
+            if current == job and job.token == token then Send(job) end
+        end)
+        return
+    end
+    job.waiting = false
+    job.sentAt = GetTime()
     sending = true
     local ok, err
     Note("sent " .. job.kind .. (job.key and (" " .. KeyString(job.key)) or ""))
@@ -93,9 +145,8 @@ local function Send(job)
         IMF.Print("Signet: the auction house refused a search (" .. tostring(err) .. ").")
         return Finish(job, {})
     end
-    -- (no answer in time: what came, or nothing)
-    C_Timer.After(12, function()
-        if current == job and job.token == token then Finish(job, job.results) end
+    C_Timer.After(job.kind == "search" and job.urgent and 5 or 12, function()
+        if current == job and job.token == token then Unanswered(job) end
     end)
 end
 
@@ -109,7 +160,11 @@ end
 -- true: the game's favourites instead of a query) or
 -- { kind = "search", key, commodity, cap }; onDone(results, job)
 -- (job.urgent: something you asked for with a press, a price check or a
--- buy: ahead of everything waiting, the background lookups above all)
+-- buy: ahead of everything waiting, the background lookups above all; and
+-- asked again when it isn't answered)
+-- (job.expect: some are known to be for sale, so an empty answer is asked
+-- again; job.either: the answer may show it's a commodity after all, or not
+-- one: job.commodity then says which, and the results are that kind's)
 function M.Ask(job, onDone)
     job.onDone = onDone
     job.cap = job.cap or 500
@@ -189,7 +244,7 @@ local function MaxStack(id)
 end
 M.MaxStack = MaxStack
 
-local function ReadSearch(job)
+ReadSearch = function(job)
     local out = {}
     local id = job.key.itemID
     -- (the game keeps one result set: a row of some other item, left from
@@ -239,6 +294,7 @@ local function ReadSearch(job)
         local unit = r.unit or (IMF.Number(r.buyout) and r.buyout > 0 and r.buyout / math.max(1, r.quantity or 1))
         if unit then IMF.Prices.Record(job.key.itemID, job.key.itemSuffix, math.floor(unit), session) end
     end
+    if #out == 0 and job.expect and Again(job, 1) then return Note("search: empty, asked again") end
     job.results = out
     Finish(job, out)
 end
@@ -302,14 +358,18 @@ local ev = CreateFrame("Frame")
 for _, e in ipairs({ "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED",
     "AUCTION_HOUSE_BROWSE_RESULTS_ADDED", "AUCTION_HOUSE_BROWSE_FAILURE", "ITEM_SEARCH_RESULTS_UPDATED",
     "COMMODITY_SEARCH_RESULTS_UPDATED", "AUCTION_HOUSE_THROTTLED_SYSTEM_READY", "AUCTION_HOUSE_PURCHASE_COMPLETED",
-    "AUCTION_HOUSE_SHOW_ERROR", "AUCTION_HOUSE_AUCTION_CREATED", "AUCTION_HOUSE_POST_ERROR",
+    "AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED", "AUCTION_HOUSE_SHOW_ERROR", "AUCTION_HOUSE_AUCTION_CREATED", "AUCTION_HOUSE_POST_ERROR",
     "AUCTION_HOUSE_POST_WARNING", "OWNED_AUCTIONS_UPDATED", "AUCTION_CANCELED",
     "AUCTION_MULTISELL_START", "AUCTION_MULTISELL_UPDATE", "AUCTION_MULTISELL_FAILURE" }) do
     pcall(ev.RegisterEvent, ev, e)
 end
 local listeners = {}
--- fn(event, ...) for the panel and the tabs
+-- fn(event, ...) for the panel and the tabs (the game's events, and our
+-- SIGNET_SCAN_READ when a full scan is all in)
 function M.Listen(fn) listeners[#listeners + 1] = fn end
+function M.Tell(...)
+    for _, fn in ipairs(listeners) do pcall(fn, ...) end
+end
 
 ---------------------------------------------------------------------------
 -- A purchase, watched to its end: M.Watch({ name, link, price, commodity,
@@ -388,8 +448,6 @@ end)
 -- buyout of each item goes into the price book
 ---------------------------------------------------------------------------
 local FULL_WAIT = 15 * 60
-local full = { state = "idle" }
-M.full = full
 local reader = CreateFrame("Frame")
 reader:Hide()
 
@@ -478,6 +536,7 @@ local function ReadFullStep()
         IMF.Prices.MarkFullScan(time())
         Note(("full scan read: %d listings, time left %s to %s"):format(full.total, tostring(full.low), tostring(full.high)))
         if full.onDone then pcall(full.onDone, full.total) end
+        M.Tell("SIGNET_SCAN_READ")
     end
 end
 M.ReadFullStep = ReadFullStep
@@ -518,8 +577,16 @@ ev:SetScript("OnEvent", function(_, event, arg, arg2)
             pcall(AH.RequestMoreBrowseResults)
             sending = false
         end
+    elseif event == "AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED" then
+        -- (ours, most likely: it won't be answered)
+        if current and not current.waiting and not current.results then Again(current, 1) end
     elseif current then
         local job = current
+        -- (it's the other kind: answered as what it is)
+        if job.either and not job.interrupted and job.kind == "search" then
+            if event == "COMMODITY_SEARCH_RESULTS_UPDATED" and arg == job.key.itemID then job.commodity = true
+            elseif event == "ITEM_SEARCH_RESULTS_UPDATED" and SameKey(arg, job.key) then job.commodity = false end
+        end
         if job.interrupted then
             -- (an answer to someone else's query: ask ours again)
             if event:find("BROWSE") and job.kind == "browse" or event:find("SEARCH") and job.kind == "search" then
@@ -540,5 +607,5 @@ ev:SetScript("OnEvent", function(_, event, arg, arg2)
             ReadOwned(job)
         end
     end
-    for _, fn in ipairs(listeners) do pcall(fn, event, arg, arg2) end
+    M.Tell(event, arg, arg2)
 end)
