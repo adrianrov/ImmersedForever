@@ -139,8 +139,10 @@ function M.List()
             step.at = #list
         end
     end
-    Add(ClassStep(purse))
-    Add(QuestStep())
+    if S().stepSpells then
+        Add(ClassStep(purse))
+        Add(QuestStep())
+    end
     for _, p in ipairs(A.Professions()) do
         Add(RankStep(p, purse, town))
         Add(WayStep(p, purse))
@@ -164,7 +166,8 @@ end
 -- thing there is, your class, each profession, or no card at all
 ---------------------------------------------------------------------------
 function M.Choices()
-    local out = { { who = nil, name = "Whatever's first" }, { who = "class", name = A.Words((A.Call(UnitClass, "player"))) or "Class" } }
+    local out = { { who = nil, name = "Whatever's first" } }
+    if S().stepSpells then out[2] = { who = "class", name = A.Words((A.Call(UnitClass, "player"))) or "Class" } end
     for _, p in ipairs(A.Professions()) do out[#out + 1] = { who = p.line, name = p.name } end
     out[#out + 1] = { off = true, name = "Off" }
     return out

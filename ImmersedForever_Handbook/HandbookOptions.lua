@@ -15,6 +15,7 @@ function A.Options(root, rootLayout)
     O.Dropdown(root, "handbook", "stepArrow", "Arrow to the trainer", { { "town", "In town, or close by" },
         { "always", "Whenever there's something to learn" }, { "ask", "Only from the quick menu" } },
         "Lens's arrow leads to the trainer for the step on screen, then back to your quest.")
+    O.Checkbox(root, "handbook", "stepSpells", "Spells to train on the step card", "Off: the card leaves out your class's spells (to train now, later, or from a quest) and shows only your professions. The Handbook still lists them.")
     O.Checkbox(root, "handbook", "stepFight", "Hide the step in a fight")
     O.Slider(root, "handbook", "ahead", "Class spells: levels ahead", 2, 60, 2, "How far past your level the Class page looks.")
     O.Header(rootLayout, "How many to make is \"about\": the odds are the ones measured in Classic.")

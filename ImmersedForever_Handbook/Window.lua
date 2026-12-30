@@ -254,6 +254,10 @@ function A.OptionLines()
     if IMF.WayName() then out[#out + 1] = { text = "Take the map pin off", run = A.Quest.Stop } end
     if IMF.Sidebar then
         out[#out + 1] = { text = "Next step on screen: " .. A.Step.Following(), run = A.Step.Turn }
+        if S().step then
+            out[#out + 1] = { text = "Spells to train on the step card: " .. (S().stepSpells and "on" or "off"),
+                run = function() S().stepSpells = not S().stepSpells A.Step.Update() end }
+        end
     end
     out[#out + 1] = { text = S().tip and "Tooltip: on" or "Tooltip: off", run = function() S().tip = not S().tip end }
     out[#out + 1] = { text = "Settings", run = function() A.Close(); if IMF.Menu then IMF.Menu.Open() end end }
