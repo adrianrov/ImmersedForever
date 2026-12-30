@@ -129,3 +129,7 @@ T.test("target frame: draws a target, wide and stacked, without an error", funct
     for _, n in ipairs(names) do _G[n] = saved[n] end
     if not ok then error(err, 0) end
 end)
+
+T.test("target frame: short numbers by default", function()
+    T.eq(IMF.DB("target").textStyle, "short", "textStyle")
+end)
