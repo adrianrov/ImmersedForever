@@ -370,7 +370,7 @@ local function SearchRows()
                 local subs = children ~= nil
                 local opened = subs and open[PathKey(p)]
                 rows[#rows + 1] = { kind = "option", id = "cat" .. PathKey(p),
-                    text = string.rep("      ", depth) .. (subs and (opened and "- " or "+ ") or "") .. cat.name,
+                    text = cat.name, depth = depth, toggle = subs, more = not opened,
                     right = "Search", act = "category", path = p, subs = subs, opened = opened }
                 if opened then Add(children, p, depth + 1) end
             end
