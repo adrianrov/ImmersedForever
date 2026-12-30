@@ -2,7 +2,7 @@
 -- sell, and what came back unsold. Kept per realm and faction, the last
 -- 90 days (at most 400 entries). Fed by the Auctions tab, which watches
 -- your auctions (and the game's "A buyer has been found for your auction
--- of ..." line, the closest thing to when it sold), and by Sell, which says
+-- of ..." notice, the closest thing to when it sold), and by Sell, which says
 -- when it posted something (so the time to sell starts at the post, not at
 -- the next look).
 -- Sell prices from it: "Linen sells in about 2 h at 9s". The Auctions tab
@@ -117,6 +117,8 @@ function H.Sold(e)
         at = e.heardAt
     elseif e.seenAt and e.seenUnsold and time() - e.seenAt <= 3600 then
         at = math.floor((e.seenAt + time()) / 2)
+    elseif e.wordAt then
+        at = math.min(time(), e.wordAt)
     end
     if e.postedAt and (e.heardAt or (e.seenAt and e.seenUnsold and time() - e.seenAt <= 3600)) then
         took = math.max(0, at - e.postedAt)
@@ -132,12 +134,23 @@ function H.Sold(e)
     Add(e, "sold", at, took)
 end
 
--- The mail with a sale's gold, as it's taken: o = { name, qty, unit, at }.
+-- The mail with a sale's gold: o = { id (when known), name, qty, unit, at }.
 -- The surest word there is of a sale: the price it really went for. It
 -- settles the sale already in the history; one it doesn't have yet is added
 -- when its item can be told from its name, and the next look at your
--- auctions finds it there (H.Sold) instead of adding it again.
+-- auctions finds it there (H.Sold) instead of adding it again. Returns the
+-- sale, and true when the history didn't have it.
 local function SameName(a, b) return type(a) == "string" and type(b) == "string" and a:lower() == b:lower() end
+H.SameName = SameName
+-- (a sale in the history whose gold hasn't been seen: about when the mail came)
+function H.Unpaid(o)
+    local log = Mine("salesLog")
+    for i = #log, 1, -1 do
+        local r = log[i]
+        if r.how == "sold" and not r.paid and (not o.qty or (r.qty or 1) == o.qty) and SameName(r.name, o.name)
+            and math.abs((r.at or 0) - (o.at or time())) <= EARLY then return r end
+    end
+end
 function H.Paid(o)
     if not (o and o.name) then return nil end
     local log = Mine("salesLog")
@@ -147,12 +160,10 @@ function H.Paid(o)
         if IMF.Number(o.unit) and o.unit > 0 then r.unit = o.unit end
         return r
     end
-    for i = #log, 1, -1 do
-        local r = log[i]
-        if r.how == "sold" and not r.paid and (r.qty or 1) == qty and SameName(r.name, o.name) then return settle(r) end
-    end
-    local id
-    for i = #log, 1, -1 do
+    local r = H.Unpaid(o)
+    if r then return settle(r), false end
+    local id = o.id
+    for i = #log, id and #log + 1 or 1, -1 do
         if SameName(log[i].name, o.name) then id = log[i].id break end
     end
     if not id then
@@ -167,9 +178,9 @@ function H.Paid(o)
     end
     if not id then return nil end
     Add({ id = id, name = o.name, qty = qty, unit = o.unit }, "sold", o.at)
-    local r = log[#log]
+    r = log[#log]
     if r then r.paid, r.early = true, true end
-    return r
+    return r, true
 end
 
 function H.Back(e, why)
@@ -187,7 +198,8 @@ local function Gather(id, within)
     local log = Mine("salesLog")
     for i = #log, 1, -1 do
         local r = log[i]
-        if r.id == id and (not within or time() - (r.at or 0) <= within) then
+        -- ("unsure": what an older Signet guessed came back; Outcomes.lua)
+        if r.id == id and r.how ~= "unsure" and (not within or time() - (r.at or 0) <= within) then
             out = out or { id = id, sold = 0, back = 0, cancelled = 0, qty = 0, name = r.name, icon = r.icon,
                 quality = r.quality, link = r.link, at = r.at }
             out.name = out.name or r.name

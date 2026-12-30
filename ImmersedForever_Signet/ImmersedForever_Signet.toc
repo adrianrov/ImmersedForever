@@ -12,6 +12,7 @@
 Signet.lua
 Market.lua
 History.lua
+Outcomes.lua
 Trends.lua
 Panel.lua
 Orders.lua

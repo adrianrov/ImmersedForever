@@ -41,7 +41,7 @@ local function Setup()
     end)
     _G.GetMoney = function() return 50 * 10000 end
     local s = _G.ImmersedForeverDB.signet
-    s.auctionsSeen, s.auctionsBack, s.auctionsCheck = {}, {}, true
+    s.auctionsSeen, s.auctionsBack, s.auctionsMail, s.auctionsCheck = {}, {}, {}, true
     W.Fire("AUCTION_HOUSE_SHOW")
     W.timers = {}
     SG.Market.Clear()
@@ -205,7 +205,7 @@ T.test("Auctions: A cancels through the confirm window; it comes back", function
     Teardown()
 end)
 
-T.test("Auctions: one gone after its time ran out expired; one sold didn't", function()
+T.test("Auctions: gone after its time ran out isn't expired until someone says so", function()
     Setup()
     mineList = {
         { auctionID = 5, itemKey = HARNESS, itemLink = HARNESS_LINK, status = 0, quantity = 1, buyoutAmount = 25000,
@@ -225,15 +225,36 @@ T.test("Auctions: one gone after its time ran out expired; one sold didn't", fun
     W.Fire("OWNED_AUCTIONS_UPDATED")
     Flush()
     local back = _G.ImmersedForeverDB.signet.auctionsBack["Testrealm-Alliance"]
-    T.eq(#back, 1, "one came back")
-    T.eq(back[1].why, "expired", "expired")
+    T.eq(#back, 2, "5 and 7; 6 sold")
+    T.eq(back[1].why, "ended", "not known")
+    T.eq(back[2].why, "ended", "nor the other")
     T.eq(back[1].name, "Brawler's Harness", "which")
+    P.Render()
+    T.eq(Headers(), "Ended", "in a group of their own")
     -- (kept a week)
     W.now = W.now + 8 * 86400
     A.Look(false)
     W.Fire("OWNED_AUCTIONS_UPDATED")
     Flush()
     T.eq(#_G.ImmersedForeverDB.signet.auctionsBack["Testrealm-Alliance"], 0, "forgotten after a week")
+    _G.ImmersedForeverDB.signet.auctionsCheck = true
+    Teardown()
+end)
+
+T.test("Auctions: no answer isn't an empty list", function()
+    Setup()
+    _G.ImmersedForeverDB.signet.auctionsCheck = false
+    mineList = { { auctionID = 5, itemKey = HARNESS, itemLink = HARNESS_LINK, status = 0, quantity = 1, buyoutAmount = 25000,
+        timeLeft = 0, timeLeftSeconds = 600 } }
+    A.Look(true)
+    W.Fire("OWNED_AUCTIONS_UPDATED")
+    Flush()
+    W.now = W.now + 3600
+    A.Look(false)
+    Flush()
+    T.eq(#SG.Outcomes.All(), 0, "nothing gone")
+    P.Render()
+    T.eq(Headers(), "Listed", "the list as it was")
     _G.ImmersedForeverDB.signet.auctionsCheck = true
     Teardown()
 end)
@@ -255,7 +276,7 @@ T.test("Auctions: the legend follows the layout", function()
     Teardown()
 end)
 
-T.test("Auctions: one still listed after its time ran out goes to Came back; old sales go", function()
+T.test("Auctions: one still listed after its time ran out has ended; old sales go", function()
     Setup()
     _G.ImmersedForeverDB.signet.auctionsCheck = false
     mineList = {
@@ -270,7 +291,7 @@ T.test("Auctions: one still listed after its time ran out goes to Came back; old
     W.Fire("OWNED_AUCTIONS_UPDATED")
     Flush()
     P.Render()
-    T.eq(Headers(), "Listed,Sold,Came back", "the one run out came back")
+    T.eq(Headers(), "Listed,Sold,Ended", "the one run out ended")
     local back = _G.ImmersedForeverDB.signet.auctionsBack["Testrealm-Alliance"]
     T.eq(#back, 1, "once")
     -- (four hours on, the same list: the sale's gone, nothing comes back twice)
@@ -279,7 +300,7 @@ T.test("Auctions: one still listed after its time ran out goes to Came back; old
     W.Fire("OWNED_AUCTIONS_UPDATED")
     Flush()
     P.Render()
-    T.eq(Headers(), "Listed,Came back", "the old sale's off the list")
+    T.eq(Headers(), "Listed,Ended", "the old sale's off the list")
     T.eq(#back, 1, "still once")
     -- (a band's end long past: expired too, even with no seconds)
     W.now = W.now + 2 * 86400
@@ -288,7 +309,7 @@ T.test("Auctions: one still listed after its time ran out goes to Came back; old
     W.Fire("OWNED_AUCTIONS_UPDATED")
     Flush()
     P.Render()
-    T.eq(Headers(), "Came back", "all ended")
+    T.eq(Headers(), "Ended", "all ended")
     _G.ImmersedForeverDB.signet.auctionsCheck = true
     Teardown()
 end)

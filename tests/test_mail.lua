@@ -419,7 +419,7 @@ Test("Signet: what your other character needs, put in by Y and marked on its way
 end)
 
 Test("Signet's sales history hears a sale's gold once", { Sale() }, function()
-    IMF.DB("signet").salesLog = {}
+    IMF.DB("signet").salesLog, IMF.DB("signet").auctionsMail = {}, {}
     local H = SG.History
     H.Sold({ id = 2589, name = "Linen Cloth", qty = 20, unit = 120 })
     M.TakeAll()
