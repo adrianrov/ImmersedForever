@@ -191,7 +191,8 @@ local function Legend()
             Add("PAD1", st and st.kind == "make" and "What else would do" or st and st.how == "vendor" and "Who sells it" or "Who teaches it")
         end
     end
-    if PlaceOf(e) then Add("PAD3", "Show the way") end
+    if not alt and e and e.fold and e.kind == "row" then Add("PAD1", e.folded and "Every step" or "Fold the steps") end
+    if PlaceOf(e) or not alt and e and e.quest then Add("PAD3", "Show the way") end
     if not alt and e and e.step and e.step.kind == "make" and IMF.Signet and IMF.Signet.List then Add("PAD4", "Missing to Signet") end
     if e and e.hide then Add("PAD4", e.hidden and "Show it again" or "Hide this spell") end
     local two = {}
@@ -240,7 +241,7 @@ function A.OptionLines()
     if next(A.Char().hidden) then
         out[#out + 1] = { text = "Show every hidden spell again", run = function() wipe(A.Char().hidden) end }
     end
-    if IMF.WayName() then out[#out + 1] = { text = "Take the map pin off", run = A.Way.Stop } end
+    if IMF.WayName() then out[#out + 1] = { text = "Take the map pin off", run = A.Quest.Stop } end
     if IMF.Sidebar then
         out[#out + 1] = { text = "Next step on screen: " .. A.Step.Following(), run = A.Step.Turn }
     end
@@ -561,7 +562,7 @@ function A.Press(name)
             for i, r in ipairs(A.rows) do if r.step and r.step.kind == "make" and r.spell == alt.spell then A.focus = i break end end
         end
     elseif name == "A" and e then
-        if e.kind == "head" and e.fold then
+        if e.fold then
             G.folds[e.fold] = not e.folded
             Sound("U_CHAT_SCROLL_BUTTON", 1115)
             return A.Refresh()
@@ -571,7 +572,11 @@ function A.Press(name)
         elseif #Alts() > 0 then A.alt = 1 end
     elseif name == "X" then
         local place = PlaceOf(e)
-        if place then
+        if e and e.quest and not alt then
+            local _, words = A.Quest.Show(e.quest)
+            A.message = words
+            Sound("IG_MAINMENU_OPTION_CHECKBOX_ON", 856)
+        elseif place then
             local _, words = A.Way.Show(place)
             A.message = words
             Sound("IG_MAINMENU_OPTION_CHECKBOX_ON", 856)

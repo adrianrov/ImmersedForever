@@ -12,9 +12,11 @@
 Handbook.lua
 Data\ClassSpells.lua
 Data\Recipes.lua
+Data\Quests.lua
 Spells.lua
 Places.lua
 Route.lua
+Quest.lua
 Pages.lua
 Step.lua
 Window.lua

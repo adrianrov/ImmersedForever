@@ -133,6 +133,14 @@ function G.Now()
             sub = nextUp and ("next at level %d: %s, %s"):format(nextUp.level, Plural(#nextUp.rows, "spell"), IMF.Money(nextUp.cost))
                 or "you know them all", dim = true }
     end
+    for _, e in ipairs(cls.quests) do
+        local st = e.level <= A.Level() and A.Quest.Next(e.spell)
+        if st then
+            rows[#rows + 1] = { kind = "row", key = "quest" .. e.spell, icon = A.SpellIcon(e.spell), go = { "class" }, quest = e.spell,
+                title = "Quest for " .. A.SpellName(e.spell), sub = Join(st.title, st.text),
+                right = st.count > 1 and ("quest %d of %d"):format(st.index, st.count) or nil }
+        end
+    end
     local profs = A.Professions()
     if #profs == 0 then
         Head(rows, "Professions")
@@ -174,6 +182,34 @@ local function SpellRow(e, trainer)
         title = A.SpellName(e.spell), sub = Join(rank, e.why), right = e.cost and IMF.Money(e.cost) or nil,
         place = function() return trainer end }
 end
+-- (a quest teaches it: what to do next, and under it every quest on the way)
+local MARK = { done = "Interface\\RaidFrame\\ReadyCheck-Ready", start = "Interface\\GossipFrame\\AvailableQuestIcon",
+    doing = "Interface\\GossipFrame\\ActiveQuestIcon", turnin = "Interface\\GossipFrame\\ActiveQuestIcon",
+    later = "Interface\\GossipFrame\\AvailableQuestIcon" }
+local function QuestRow(e)
+    local row = SpellRow(e)
+    local st = A.Quest.Next(e.spell)
+    row.quest, row.place = e.spell, nil
+    if st then
+        row.sub = Join(st.title, st.text)
+        row.right = st.count > 1 and ("quest %d of %d"):format(st.index, st.count) or "a quest"
+    end
+    if e.level > A.Level() then row.dim = true end
+    return row
+end
+local function QuestRows(rows, e)
+    local row, fold = QuestRow(e), "quest" .. e.spell
+    if G.folds[fold] == nil then G.folds[fold] = true end
+    row.fold, row.folded = fold, G.folds[fold]
+    rows[#rows + 1] = row
+    if row.folded then return end
+    for _, st in ipairs(A.Quest.Steps(e.spell)) do
+        local now = st.state ~= "done" and st.state ~= "later"
+        rows[#rows + 1] = { kind = "row", key = "q" .. st.quest .. ":" .. e.spell, icon = MARK[st.state], title = st.index .. ". " .. st.title,
+            sub = st.text, dim = not now, quest = now and e.spell or nil,
+            place = function() return st.place end }
+    end
+end
 function G.Class()
     local rows = {}
     local cls = A.ClassSpells()
@@ -190,7 +226,7 @@ function G.Class()
         Note(rows, "Nothing right now.")
     end
     if #cls.quests > 0 and Head(rows, "From quests", nil, "quests") then
-        for _, e in ipairs(cls.quests) do rows[#rows + 1] = SpellRow(e) end
+        for _, e in ipairs(cls.quests) do QuestRows(rows, e) end
     end
     if #cls.waiting > 0 and Head(rows, "Waiting on something", nil, "waiting") then
         for _, e in ipairs(cls.waiting) do
