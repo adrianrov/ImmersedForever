@@ -11,6 +11,28 @@ local N = {}
 IMF.WhatsNew = N
 
 N.entries = {
+    { version = "1.26.0", notes = {
+        { "Restart the game once after this update",
+            "If the mailbox or the Handbook doesn't work right, quit the game and start it again. A /reload isn't enough for the game to find new files." },
+        { "Handbook: your next step on screen",
+            "A card by your quests says what to train or make next, and the arrow leads to the trainer in town. The quick menu (L3 + R3) picks what it follows, or turns it off." },
+        { "Handbook: quests that teach a spell",
+            "On your class's page, X on a spell that comes from a quest marks who to talk to, then follows each quest until the spell is yours. A shows every step." },
+        { "Handbook: in the game's windows",
+            "The professions window and the spellbook have a Handbook tab: L3 opens it in their place, B goes back. It no longer covers them." },
+        { "Handbook: every recipe to learn",
+            "Each profession has its own tab now, with its name and skill on top. R2 there lists every recipe you can learn, who teaches it and what it takes." },
+        { "Lens: last names on nameplates",
+            "Players' nameplates show their last name too. For less, see Nameplates, Player names. Plates also pass behind the target frame now, not over it." },
+        { "Lens: nameplates on friendly NPCs",
+            "Vendors, guards and quest givers have the same name tag now. To turn it off: Nameplates, Friendly NPCs too." },
+        { "Lens: long names fit on the target frame",
+            "The quest and loot icons moved to the right end, so your target's name has the whole left side. Who it's targeting is now under the kind of creature, beside Aggro." },
+        { "Satchel: the mailbox on the pad",
+            "Read, take and send mail in one window. A takes a mail and Y takes everything. L1 or R1 opens the Send page. B goes back to the game's mailbox." },
+        { "Satchel: send your characters what they need",
+            "Pick one of your characters and Y puts in what's on their Signet shopping list. Log in on each character once so Satchel knows them." },
+    } },
     { version = "1.25.0", notes = {
         { "Restart the game once after this update",
             "If the Handbook or an icon is missing, quit the game and start it again. A /reload isn't enough for the game to find new files." },
