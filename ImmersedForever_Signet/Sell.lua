@@ -162,6 +162,14 @@ local function Items(skipped)
     return order
 end
 
+-- What you carry that's worth selling here: { [itemID] = true } (Satchel's
+-- mail: what to send the character who sells)
+function T.WorthSelling()
+    local out = {}
+    for _, row in ipairs(Items()) do if row.section == 1 then out[row.id] = true end end
+    return out
+end
+
 ---------------------------------------------------------------------------
 -- A sale: one an item, kept while the panel's up
 ---------------------------------------------------------------------------

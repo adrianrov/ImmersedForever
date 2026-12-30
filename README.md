@@ -130,6 +130,14 @@ Satchel adds to the game's bags and never replaces them; it only draws over the 
   **L3** has the options (order, the game's clean up, usually banked, fold all), **View** the
   tooltip, **B** hands you back to the game's bank (View there brings it back, B closes the bank).
   `/imf satchel bank probe` says how it reads the bank.
+- **The mailbox on the pad**: your mail in one window, in two pages (**L1** / **R1**). *Inbox*: grouped
+  (cash on delivery, people, the auction house, the rest), the letter or the auction's bill beside it.
+  **A** takes a mail (cash on delivery asks first), **X** reads and then replies, **Y** takes everything
+  but cash on delivery, **R3** only the auction house's. *Send*: your bags on the left, the letter on the
+  right. **A** puts all of an item in, **X** some of it; money or cash on delivery too. More than 12 stacks
+  go as several mails. With Signet, what your other characters have on their shopping lists comes first,
+  and **Y** puts it in (log in on each once so Satchel knows them). **B** hands you back to the game's
+  mailbox, View brings it back.
 
 ## Signet: what's in it
 

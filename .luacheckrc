@@ -91,6 +91,10 @@ read_globals = {
     "LootSlotHasItem", "GetLootSlotType", "CloseLoot", "ConfirmLootSlot", "GetLootRollItemInfo", "GetLootRollTimeLeft",
     "GetLootRollItemLink", "RollOnLoot", "ConfirmLootRoll", "StaticPopup_Hide",
     "DeleteCursorItem",
+    -- (Satchel: the mailbox on the pad, checked against the Forever client's Blizzard_MailFrame)
+    "C_Mail", "C_AutoComplete", "InputUtil", "HasInboxItem", "GetInboxItemLink", "GetInboxText", "InboxItemCanDelete",
+    "DeleteInboxItem", "ReturnInboxItem", "SendMail", "SetSendMailMoney", "SetSendMailCOD", "SetSendMailShowing",
+    "GetSendMailPrice", "HasSendMailItem", "ClickSendMailItemButton", "CloseMail", "strtrim",
     -- (Sextant: the game's minimap)
     "Minimap", "GetGameTime", "GetMinimapZoneText", "ToggleWorldMap", "HasNewMail", "GetLatestThreeSenders",
     -- (Quill: the game's chat)

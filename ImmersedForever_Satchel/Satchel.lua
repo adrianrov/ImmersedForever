@@ -9,8 +9,8 @@
 local IMF = ImmersedForever
 
 local S = IMF.Component({ key = "satchel", title = "Satchel", addon = "ImmersedForever_Satchel",
-    icon = 133633, about = "Your bags: upgrades, junk, repairs, the bank.",   -- (INV_Misc_Bag_08)
-    notes = "Additions to the game's bags: upgrade arrows, clean-up, junk selling, repairs, a full-bags helper, the bank on the pad." })
+    icon = 133633, about = "Your bags: upgrades, junk, repairs, the bank, the mail.",   -- (INV_Misc_Bag_08)
+    notes = "Additions to the game's bags: upgrade arrows, clean-up, junk selling, repairs, a full-bags helper, the bank and the mailbox on the pad." })
 IMF.Satchel = S
 
 IMF.RegisterDefaults({

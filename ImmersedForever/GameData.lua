@@ -77,9 +77,10 @@ end
 G.RecipeIndex = Index
 
 -- The skill line of one of the character's professions that uses the item
--- as a reagent, or nil
-function G.ReagentFor(itemID)
-    local idx, known = Index(), G.Professions()
+-- as a reagent, or nil (known: another character's professions)
+function G.ReagentFor(itemID, known)
+    local idx = Index()
+    known = known or G.Professions()
     for _, spell in ipairs(idx.uses[itemID] or {}) do
         local row = R().recipes[spell]
         if row and known[row[1]] then return row[1] end

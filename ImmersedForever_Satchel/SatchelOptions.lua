@@ -14,8 +14,8 @@ function IMF.Satchel.Options(root, rootLayout)
     Checkbox(root, "satchel", "enabled", "Satchel", "All of Satchel's helpers.")
     Checkbox(root, "satchel", "upgrades", "Upgrade arrows", "An arrow on gear in your bags that beats what you wear.")
     Checkbox(root, "satchel", "smartJunk", "Smart junk", "Gear you can't use or have outgrown counts as junk too, not only greys.")
-    Checkbox(root, "satchel", "mailTake", "Take auction mail in one press",
-        "At the mailbox: a button (and R3) takes everything the auction house sent: purchases, gold, expired items.")
+    Checkbox(root, "satchel", "mail", "The mailbox on the pad",
+        "At a mailbox: read, take and send mail in one window. The letter's side knows what your other characters need.")
     Checkbox(root, "satchel", "sellJunk", "Sell junk at merchants", "What Satchel calls junk, sold as soon as a merchant opens.")
     Checkbox(root, "satchel", "repair", "Repair at merchants", "All your gear, as soon as a merchant who repairs opens.")
     Checkbox(root, "satchel", "cleanup", "Clean up with a stick press", "While the bags are open: the game's own sort.")
@@ -81,6 +81,15 @@ function IMF.Satchel.Options(root, rootLayout)
     Checkbox(cat, "satchel", "bankHideGame", "Hide the game's bank and bags while it's up",
         "They come back when you leave it with B.")
     Checkbox(cat, "satchel", "bankTip", "Show the item's tooltip", "Beside the window. View turns it on and off.")
+
+    -- The mailbox
+    cat, layout = Page(root, "Mail")
+    Header(layout, "L1 / R1: inbox or send. A: take, or put in. L3: options. B: the game's mailbox.")
+    Checkbox(cat, "satchel", "mailHideGame", "Hide the game's mailbox and bags while it's up",
+        "They come back when you leave it with B.")
+    Checkbox(cat, "satchel", "mailTip", "Show the item's tooltip", "Beside the window. View turns it on and off.")
+    Checkbox(cat, "satchel", "mailTake", "Take auction mail in the game's mailbox too",
+        "A button on the game's inbox (and R3) takes everything the auction house sent: purchases, gold, expired items.")
 
     -- Full bags
     cat, layout = Page(root, "Full bags")
