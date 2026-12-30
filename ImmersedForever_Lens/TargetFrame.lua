@@ -3,7 +3,7 @@
 -- "wide" (the default) keeps it low, everything beside the diamond:
 --
 --   [ debuffs ...........]  [ buffs ............]
---                Name <portrait> Elite Beast   Target: YOU
+--   [skull] 3/8  Name <portrait> Elite Beast   Target: YOU
 --   ============== <portrait> ==============          health, out from the middle
 --   ------------------ <portrait> ----------------          power, under it
 --   12.3K / 20K        62% (12) 540 / 1000   Aggro 100%
@@ -16,10 +16,12 @@
 --   ------------------    (12)  ----------------          power, under it
 --   12.3K / 20K                            62%
 --   Aggro 100%                       540 / 1000
---                  Name              Target: YOU   (rank's dragon by the diamond)
+--   [skull] 3/8    Name              Target: YOU   (rank's dragon by the diamond)
 --               Elite Beast
 --        [icon] ----- Fireball ----- 1.4               cast
 --
+-- The icons at its left end (Signs.lua): a quest wants it killed, or what it
+-- drops; loot on it for you; taken by someone else; flagged for PvP.
 -- Behind the lines and the words, the player frame's backing (Plate.lua): a
 -- dark band fading out past both ends with a gold rule over and under it, or
 -- a box, or nothing (plate), so they read over any ground. In a fight its kind line steps aside (only the fight's). The diamond's rim takes
@@ -54,6 +56,7 @@ local STEP = 0.1
 local CAST_HOLD = 0.6
 local LINGER = 0.3
 local FADE = 8
+local NONE = {}
 
 local frame = CreateFrame("Frame", "ImmersedForeverTarget", UIParent)
 frame:SetSize(IMF.DEFAULTS.target.width, 150)
@@ -198,6 +201,10 @@ hpSep:SetText("\194\183")
 hpSep:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
 hpSep:Hide()
 
+-- what there is to do with it: quest, loot, taken (Signs.lua)
+local signs = IMF.Signs.Row(frame)
+function T.SignSize(s) return math.max(18, s.nameSize + 4) end
+
 -- the cast: a thin line under the words, its icon at the left, the spell over it
 local cast = CreateFrame("StatusBar", nil, frame)
 cast:SetStatusBarTexture(IMF.WHITE)
@@ -244,7 +251,7 @@ function T.PlateSpan(s, top, lh, under, hs, small)
         return axisY - (lh / 2 + 3 + s.nameSize + 4), axisY - under + hs + 5
     end
     local axisY = top + ACROSS / 2
-    local columns = axisY - under + hs + 2 + (hs - 1) + (s.showToT and (2 + small) or 0)
+    local columns = axisY - under + hs + 2 + (hs - 1) + math.max(s.showToT and (2 + small) or 0, s.signs and (2 + T.SignSize(s)) or 0)
     local named = axisY + ACROSS / 2 + 12 + s.nameSize + 2 + 2 + small
     return axisY - lh / 2 - 7, math.max(columns, named) + 5
 end
@@ -254,7 +261,7 @@ local function Layout()
     local key = table.concat({ s.width, tostring(s.font), tostring(s.outline), s.nameSize, s.lineHeight,
         tostring(s.showPower), tostring(s.debuffs), tostring(s.buffs), s.auraSize, s.auraSize,
         tostring(debuffs), tostring(buffs), tostring(s.plate), tostring(s.plateAlpha), tostring(s.numberSize),
-        tostring(s.showToT), tostring(s.layout) }, "|")
+        tostring(s.showToT), tostring(s.layout), tostring(s.signs) }, "|")
     if frame.layoutKey == key then return end
     frame.layoutKey = key
     local W = math.max(200, math.min(600, s.width))
@@ -349,6 +356,14 @@ local function Layout()
         Try(tot.SetWordWrap, tot, true)
         tot:SetPoint("TOPRIGHT", ppRight, "BOTTOMRIGHT", 0, -2)
     end
+    -- what there is to do with it, at the left end: on the name's row (wide),
+    -- or under the threat
+    signs:ClearAllPoints()
+    if wide then
+        signs:SetPoint("BOTTOMLEFT", axis, "CENTER", -W / 2, lh / 2 + 2)
+    else
+        signs:SetPoint("TOPLEFT", threat, "BOTTOMLEFT", 0, -2)
+    end
     cast:SetWidth(W * 0.6)
     -- the auras over the line: debuffs from the left end, buffs from the diamond's right
     perHalf = math.max(1, math.floor((half - 4) / (math.max(s.auraSize, s.auraSize) + 2)))
@@ -399,6 +414,22 @@ local function Beside(rank, showKind)
     local room = frame.half + RADIUS - x - used
     kind:SetWidth(math.max(20, frame.half + RADIUS - x))
     tot:SetWidth(math.max(30, room))
+end
+
+-- What there is to do with it. (Wide, the name shares the row: when it would
+-- get too little of it, only the first icon keeps its count)
+local NAME_ROOM = 120
+local function Signs(unit)
+    local s = IMF.DB("target")
+    local list = NONE
+    if s.signs then list = unit == "player" and IMF.Signs.SAMPLE or IMF.Signs.Read(unit, s.signPvP) end
+    local size, file, hs = T.SignSize(s), IMF.FontFile(s.font), math.max(12, math.min(20, s.numberSize or 13))
+    local words = not s.signWords and 0 or nil
+    local w = signs:Set(list, size, file, hs, words)
+    if not frame.wide then return end
+    local room = frame.half - 10
+    if w > 0 and not words and #list > 1 and room - w - 8 < NAME_ROOM then w = signs:Set(list, size, file, hs, 1) end
+    name:SetWidth(math.max(40, w > 0 and room - w - 8 or room))
 end
 
 ---------------------------------------------------------------------------
@@ -713,6 +744,7 @@ local function Refresh()
     rim:SetVertexColor(tint[1], tint[2], tint[3], (t or rank) and 1 or 0.5)
     Stack(not fight)
     Beside(rank, not fight)
+    Signs(unit)
     local ok, index = pcall(GetRaidTargetIndex, unit)
     local set = ok and SetRaidTargetIconTexture and pcall(SetRaidTargetIconTexture, mark, index)
     mark:SetShown(set and true or false)
@@ -759,6 +791,7 @@ events:SetScript("OnEvent", function(_, event)
     if not IMF.DB("target").enabled then return end
     guard(function()
         if event == "PLAYER_TARGET_CHANGED" then
+            IMF.Signs.Forget("target")
             freshAuras = true   -- (same token, someone else: the rows start over)
             castState.hold = nil
             shownUnit = nil

@@ -67,6 +67,9 @@ IMF.RegisterDefaults({
         nameFormat = "first",
         healthNumbers = true, healthPercent = true, showPower = true, powerNumbers = true, showCast = true,
         showToT = true, showThreat = true,
+        -- what there is to do with it (Signs.lua): quest kill or drop, loot,
+        -- someone else's; their counts and words; the PvP shield
+        signs = true, signWords = true, signPvP = true,
         debuffs = true, debuffsMineOnly = false, buffs = true, auraSize = 22, auraMax = 8,
         -- the player frame's backing (Plate.lua), darker: at 0.6 snow and
         -- sand still showed through enough to wash the words out
@@ -433,6 +436,9 @@ end, "/imf banner - one of each banner, and a breath bar")
 IMF.Command({ "softicon", "prompt" }, function()
     if IMF.SoftTarget and IMF.SoftTarget.Probe then IMF.SoftTarget.Probe() end
 end, "/imf softicon - the game's interact prompt over a target, and ours")
+IMF.Command({ "signs", "sign" }, function()
+    if IMF.Signs and IMF.Signs.Probe then IMF.Signs.Probe() end
+end, "/imf signs - what the game says about your target's quests and loot")
 IMF.Command({ "tracker", "notices" }, function()
     if IMF.Notices and IMF.Notices.Demo then IMF.Notices.Demo() end
     if IMF.Tracker and IMF.Tracker.Demo then IMF.Tracker.Demo() end

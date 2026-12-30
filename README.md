@@ -57,7 +57,8 @@ and extract it into `World of Warcraft/_forever_/Interface/AddOns`: it holds eve
   enemy's buffs at the side.
 
 - **Target frame**: everything about your target, readable: health numbers and %, power, the cast
-  bar with an interrupt shield, debuffs and buffs, who it's targeting, threat, elite / rare, level.
+  bar with an interrupt shield, debuffs and buffs, who it's targeting, threat, elite / rare, level,
+  and icons for a quest kill, a quest drop, loot waiting on it, or a creature someone else has.
 - **Player and pet frame**: you and your pet in the same look, shaped by where you put it (left,
   middle or right), with health, power, XP and your debuffs.
 - **Buff reminders**: a glowing diamond beside the player frame while one of your class's own buffs
