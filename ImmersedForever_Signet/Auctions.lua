@@ -1,7 +1,8 @@
--- Signet's Auctions tab: your own auctions, on the pad. Four groups:
+-- Signet's Auctions tab: your own auctions, on the pad. Five groups:
 --   Undercut   still listed, and someone asks less for the same item
 --   Listed     still listed, yours the cheapest (or not checked yet)
 --   Sold       the gold is on its way by mail
+--   Ended      gone, and nobody has said yet if it sold: your mail will
 --   Came back  expired or cancelled: back by mail; once it's in your bags,
 --              A relists it at a fresh price (Sell's Post window)
 -- Each listed item is looked up as the tab opens (one search an item, after
@@ -9,14 +10,12 @@
 -- listed auction: Cancel... (the confirm window; A cancels, the deposit
 -- isn't returned). R3 looks again, L3 the filters, View the tooltip, B
 -- back to the game's tabs. A banner says how many were undercut, once a look.
--- What expired is worked out from what was listed before: an auction gone
--- from the list after its time ran out, never seen sold, expired; one the
--- list still shows after its time ran out (Forever keeps some) is taken
--- off it as expired too. "Came back" clears itself: what you relisted,
+-- What became of an auction that's gone (sold, expired, cancelled) is
+-- Outcomes.lua's to say. "Came back" clears itself: what you relisted,
 -- what reached your bags and then left them (sold, used), and anything
 -- older than the days the filters keep (3 by default). X drops one by
 -- hand; L3 clears them all. What sold stays a few hours, while its gold is
--- on the way. Per realm and faction.
+-- on the way. Per character.
 -- Y switches to the sales history (History.lua): one line an item, what it
 -- sold for, how long it took, and what keeps coming back unsold. A there
 -- opens Sell's Post window for it (when it's in your bags), X forgets it,
@@ -24,27 +23,18 @@
 local IMF = ImmersedForever
 local SG = IMF.Signet
 local M, P = SG.Market, SG.Panel
-local HI = SG.History
+local HI, O = SG.History, SG.Outcomes
 local T = { name = "Auctions", budget = false, chips = false, tipKey = "auctionsTooltip" }
 SG.Auctions = T
 
 IMF.RegisterDefaults({
-    signet = {
-        auctionsCheck = true, auctionsSold = true, auctionsSort = "time", auctionsKeep = 3,
-        auctionsSeen = {}, auctionsBack = {},
-    },
+    signet = { auctionsCheck = true, auctionsSold = true, auctionsSort = "time", auctionsKeep = 3 },
 })
--- (what you listed and what came back are data, not settings: never in a
--- profile, an export or an import)
-if IMF.Profiles and IMF.Profiles.KeepOut then IMF.Profiles.KeepOut("signet", { "auctionsSeen", "auctionsBack" }) end
 
 local AH = C_AuctionHouse
 local TAG = "auctions"
 local FRESH = 120            -- seconds an undercut check stays current
 local KEEP_DAYS = { 1, 2, 3, 7 }  -- how long "Came back" can remember (the filters)
-local BACK_MAX = 40          -- the most "Came back" holds
-local SOLD_KEEP = 3 * 3600   -- a sold auction the list still shows, after this: gone
-local LATE = 3600            -- past the end of its time, still listed: expired
 local CHECK_MAX = 40         -- items looked up in one go
 local GREY = { 0.7, 0.7, 0.7 }
 local RED = { 1, 0.45, 0.4 }
@@ -55,21 +45,9 @@ local function Glyph(key, text) return IMF.Glyphs.Markup(key, text or 15) end
 
 local owned = { list = {}, done = false, at = nil, asking = false }
 local market = {}            -- key string -> { lowest, mine, at, searching }
-local cancelling = {}        -- auctionID -> true: asked to cancel
 local check = nil            -- { left, undercut, told }: the current look
 local watch                  -- a cancel waiting for its answer
 local view = "auctions"      -- or "history" (Y)
-
-local function RealmKey()
-    return (GetRealmName and GetRealmName() or "?") .. "-" .. tostring(UnitFactionGroup and UnitFactionGroup("player") or "?")
-end
-local function Mine(field)
-    local s = S()
-    s[field] = s[field] or {}
-    local k = RealmKey()
-    s[field][k] = s[field][k] or {}
-    return s[field][k]
-end
 
 ---------------------------------------------------------------------------
 -- Items
@@ -145,7 +123,7 @@ T.Unit = Unit
 -- Time left
 ---------------------------------------------------------------------------
 -- (the game's bands: the most each can mean, in seconds)
-local BAND_MAX = { [0] = 30 * 60, 2 * 3600, 12 * 3600, 48 * 3600 }
+local BAND_MAX = O.BAND_MAX
 local BAND_TEXT = { [0] = "< 30 min", "30 min - 2 h", "2 - 12 h", "12 - 48 h" }
 
 local function TimeText(a)
@@ -158,28 +136,9 @@ local function TimeText(a)
     return BAND_TEXT[a.timeLeft or -1] or "?"
 end
 
--- (the latest it can run to: the seconds when the game gives them, else the
--- end of its band)
-local function EndsBy(a)
-    if IMF.Number(a.seconds) then return time() + a.seconds end
-    local most = BAND_MAX[a.timeLeft or -1]
-    return most and (time() + most) or nil
-end
-
 ---------------------------------------------------------------------------
--- What came back: an auction gone from the list after its time ran out
--- (never seen sold), or one you cancelled
+-- What ended and what came back, until it's old or dealt with
 ---------------------------------------------------------------------------
-local function CameBack(entry, why)
-    if entry.backed then return end
-    entry.backed = true
-    local back = Mine("auctionsBack")
-    back[#back + 1] = { id = entry.id, link = entry.link, name = entry.name, icon = entry.icon, quality = entry.quality,
-        qty = entry.qty, unit = entry.unit, why = why, at = time() }
-    while #back > BACK_MAX do table.remove(back, 1) end
-    HI.Back(entry, why)
-end
-
 local function KeepFor()
     local d = S().auctionsKeep
     return (IMF.Number(d) and d > 0 and d or 3) * 86400
@@ -188,12 +147,12 @@ end
 local InBags
 -- (too old, or in your bags once and gone from them since: sold, used, mailed)
 local function Forget()
-    local back = Mine("auctionsBack")
+    local back = O.All()
     local keep = KeepFor()
     for i = #back, 1, -1 do
         local e = back[i]
         local drop = time() - (e.at or 0) > keep
-        if not drop and InBags and e.id then
+        if not drop and InBags and e.id and e.why ~= "ended" and O.IsMine(e) then
             local have = InBags(e.id, e.link)
             if have > 0 then e.got = true
             elseif e.got then drop = true end
@@ -202,72 +161,6 @@ local function Forget()
     end
 end
 T.Forget = Forget
-
--- (still listed past the end of its time: the house won't sell it any more)
-local function Ended(a, e)
-    if a.status == 1 then return false end
-    if IMF.Number(a.seconds) and a.seconds <= 0 then return true end
-    return e and e.ends and time() > e.ends + LATE or false
-end
-T.Ended = Ended
-
--- (the list as it is now, against the one seen before)
-local function Compare(list)
-    local seen = Mine("auctionsSeen")
-    local now = {}
-    for _, a in ipairs(list) do now[a.auctionID] = a end
-    for id, e in pairs(seen) do
-        if not now[id] then
-            -- (gone: cancelled; sold, when the game said so or the list
-            -- showed it sold; run out. Gone early with no word of a sale
-            -- isn't counted either way)
-            if cancelling[id] or e.cancelled then CameBack(e, "cancelled")
-            elseif e.sold or e.heardAt then HI.Sold(e)
-            elseif e.ends and time() >= e.ends then CameBack(e, "expired") end
-            seen[id] = nil
-        end
-    end
-    -- (what's still worth showing: not run out, not sold hours ago)
-    local keep = {}
-    for _, a in ipairs(list) do
-        local fresh = not seen[a.auctionID]
-        local e = seen[a.auctionID] or {}
-        e.id, e.link, e.name, e.icon, e.quality = a.item.id, a.item.link, a.item.name, a.item.icon, a.item.quality
-        e.qty, e.unit = a.quantity, a.unit
-        if fresh then
-            -- (part of a commodity auction sold: a new sold auction, its
-            -- start and the game's word of it the listing's it came from)
-            local parent
-            if a.status == 1 then
-                for pid, p in pairs(seen) do
-                    if pid ~= a.auctionID and p.id == e.id and not p.sold and (not parent or p.heardAt) then parent = p end
-                end
-            end
-            if parent then
-                e.postedAt, e.heardAt, e.seenAt, e.seenUnsold = parent.postedAt, parent.heardAt, parent.seenAt, true
-                parent.heardAt = nil
-            else
-                e.postedAt = HI.Claim(e.id, e.unit, e.qty)
-            end
-        end
-        if a.status == 1 and not e.soldAt then e.soldAt = time() end
-        e.sold = e.sold or a.status == 1
-        if e.sold then HI.Sold(e) end
-        e.seenAt, e.seenUnsold = time(), not e.sold
-        local by = EndsBy(a)
-        -- (time left only shrinks: a band read again never moves the end later)
-        if by and not (IMF.Number(a.seconds) and a.seconds <= 0) then e.ends = e.ends and math.min(e.ends, by) or by end
-        seen[a.auctionID] = e
-        if Ended(a, e) then
-            CameBack(e, "expired")
-        elseif not (e.sold and e.soldAt and time() - e.soldAt > SOLD_KEEP) then
-            keep[#keep + 1] = a
-        end
-    end
-    Forget()
-    return keep
-end
-T.Compare = Compare
 
 ---------------------------------------------------------------------------
 -- Looking things up: the list, then each listed item's market
@@ -347,13 +240,19 @@ function T.Look(again)
     -- (one look at a time; R3 starts over, and a look gone quiet is dropped)
     if owned.asking and not again and GetTime() - (owned.askedAt or 0) < 15 then return end
     M.Clear("owned", TAG)
-    owned.asking, owned.askedAt = true, GetTime()
+    owned.asking, owned.askedAt, owned.failed = true, GetTime(), nil
     -- (the lookups still waiting are dropped: asked again after the list)
     M.Clear("search", TAG)
     for _, m in pairs(market) do m.searching = false end
     check = nil
-    M.Ask({ kind = "owned", tag = TAG, urgent = again }, function(results)
+    M.Ask({ kind = "owned", tag = TAG, urgent = again }, function(results, job)
         owned.asking = false
+        -- (no answer isn't an empty list: nothing is gone because of it)
+        if job and job.failed then
+            owned.failed = true
+            if again then P.Banner("fail", "The auction house didn't answer: look again in a moment.") end
+            return Render()
+        end
         local list = {}
         for _, r in ipairs(results or {}) do
             local item = Describe(r)
@@ -363,7 +262,7 @@ function T.Look(again)
             a.unit = Unit(a)
             list[#list + 1] = a
         end
-        owned.list, owned.done, owned.at = Compare(list), true, GetTime()
+        owned.list, owned.done, owned.at = O.Compare(list, job and job.partial), true, GetTime()
         if again or S().auctionsCheck ~= false then CheckAll(again) end
         Render()
     end)
@@ -469,10 +368,35 @@ local function HistoryRows()
     return rows
 end
 
+-- (gone from the list: came back, or ended with no word yet of how)
+local function BackRow(e, i)
+    local have = InBags(e.id, e.link)
+    local days = math.floor((time() - (e.at or time())) / 86400)
+    local sub
+    if e.why == "ended" then sub = "Sold or expired: your mailbox tells Signet which"
+    else
+        sub = (e.why == "cancelled" and "Cancelled" or "Expired") ..
+            (have > 0 and ": in your bags, A relists it" or ": in your mailbox (take it, then relist)")
+    end
+    return {
+        kind = "item", id = "b" .. i .. ":" .. tostring(e.id) .. ":" .. tostring(e.at), back = e, icon = e.icon,
+        link = e.link, color = QualityColor(e.quality), dim = have == 0 or e.why == "ended",
+        text = (e.name or ("Item " .. tostring(e.id))) .. ((e.qty or 1) > 1 and (" |cffaaaaaax" .. e.qty .. "|r") or ""),
+        sub = sub,
+        cols = { qty = tostring(e.qty or 1), time = e.why .. (days > 0 and (" " .. days .. "d ago") or ""),
+            each = e.unit and SG.Money(e.unit) or "", lowest = "" },
+        colColors = { time = GREY },
+        right = e.unit and SG.Money(e.unit) or "",
+    }
+end
+
 function T.Rows()
     if view == "history" then return HistoryRows() end
     if not M.IsOpen() then return { { kind = "note", text = "Open the auction house." } } end
-    if not owned.done then return { { kind = "note", text = "Looking up your auctions...", dim = true } } end
+    if not owned.done then
+        return { { kind = "note", dim = true, text = owned.failed and "The auction house didn't answer. Look again (R3)."
+            or "Looking up your auctions..." } }
+    end
     local under, listed, sold = {}, {}, {}
     for _, a in ipairs(owned.list) do
         if a.status == 1 then sold[#sold + 1] = a
@@ -489,27 +413,17 @@ function T.Rows()
     Group("Listed", listed, false)
     if S().auctionsSold ~= false then Group("Sold", sold, false) end
     Forget()
-    local back = Mine("auctionsBack")
-    if #back > 0 then
-        rows[#rows + 1] = { kind = "header", text = ("Came back  |cffaaaaaa(%d)|r"):format(#back) }
-        for i = #back, 1, -1 do
-            local e = back[i]
-            local have = InBags(e.id, e.link)
-            local days = math.floor((time() - (e.at or time())) / 86400)
-            rows[#rows + 1] = {
-                kind = "item", id = "b" .. i .. ":" .. tostring(e.id) .. ":" .. tostring(e.at), back = e, icon = e.icon,
-                link = e.link, color = QualityColor(e.quality), dim = have == 0,
-                text = (e.name or ("Item " .. tostring(e.id))) .. ((e.qty or 1) > 1 and (" |cffaaaaaax" .. e.qty .. "|r") or ""),
-                sub = (e.why == "cancelled" and "Cancelled" or "Expired") ..
-                    (have > 0 and (": in your bags, A relists it") or ": in your mailbox (take it, then relist)"),
-                cols = { qty = tostring(e.qty or 1),
-                    time = (e.why == "cancelled" and "cancelled" or "expired") .. (days > 0 and (" " .. days .. "d ago") or ""),
-                    each = e.unit and SG.Money(e.unit) or "", lowest = "" },
-                colColors = { time = GREY },
-                right = e.unit and SG.Money(e.unit) or "",
-            }
-        end
+    local ended, back = {}, {}
+    for _, e in ipairs(O.All()) do
+        if O.IsMine(e) then table.insert(e.why == "ended" and ended or back, e) end
     end
+    local function Gone(title, list)
+        if #list == 0 then return end
+        rows[#rows + 1] = { kind = "header", text = title .. ("  |cffaaaaaa(%d)|r"):format(#list) }
+        for i = #list, 1, -1 do rows[#rows + 1] = BackRow(list[i], i) end
+    end
+    Gone("Ended", ended)
+    Gone("Came back", back)
     if #rows == 0 then
         rows[1] = { kind = "note", text = "You have nothing listed. Sell (the tab before) posts what's worth it.", dim = true }
     end
@@ -564,10 +478,9 @@ local function EndWatch(ok, why)
         local text = ("Cancelled %s. It comes back by mail."):format(w.name)
         P.Banner("ok", text)
         IMF.Print(text)
-        local seen = Mine("auctionsSeen")
-        if seen[w.id] then seen[w.id].cancelled = true end
+        O.Cancelled(w.id)
     elseif ok == false then
-        cancelling[w.id] = nil
+        O.CancelRefused()
         P.Banner("fail", ("Not cancelled: %s."):format(why or "the auction house said no"))
     else
         P.Banner("fail", ("No answer cancelling %s: look again (%s) before trying again."):format(w.name, Glyph("PADRSTICK")))
@@ -611,7 +524,7 @@ local function Cancel(a)
         onOK = function()
             local ok = pcall(AH.CancelAuction, a.auctionID)
             if not ok then return P.Banner("fail", "Not cancelled: the auction house didn't take it. Try again.") end
-            cancelling[a.auctionID] = true
+            O.CancelAsked(a.auctionID)
             watch = { id = a.auctionID, name = name }
             if C_Timer.NewTimer then
                 local w = watch
@@ -634,10 +547,16 @@ M.Listen(function(event, arg)
         C_Timer.After(1, function() if M.IsOpen() then T.Look(false) end end)
         return
     end
-    -- (cancelled in the game's own tab too: it comes back, it didn't sell)
-    if event == "AUCTION_CANCELED" and arg and not (watch and watch.id == arg) then cancelling[arg] = true end
-    if not watch then return end
-    if event == "AUCTION_CANCELED" then EndWatch(true)
+    -- (AUCTION_CANCELED alone isn't proof: auctions that sold were kept as
+    -- cancelled by it. Only one you asked to cancel, here or in the game's
+    -- own tab, counts)
+    if event == "AUCTION_CANCELED" and arg then O.Cancelled(arg) end
+    if not watch then
+        if event == "AUCTION_HOUSE_SHOW_ERROR" then O.CancelRefused() end
+        return
+    end
+    if event == "AUCTION_CANCELED" then
+        if not IMF.Number(arg) or arg == 0 or arg == watch.id then EndWatch(true) end
     elseif event == "AUCTION_HOUSE_SHOW_ERROR" then EndWatch(false)
     elseif event == "AUCTION_HOUSE_CLOSED" then EndWatch(nil) end
 end)
@@ -646,16 +565,14 @@ end)
 local relisting
 SG.Sell.OnPosted(function(id)
     if not relisting or relisting.id ~= id then return end
-    local back = Mine("auctionsBack")
-    for i = #back, 1, -1 do
-        if back[i] == relisting then table.remove(back, i) break end
-    end
+    O.Drop(relisting)
     relisting = nil
     C_Timer.After(0.5, function() if M.IsOpen() then T.Look(false) end end)
 end)
 
 local function Relist(e)
     if InBags(e.id, e.link) == 0 then
+        if e.why == "ended" then return P.Banner("info", "It sold or expired: open your mailbox and Signet will know which.") end
         return P.Banner("info", "It's in your mailbox: take it out first (Satchel's Take all, or R3 at the mailbox), then relist.")
     end
     relisting = e
@@ -689,8 +606,8 @@ function T.Filters()
                 s.auctionsKeep = KEEP_DAYS[math.max(1, math.min(#KEEP_DAYS, i + dir))]
                 Forget()
             end },
-        { text = "Clear \"Came back\" now", value = ("%d"):format(#Mine("auctionsBack")),
-            Change = function() wipe(Mine("auctionsBack")) end },
+        { text = "Clear what ended or came back", value = ("%d"):format(O.Count()),
+            Change = function() O.Clear() end },
     }
 end
 
@@ -735,10 +652,7 @@ function T.Act(row, action)
     end
     if action == "X" and row and row.back then
         -- (dropped from "Came back" by hand)
-        local back = Mine("auctionsBack")
-        for i = #back, 1, -1 do
-            if back[i] == row.back then table.remove(back, i) break end
-        end
+        O.Drop(row.back)
         return P.Message("Taken off the list.")
     end
     if action ~= "A" and action ~= "hold" then return end
@@ -793,55 +707,12 @@ function T.Legend()
     return list
 end
 
----------------------------------------------------------------------------
--- The game's word: "A buyer has been found for your auction of Linen
--- Cloth." (when it sold, even away from the auction house) and "Your
--- auction of ... has expired."
----------------------------------------------------------------------------
-local function Pattern(fmt)
-    if type(fmt) ~= "string" or not fmt:find("%s", 1, true) then return nil end
-    local p = fmt:gsub("([%^%$%(%)%.%[%]%*%+%-%?])", "%%%1"):gsub("%%s", "(.+)")
-    return "^" .. p .. "$"
-end
-local SOLD_LINE = Pattern(_G.ERR_AUCTION_SOLD_S) or Pattern("A buyer has been found for your auction of %s.")
-local EXPIRED_LINE = Pattern(_G.ERR_AUCTION_EXPIRED_S) or Pattern("Your auction of %s has expired.")
-
--- (the auction it speaks of: the oldest of yours by that name the game
--- hasn't spoken of yet)
-local function ByName(name)
-    local best
-    for _, e in pairs(Mine("auctionsSeen")) do
-        if e.name == name and not e.sold and not e.heardAt and not e.backed then
-            if not best or (e.postedAt or 0) < (best.postedAt or 0) then best = e end
-        end
-    end
-    return best
-end
-
-function T.Heard(msg)
-    if type(msg) ~= "string" then return end
-    local name = SOLD_LINE and msg:match(SOLD_LINE)
-    if name then
-        local e = ByName(name)
-        if e then e.heardAt = time() end
-        return e and "sold"
-    end
-    name = EXPIRED_LINE and msg:match(EXPIRED_LINE)
-    if name then
-        local e = ByName(name)
-        if e then e.ends = math.min(e.ends or time(), time()) end
-        return e and "expired"
-    end
-end
-
 local ev = CreateFrame("Frame")
-ev:RegisterEvent("CHAT_MSG_SYSTEM")
 ev:RegisterEvent("BAG_UPDATE_DELAYED")
 -- (an item's name arriving: the row draws it)
 ev:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 ev:RegisterEvent("ITEM_KEY_ITEM_INFO_RECEIVED")
-ev:SetScript("OnEvent", function(_, event, msg)
-    if event == "CHAT_MSG_SYSTEM" then return T.Heard(msg) end
+ev:SetScript("OnEvent", function(_, event)
     if event ~= "BAG_UPDATE_DELAYED" then
         if P.Current() ~= T then return end
         local missing = false

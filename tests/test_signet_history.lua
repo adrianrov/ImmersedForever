@@ -42,7 +42,7 @@ local function Setup()
     _G.GetMoney = function() return 50 * 10000 end
     local s = _G.ImmersedForeverDB.signet
     s.auctionsSeen, s.auctionsBack, s.auctionsCheck = {}, {}, false
-    s.salesLog, s.salesPosted = {}, {}
+    s.salesLog, s.salesPosted, s.auctionsMail = {}, {}, {}
     W.Fire("AUCTION_HOUSE_SHOW")
     W.timers = {}
     SG.Market.Clear()
@@ -128,7 +128,7 @@ T.test("History: a post, the game's word of the sale, then gone: sold, with the 
     T.eq(#Log(), 0, "nothing yet")
     -- (two hours after the post, the game says it sold; the next look doesn't list it)
     W.now = W.now + 7140
-    W.Fire("CHAT_MSG_SYSTEM", "A buyer has been found for your auction of Linen Cloth.")
+    W.Fire("AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION", 4, "Linen Cloth", 21)
     W.now = W.now + 5 * 3600
     mineList = {}
     Look()
@@ -175,7 +175,7 @@ T.test("History: sold while you were away: the price counts, the time doesn't", 
     Teardown()
 end)
 
-T.test("History: what came back counts against it; gone early with no word isn't counted", function()
+T.test("History: what came back counts against it; gone with no word isn't counted", function()
     Setup()
     mineList = {
         { auctionID = 24, itemKey = HARNESS, itemLink = HARNESS_LINK, status = 0, quantity = 1, buyoutAmount = 40000,
@@ -184,6 +184,7 @@ T.test("History: what came back counts against it; gone early with no word isn't
     }
     Look()
     W.now = W.now + 3600
+    W.Fire("AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION", 5, "Brawler's Harness", 24)
     mineList = {}
     Look()
     local log = Log()
@@ -203,7 +204,7 @@ T.test("History: part of a commodity auction sold keeps the post's time", functi
     mineList = { { auctionID = 26, itemKey = LINEN, status = 0, quantity = 20, buyoutAmount = 900, timeLeft = 3, timeLeftSeconds = 80000 } }
     Look()
     W.now = W.now + 2400
-    W.Fire("CHAT_MSG_SYSTEM", "A buyer has been found for your auction of Linen Cloth.")
+    W.Fire("AUCTION_HOUSE_SHOW_FORMATTED_NOTIFICATION", 4, "Linen Cloth", 26)
     mineList = {
         { auctionID = 26, itemKey = LINEN, status = 0, quantity = 15, buyoutAmount = 900, timeLeft = 3, timeLeftSeconds = 77600 },
         { auctionID = 27, itemKey = LINEN, status = 1, quantity = 5, buyoutAmount = 900 },

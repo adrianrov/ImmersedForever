@@ -14,43 +14,11 @@ S.Mail = M
 
 local STEP = 0.35   -- seconds between takes: the server's pace
 local TRIES = 6     -- the same thing asked for this often: left where it is
-local STAY = 30     -- days the auction house's mail waits
 
 ---------------------------------------------------------------------------
--- What a mail is
+-- What a mail is (the auction house's: the core tells)
 ---------------------------------------------------------------------------
--- (the subjects the game uses for its auction mail: their kind, the item)
-local SUBJECTS = {
-    { "AUCTION_SOLD_MAIL_SUBJECT", "sold" }, { "AUCTION_WON_MAIL_SUBJECT", "bought" },
-    { "AUCTION_EXPIRED_MAIL_SUBJECT", "expired" }, { "AUCTION_REMOVED_MAIL_SUBJECT", "cancelled" },
-    { "AUCTION_OUTBID_MAIL_SUBJECT", "outbid" }, { "AUCTION_INVOICE_MAIL_SUBJECT", "pending" },
-}
-local INVOICE = { seller = "sold", buyer = "bought", seller_temp_invoice = "pending" }
-local function BySubject(subject)
-    if type(subject) ~= "string" then return nil end
-    for _, s in ipairs(SUBJECTS) do
-        local pattern = _G[s[1]]
-        if type(pattern) == "string" and pattern:find("%s", 1, true) then
-            pattern = "^" .. pattern:gsub("([%(%)%.%+%-%*%?%[%]%^%$])", "%%%1"):gsub("%%s", "(.+)") .. "$"
-            local item = subject:match(pattern)
-            if item then return s[2], item end
-        end
-    end
-end
-
--- (from the auction house: an invoice says so, or the sender, or the
--- subject; then its kind and the item's name, as far as they're told)
-local function FromAH(i)
-    local ok, invoice, name = pcall(GetInboxInvoiceInfo, i)
-    if ok and invoice then return true, INVOICE[invoice], type(name) == "string" and name or nil end
-    local _, _, sender, subject, _, cod = GetInboxHeaderInfo(i)
-    if (cod or 0) > 0 then return false end
-    local kind, item = BySubject(subject)
-    if kind then return true, kind, item end
-    local ah = _G.BUTTON_LAG_AUCTIONHOUSE or _G.AUCTION_HOUSE_MAIL_SENDER or "Auction House"
-    if type(sender) == "string" and (sender == ah or sender:find("Auction House", 1, true)) then return true end
-    return false
-end
+local FromAH = IMF.AuctionMail
 M.FromAH = FromAH
 
 function M.Count()
@@ -65,7 +33,7 @@ function M.Invoice(i)
     local ok, kind, name, who, bid, _, deposit, cut, _, _, _, count = pcall(GetInboxInvoiceInfo, i)
     if not (ok and type(kind) == "string") then return nil end
     bid, deposit, cut = IMF.Number(bid) and bid or 0, IMF.Number(deposit) and deposit or 0, IMF.Number(cut) and cut or 0
-    return { kind = INVOICE[kind], name = type(name) == "string" and name or nil, who = type(who) == "string" and who or nil,
+    return { kind = IMF.AuctionInvoice[kind], name = type(name) == "string" and name or nil, who = type(who) == "string" and who or nil,
         qty = IMF.Number(count) and count > 0 and count or 1, paid = bid, deposit = deposit, cut = cut,
         got = bid + deposit - cut }
 end
@@ -142,15 +110,10 @@ function M.Waiting(all)
     return mails, items, money
 end
 
--- (a sale's gold taken: Signet's sales history hears what it went for)
-local function TellSignet(i)
-    local H = IMF.Signet and IMF.Signet.History
-    if not (H and H.Paid) then return end
-    local bill = M.Invoice(i)
-    if not (bill and bill.kind == "sold" and bill.name) then return end
-    local _, _, _, _, _, _, days = GetInboxHeaderInfo(i)
-    local ago = IMF.Number(days) and math.max(0, STAY - days) * 86400 or 0
-    pcall(H.Paid, { name = bill.name, qty = bill.qty, unit = math.floor(bill.paid / bill.qty), at = math.floor(time() - ago) })
+-- (a sale's gold about to be taken: Signet reads the mail once more first)
+local function TellSignet()
+    local O = IMF.Signet and IMF.Signet.Outcomes
+    if O then pcall(O.ReadMail) end
 end
 
 ---------------------------------------------------------------------------
@@ -226,7 +189,7 @@ local function Step()
         end
         if not again then
             r.money = r.money + gold
-            TellSignet(i)
+            TellSignet()
             TakeInboxMoney(i)
         elseif r.tries == 3 then
             TakeInboxMoney(i)
@@ -279,7 +242,7 @@ function M.TakeMail(i) return Start("one", i, { only = i, n = (M.Count()), mark 
 function M.TakeOne(i, what)
     if run then return false end
     if what == "money" then
-        TellSignet(i)
+        TellSignet()
         TakeInboxMoney(i)
     else
         if FreeSlots() < 1 then return false, "Your bags are full." end

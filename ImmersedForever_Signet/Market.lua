@@ -143,7 +143,8 @@ Send = function(job)
     sending = false
     if not ok then
         IMF.Print("Signet: the auction house refused a search (" .. tostring(err) .. ").")
-        return Finish(job, {})
+        -- (your own auctions: refused isn't "you have none")
+        return Finish(job, job.kind ~= "owned" and {} or nil)
     end
     C_Timer.After(job.kind == "search" and job.urgent and 5 or 12, function()
         if current == job and job.token == token then Unanswered(job) end
@@ -322,7 +323,12 @@ local function ReadOwned(job)
         end
     end
     job.results = out
-    Note(("owned: %d auctions"):format(#out))
+    -- (not the whole list yet: what's missing from it isn't gone)
+    if AH.HasFullOwnedAuctionResults then
+        local ok, all = pcall(AH.HasFullOwnedAuctionResults)
+        job.partial = ok and all == false
+    end
+    Note(("owned: %d auctions%s"):format(#out, job.partial and ", not all" or ""))
     Finish(job, out)
 end
 

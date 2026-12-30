@@ -621,3 +621,40 @@ IMF.OnLogin(function()
         GameTooltip:HookScript("OnTooltipSetItem", function(tooltip) pcall(PriceLines, tooltip); if IMF.CraftLines then pcall(IMF.CraftLines, tooltip) end end)
     end
 end)
+
+---------------------------------------------------------------------------
+-- The auction house's mail: whether mail i is, its kind ("sold", "bought",
+-- "expired", "cancelled", "outbid", "pending"; nil when it can't be told) and
+-- its item's name as the game wrote it. For Satchel's mailbox, and Signet,
+-- which learns from it what became of your auctions.
+---------------------------------------------------------------------------
+local MAIL_SUBJECTS = {
+    { "AUCTION_SOLD_MAIL_SUBJECT", "sold" }, { "AUCTION_WON_MAIL_SUBJECT", "bought" },
+    { "AUCTION_EXPIRED_MAIL_SUBJECT", "expired" }, { "AUCTION_REMOVED_MAIL_SUBJECT", "cancelled" },
+    { "AUCTION_OUTBID_MAIL_SUBJECT", "outbid" }, { "AUCTION_INVOICE_MAIL_SUBJECT", "pending" },
+}
+IMF.AuctionInvoice = { seller = "sold", buyer = "bought", seller_temp_invoice = "pending" }
+local function BySubject(subject)
+    if type(subject) ~= "string" then return nil end
+    for _, s in ipairs(MAIL_SUBJECTS) do
+        local pattern = _G[s[1]]
+        if type(pattern) == "string" and pattern:find("%s", 1, true) then
+            pattern = "^" .. pattern:gsub("([%(%)%.%+%-%*%?%[%]%^%$])", "%%%1"):gsub("%%s", "(.+)") .. "$"
+            local item = subject:match(pattern)
+            if item then return s[2], item end
+        end
+    end
+end
+
+-- (an invoice says so, or the subject, or the sender)
+function IMF.AuctionMail(i)
+    local ok, invoice, name = pcall(GetInboxInvoiceInfo, i)
+    if ok and invoice then return true, IMF.AuctionInvoice[invoice], type(name) == "string" and name or nil end
+    local _, _, sender, subject, _, cod = GetInboxHeaderInfo(i)
+    if (cod or 0) > 0 then return false end
+    local kind, item = BySubject(subject)
+    if kind then return true, kind, item end
+    local ah = _G.BUTTON_LAG_AUCTIONHOUSE or _G.AUCTION_HOUSE_MAIL_SENDER or "Auction House"
+    if type(sender) == "string" and (sender == ah or sender:find("Auction House", 1, true)) then return true end
+    return false
+end

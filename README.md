@@ -225,8 +225,9 @@ the pad, each button meaning the same thing on every tab:
 - **Auctions**: your own auctions, after Sell. Each listed item is looked up as the auction house
   opens, and the ones someone else now sells for less come first, under **Undercut**, with by how
   much; a banner says how many there are. A on a listed one opens **Cancel...** (A cancels; the
-  deposit isn't returned). What sold shows under **Sold**; what expired or you cancelled shows
-  under **Came back**, and once it's out of the mailbox and in your bags, A opens Sell's Post window
+  deposit isn't returned). What sold shows under **Sold**; what's gone with no word
+  yet of how waits under **Ended** until you open a mailbox (Signet reads the auction house's mail);
+  what expired or you cancelled shows under **Came back**, and once it's out of the mailbox and in your bags, A opens Sell's Post window
   for it at a fresh price. R3 looks again; L3 has the order, the check as it opens, and Clear
   "Came back". Y switches to your **sales history**: one line an item, how many sold, at what
   (the middle of your last sales), how long they took to sell and how often it came back, under
