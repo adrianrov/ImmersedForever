@@ -164,10 +164,11 @@ local function Row(e, group)
             skill = e.need and tostring(e.need) or "?", price = SG.Money(e.price) .. (e.from == "merchant" and " *" or ""),
             profit = e.profit and ("+" .. SG.Money(e.profit)) or "?",
             pays = e.crafts and (e.crafts == 1 and "1 sale" or (e.crafts .. " sales")) or "?",
-            market = e.market.tag or "-",
+            market = not e.market.tag and "-" or nil,
         },
         colColors = { skill = low and ORANGE or GREY, price = WHITE, profit = e.profit and GREEN or GREY, pays = WHITE,
-            market = e.market.color or GREY },
+            market = GREY },
+        market = e.market,
         right = SG.Money(e.price),
         detail = ("%s%s%s%s%s"):format(IMF.Game.SkillName(e.line) or "",
             low and (" %d, yours is %d"):format(e.need, rank) or "",
@@ -203,7 +204,7 @@ function T.Columns()
         { key = "price", title = "Costs", width = 110, narrow = 92 },
         { key = "profit", title = "Profit each time", shortTitle = "Profit", width = 116, narrow = 92 },
         { key = "pays", title = "Pays off after", shortTitle = "Pays off", width = 100, narrow = 72 },
-        { key = "market", title = "Market", width = 78, wide = true },
+        { key = "market", title = "Market", width = 96, justify = "LEFT", wide = true },
     }
 end
 

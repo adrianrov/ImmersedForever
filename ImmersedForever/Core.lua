@@ -101,6 +101,9 @@ IMF.WHITE = "Interface\\Buttons\\WHITE8x8"
 -- cooldown sweep over a diamond tile (Cooldown:SetSwipeTexture)
 IMF.DIAMOND = "Interface\\AddOns\\ImmersedForever\\Media\\Diamond"
 IMF.PILL = "Interface\\AddOns\\ImmersedForever\\Media\\Pill"
+-- White signs for small tags, eight 32 px squares in a row: a climbing
+-- arrow, a bolt, a falling arrow, a tick, an hourglass, a moon, two empty
+IMF.TAGS = "Interface\\AddOns\\ImmersedForever\\Media\\Tags"
 
 -- Fonts to choose from (the game's own files)
 IMF.FONTS = {
