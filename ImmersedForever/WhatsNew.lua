@@ -11,18 +11,6 @@ local N = {}
 IMF.WhatsNew = N
 
 N.entries = {
-    { version = "--help", notes = {
-        { "Lens: last names on nameplates",
-            "Players' nameplates show their last name too. For less, see Nameplates, Player names. Plates also pass behind the target frame now, not over it." },
-        { "Lens: nameplates on friendly NPCs",
-            "Vendors, guards and quest givers have the same name tag now. To turn it off: Nameplates, Friendly NPCs too." },
-        { "Lens: long names fit on the target frame",
-            "The quest and loot icons moved to the right end, so your target's name has the whole left side. Who it's targeting is now under the kind of creature, beside Aggro." },
-        { "Satchel: the mailbox on the pad",
-            "Read, take and send mail in one window. A takes a mail and Y takes everything. L1 or R1 opens the Send page. B goes back to the game's mailbox." },
-        { "Satchel: send your characters what they need",
-            "Pick one of your characters and Y puts in what's on their Signet shopping list. Log in on each character once so Satchel knows them." },
-    } },
     { version = "1.25.0", notes = {
         { "Restart the game once after this update",
             "If the Handbook or an icon is missing, quit the game and start it again. A /reload isn't enough for the game to find new files." },
