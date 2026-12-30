@@ -38,3 +38,21 @@ T.test("a bag's kind says its slots", function()
     T.eq(Buy.Kind({ classID = 7, subType = "Cloth" }), "Cloth", "else the subclass")
     W.timers = {}
 end)
+
+T.test("a category that opens shows the plus / minus button, not a + or - in its name", function()
+    local saved = rawget(_G, "AuctionCategories")
+    _G.AuctionCategories = { { name = "Armor", subCategories = { { name = "Cloth" } } }, { name = "Quest Items" } }
+    local function Cat(name)
+        for _, r in ipairs(Buy.Rows()) do if r.act == "category" and r.text == name then return r end end
+    end
+    local armor = Cat("Armor")
+    T.eq(armor.toggle, true, "Armor opens")
+    T.eq(armor.more, true, "a plus while it's closed")
+    T.eq(Cat("Quest Items").toggle, false, "nothing in it: no button")
+    Buy.Act(armor, "right")
+    T.eq(Cat("Armor").more, false, "a minus once it's open")
+    T.eq(Cat("Cloth").depth, 1, "its own set in a step")
+    Buy.Act(Cat("Armor"), "left")
+    T.eq(Cat("Cloth"), nil, "closed again")
+    _G.AuctionCategories = saved
+end)

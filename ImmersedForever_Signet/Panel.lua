@@ -26,7 +26,9 @@
 -- tab.Typing() (its text box has the keyboard), tab.DrawChips(shown) (a
 -- line of its own in the chips: Buy's search box).
 -- A row: { kind = "header" | "item" | "note", text, sub, right, subRight,
--- icon, color, top, deal, market (Trends.Of's answer: its tag), link, hold (can be held), dim }
+-- icon, color, top, deal, market (Trends.Of's answer: its tag), link, hold
+-- (can be held), dim, toggle (it folds: a plus when row.more, else a minus),
+-- depth (an option in a tree, from 0) }
 local IMF = ImmersedForever
 local SG = IMF.Signet
 local P = {}
@@ -35,6 +37,7 @@ SG.Panel = P
 local W, H = 420, 600
 local ROW_H, HEAD_H = 46, 30
 local PAD = 12
+local INDENT = 22   -- a fold button and its gap; a step in for each depth
 local HOLD = 0.6
 local GOLD = { 1, 0.82, 0.2 }
 local GREEN = { 0.35, 1, 0.45 }
@@ -1407,12 +1410,17 @@ function P.Render(focusOnly)
                     -- a header: one line, the group on the left, a note (what's
                     -- worn) on the right; an option: its name, its value
                     local option = row.kind == "option"
-                    if header and row.toggle then
+                    -- (an option in a tree, Buy's categories: set in by its
+                    -- depth, room for the button kept so the names line up)
+                    local left = option and 16 + (row.depth or 0) * INDENT or 8
+                    if row.toggle then
+                        r.toggle:ClearAllPoints()
+                        r.toggle:SetPoint("LEFT", left, 0)
                         r.toggle:SetTexture(row.more and "Interface\\Buttons\\UI-PlusButton-Up"
                             or "Interface\\Buttons\\UI-MinusButton-Up")
                         r.toggle:Show()
                     end
-                    r.name:SetPoint("LEFT", r, "LEFT", option and 16 or (header and row.toggle) and 30 or 8, 0)
+                    r.name:SetPoint("LEFT", r, "LEFT", left + ((row.toggle or row.depth) and INDENT or 0), 0)
                     r.right:SetPoint("RIGHT", r, "RIGHT", -8, 0)
                     r.right:SetText(row.right or "")
                     if option then r.right:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
