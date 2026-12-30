@@ -996,7 +996,8 @@ local function Column(side)
     col:SetPoint("TOPLEFT", PAD + (side - 1) * (COL_W + PAD), -PAD - TITLE)
     col.side, col.rows = side, {}
     col.title = IMF.Text(col, IMF.FONT, 16)
-    col.title:SetPoint("TOPLEFT", 4, -4)
+    -- (on the left, clear of the game's portrait in the corner)
+    col.title:SetPoint("TOPLEFT", (side == 1 and frame.portrait) and 50 or 4, -4)
     col.free = IMF.Text(col, IMF.FONT_PLAIN, 12)
     col.free:SetPoint("TOPLEFT", col.title, "BOTTOMLEFT", 0, -4)
     col.free:SetTextColor(0.75, 0.75, 0.75)
@@ -1036,11 +1037,14 @@ local function MakeSearch()
     frame.searchHint:SetTextColor(0.75, 0.75, 0.75)
 end
 
--- The vault: the game's flat panel (its metal frame and title, as Signet's
--- window), the dark stone of the game's bank behind, the banker's face in a
--- ring at the top left, your money at the foot
+-- The vault: the game's own bank window's frame (PortraitFrameTemplate, as
+-- the game's BankFrame: its metal border, the banker's portrait, the title
+-- and the close button, which closes the bank as the game's does), the dark
+-- stone of the game's bank inside, your money at the foot. Where this
+-- client lacks that template: its flat panel, else a plain edge.
 local function Chrome()
-    local chrome = NewFrame("Frame", nil, frame, "DefaultPanelFlatTemplate")
+    local chrome = NewFrame("Frame", nil, frame, "PortraitFrameTemplate")
+    if not rawget(chrome, "NineSlice") then chrome = NewFrame("Frame", nil, frame, "DefaultPanelFlatTemplate") end
     chrome:SetAllPoints()
     chrome:SetFrameLevel(frame:GetFrameLevel())
     local tc = rawget(chrome, "TitleContainer")
@@ -1054,9 +1058,17 @@ local function Chrome()
         local t = rawget(chrome, key)
         if type(t) == "table" and t.Hide then t:Hide() end
     end
+    -- (the close button: closes the bank, as the game's own window's does)
+    local close = rawget(chrome, "CloseButton")
+    if type(close) == "table" and close.SetScript then
+        close:SetScript("OnClick", function() B.CloseBank() end)
+        frame.close = close
+    end
+    local pc = rawget(chrome, "PortraitContainer")
+    frame.portrait = type(pc) == "table" and type(pc.portrait) == "table" and pc.portrait or nil
     local ground = chrome:CreateTexture(nil, "BACKGROUND", nil, 2)
-    ground:SetPoint("TOPLEFT", 4, -TITLE + 4)
-    ground:SetPoint("BOTTOMRIGHT", -4, 4)
+    ground:SetPoint("TOPLEFT", 2, -21)
+    ground:SetPoint("BOTTOMRIGHT", -2, 2)
     ground:SetColorTexture(0.03, 0.03, 0.035, 0.97)
     local stone = chrome:CreateTexture(nil, "BACKGROUND", nil, 3)
     stone:SetAllPoints(ground)
@@ -1079,6 +1091,7 @@ local function Chrome()
         frame.titleText = IMF.Text(frame, IMF.FONT, 14)
         frame.titleText:SetPoint("TOP", 0, -6)
     end
+    -- (no portrait of the game's: our own face in a ring)
     local face = frame:CreateTexture(nil, "OVERLAY", nil, 1)
     face:SetSize(52, 52)
     face:SetPoint("TOPLEFT", -14, 14)
@@ -1093,6 +1106,7 @@ local function Chrome()
     ring:SetSize(88, 88)
     ring:SetPoint("TOPLEFT", face, "TOPLEFT", -6, 6)
     frame.face, frame.ring = face, ring
+    if frame.portrait then face:Hide(); ring:Hide() end
     frame.money = IMF.Text(frame, IMF.FONT_PLAIN, 13)
     frame.money:SetPoint("BOTTOMRIGHT", -PAD - 4, PAD)
 end
@@ -1103,7 +1117,14 @@ local function Banker()
     if frame.titleText then
         frame.titleText:SetText(type(name) == "string" and not IMF.Secret(name) and (name .. "'s vault") or "Bank")
     end
-    local shown = UnitExists and UnitExists("npc") and SetPortraitTexture and pcall(SetPortraitTexture, frame.face, "npc")
+    local npc = UnitExists and UnitExists("npc")
+    if frame.portrait then
+        -- (the game's portrait: the banker, else the bank's own picture)
+        local ok = npc and SetPortraitTexture and pcall(SetPortraitTexture, frame.portrait, "npc")
+        if not ok then frame.portrait:SetTexture("Interface\\Icons\\INV_Misc_Bag_10") end
+        return
+    end
+    local shown = npc and SetPortraitTexture and pcall(SetPortraitTexture, frame.face, "npc")
     frame.face:SetShown(shown and true or false)
     frame.ring:SetShown(shown and true or false)
 end
