@@ -195,10 +195,10 @@ Case("players have their last name, on a plate wide enough for it", function(w, 
         rawset(p, "SetSize", function(_, x) wide = x end)
         rawset(p.name, "GetUnboundedStringWidth", function() return 180 end)
         w.Again()
-        T.ok(wide >= 180 and wide <= 240, "wider for it")
+        T.ok(wide >= 180 and wide <= 288, "wider for it")
         rawset(p.name, "GetUnboundedStringWidth", function() return 900 end)
         w.Again()
-        T.eq(wide, 240, "never without end")
+        T.eq(wide, 288, "never without end")
         s.nameFormat = "first"
         w.Again()
         T.eq(p.name.says, "Defias Pillager", "off when asked")
@@ -269,10 +269,13 @@ end)
 T.test("an old default width moves up once, your own stays", function()
     local s = { width = 130 }
     N.Upgrade(s)
-    T.eq(s.width, 150, "old default")
+    T.eq(s.width, 180, "old default")
     s.width = 130
     N.Upgrade(s)
     T.eq(s.width, 130, "set again by hand")
+    local last = { width = 150, panel = true }
+    N.Upgrade(last)
+    T.eq(last.width, 180, "1.26's default")
     local mine = { width = 200 }
     N.Upgrade(mine)
     T.eq(mine.width, 200, "yours")
@@ -329,4 +332,46 @@ Case("a friendly NPC has the tag, with what they do", function(w)
     local p = w.Add()
     T.eq(p.health.on_, false, "no health bar")
     T.eq(p.title.says, "<Innkeeper>", "what they do")
+end)
+
+Case("names have the game's colours, light enough to read", function(w, s)
+    local p = w.Add()
+    local function Color(why)
+        local c
+        rawset(p.name, "SetTextColor", function(_, r, g, b) c = { r, g, b } end)
+        w.Again()
+        T.ok(Plate.Contrast(c[1], c[2], c[3]) >= Plate.LC - 0.5, why .. " reads")
+        return c
+    end
+    local c = Color("an enemy")
+    T.ok(c[1] == 1 and c[2] < 0.9 and c[2] == c[3], "red")
+    w.neutral = true
+    c = Color("neutral")
+    T.ok(c[1] == 1 and c[2] == 1 and c[3] < 0.5, "yellow")
+    w.neutral, w.attack = false, false
+    c = Color("a friend")
+    T.ok(c[2] == 1 and c[1] < 0.6 and c[3] < 0.6, "green")
+    s.nameColors = false
+    c = Color("off")
+    T.eq(c[1] + c[2] + c[3], 3, "white")
+end)
+
+Case("arrows on who you'd hit next, only without a target", function(w)
+    local soft, has = true, false
+    rawset(_G, "UnitIsUnit", function(_, b) return b == "softenemy" and soft end)
+    local exists = rawget(_G, "UnitExists")
+    rawset(_G, "UnitExists", function(u) return u == "target" and has end)
+    local ok, err = pcall(function()
+        local p = w.Add()
+        T.eq(p.arrows[1].on_, true, "the next")
+        T.eq(p.rim[1].on_, false, "not framed")
+        has = true
+        w.Again()
+        T.eq(p.arrows[1].on_, false, "you have a target")
+        has, soft = false, false
+        w.Again()
+        T.eq(p.arrows[1].on_, false, "someone else")
+    end)
+    rawset(_G, "UnitExists", exists)
+    if not ok then error(err, 0) end
 end)
