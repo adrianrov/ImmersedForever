@@ -509,8 +509,9 @@ local function OpenBuy(c)
     -- (not a commodity: its cheapest listing looked up, then bought)
     o.wait = "Checking the price now..."
     P.Confirm(o)
-    M.Ask({ kind = "search", key = c.key, cap = 20, urgent = true }, function(results)
+    M.Ask({ kind = "search", key = c.key, cap = 20, urgent = true }, function(results, job)
         if P.Confirming() ~= o then return end
+        if job.failed then return P.ConfirmUpdate({ okText = false, wait = "The auction house didn't answer. Try again." }) end
         local best
         for _, r in ipairs(results or {}) do
             if IMF.Number(r.buyout) and r.buyout > 0 and not r.mine and (not best or r.buyout < best.buyout) then best = r end

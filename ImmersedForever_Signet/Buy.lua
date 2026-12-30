@@ -261,9 +261,9 @@ function T.Search(text, path, favorites)
     local mine = search
     local job = { kind = "browse", tag = TAG, urgent = true, cap = 500 }
     if favorites then job.favorites = true else job.query = Query(text, cat) end
-    M.Ask(job, function(results)
+    M.Ask(job, function(results, asked)
         if search ~= mine then return end
-        mine.results, mine.done = results or {}, true
+        mine.results, mine.done, mine.failed = results or {}, true, asked.failed
         P.Render()
     end)
     GoTo("results")
@@ -275,15 +275,18 @@ local function SearchAgain()
     T.Search(search.text, search.cat and search.cat.path, search.favorites)
 end
 
--- An item's listings
-local function Listings(c)
+-- An item's listings (expect: some should be for sale, so an empty answer is
+-- asked again)
+local function Listings(c, expect)
     item = { key = c.key, itemID = c.itemID, name = c.name, icon = c.icon, quality = c.quality, link = c.link,
         commodity = c.commodity, results = {}, done = false, at = GetTime(), level = c.level }
     local mine = item
     M.Clear("search", TAG)
-    M.Ask({ kind = "search", tag = TAG, key = c.key, commodity = c.commodity, cap = 200, urgent = true }, function(results)
+    M.Ask({ kind = "search", tag = TAG, key = c.key, commodity = c.commodity, cap = 200, urgent = true,
+        expect = expect, either = true }, function(results, job)
         if item ~= mine then return end
-        mine.results, mine.done, mine.at = results or {}, true, GetTime()
+        mine.results, mine.done, mine.at, mine.failed = results or {}, true, GetTime(), job.failed
+        mine.commodity = job.commodity
         P.Render()
     end)
 end
@@ -292,9 +295,21 @@ T.Listings = Listings
 local function OpenItem(c)
     if not c.key then return end
     backFocus = P.state.focusId
-    Listings(c)
+    Listings(c, (c.available or 0) > 0)
     GoTo("listings")
     Tick()
+end
+
+-- What came up empty is asked for again, once the full scan that was in its
+-- way is done, or when you come back to the tab
+local function Revive(scanned)
+    if P.Current() ~= T or not M.IsOpen() then return end
+    if view == "listings" and item and item.done and #item.results == 0 and (scanned or item.failed) then
+        Listings(item, true)
+        P.Render()
+    elseif view == "results" and search and search.done and search.failed and #search.results == 0 then
+        T.Search(search.text, search.cat and search.cat.path, search.favorites)
+    end
 end
 
 ---------------------------------------------------------------------------
@@ -388,6 +403,7 @@ end
 T.ResultKind = ResultKind
 
 local GREEN = { 0.4, 1, 0.5 }
+local NO_ANSWER = "The auction house didn't answer. R3 asks again."
 local function GainText(g)
     if g == nil then return "can't use", { 0.85, 0.4, 0.35 } end
     if g == false then return "", GREY end
@@ -432,7 +448,8 @@ local function ResultRows()
         }
     end
     if #list == 0 and search.done then
-        rows[#rows + 1] = { kind = "note", text = "Nothing found. Try fewer words, or other filters (L3).", dim = true }
+        rows[#rows + 1] = { kind = "note", text = search.failed and NO_ANSWER
+            or "Nothing found. Try fewer words, or other filters (L3).", dim = true }
     end
     return rows
 end
@@ -503,7 +520,8 @@ local function ListingRows()
         end
     end
     if it.done and #it.results == 0 then
-        rows[#rows + 1] = { kind = "note", text = "None for sale now: someone bought the last, or it expired.", dim = true }
+        rows[#rows + 1] = { kind = "note", text = it.failed and NO_ANSWER
+            or "None for sale now: someone bought the last, or it expired.", dim = true }
     end
     return rows
 end
@@ -742,9 +760,11 @@ local function Fresh(l, onFresh, onGone)
     local r = M.Listing(item.key, l.auctionID)
     if r then return onFresh(r) end
     local it = item
-    M.Ask({ kind = "search", tag = TAG, key = it.key, cap = 200, urgent = true }, function(results)
+    M.Ask({ kind = "search", tag = TAG, key = it.key, cap = 200, urgent = true }, function(results, job)
         if item ~= it then return end
-        it.results, it.done, it.at = results or {}, true, GetTime()
+        -- (no answer: the list stays as it was)
+        if job.failed then return onGone(true) end
+        it.results, it.done, it.at, it.failed = results or {}, true, GetTime(), nil
         for _, x in ipairs(results or {}) do
             if x.auctionID == l.auctionID then
                 return onFresh({ buyoutAmount = x.buyout, minBid = x.bid, bidAmount = x.bidAmount, timeLeft = x.timeLeft })
@@ -796,9 +816,10 @@ local function Buyout(l)
         end
         P.ConfirmUpdate({ ready = cant == nil, okText = cant == nil and "Buy" or false, lines = lines(price), wait = cant,
             warn = changed and ("The buyout changed since the search: %s, now %s."):format(SG.Money(l.buyout), SG.Money(price)) or nil })
-    end, function()
+    end, function(unanswered)
         if P.Confirming() ~= o then return end
-        P.ConfirmUpdate({ ready = false, okText = false, wait = "It's gone: someone bought it, or it expired." })
+        P.ConfirmUpdate({ ready = false, okText = false, wait = unanswered and "The auction house didn't answer. Try again."
+            or "It's gone: someone bought it, or it expired." })
     end)
 end
 
@@ -938,7 +959,7 @@ function T.Act(row, action, repeats)
     if action == "BACK" then return P.ToggleTip() end
     if action == "R3" then
         if view == "listings" and item then
-            Listings(item)
+            Listings(item, true)
             return P.Message("Looking again...")
         end
         return SearchAgain()
@@ -997,19 +1018,22 @@ end
 
 function T.Shown()
     if not M.IsOpen() then GoTo("search") end
+    Revive()
 end
 function T.BudgetChanged() end
 
 function T.Busy()
     if view == "results" and search and not search.done then return "Searching the auction house..." end
-    if view == "listings" and item and not item.done then return "Looking up every auction of it..." end
+    if view == "listings" and item and not item.done then
+        return M.Scanning() and "Looking it up: slower while the scan runs..." or "Looking up every auction of it..."
+    end
 end
 
 function T.Status()
-    if view == "listings" and item and item.done then
+    if view == "listings" and item and item.done and not item.failed then
         return "Looked up " .. (GetTime() - item.at < 60 and "just now" or (math.floor((GetTime() - item.at) / 60) .. " min ago"))
     end
-    if view == "results" and search and search.done then
+    if view == "results" and search and search.done and not search.failed then
         return "Searched " .. (GetTime() - search.at < 60 and "just now" or (math.floor((GetTime() - search.at) / 60) .. " min ago"))
     end
     return ""
@@ -1072,6 +1096,8 @@ M.Listen(function(event)
     if event == "AUCTION_HOUSE_CLOSED" then
         search, item = nil, nil
         GoTo("search")
+    elseif event == "SIGNET_SCAN_READ" then
+        Revive(true)
     end
 end)
 
