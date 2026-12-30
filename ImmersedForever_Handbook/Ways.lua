@@ -311,7 +311,7 @@ IMF.Command({ "handbook", "guide" }, function(rest)
     word = word and word:lower()
     if word == "recipes" then return A.Open("professions", nil, "recipes") end
     if word == "probe" then return A.Probe() end
-    if word == "stop" then return A.Way.Stop() end
+    if word == "stop" then return A.Quest.Stop() end
     A.Toggle(word and PAGES[word])
 end, "/imf handbook [now | class | professions | recipes | stop | probe] - the Handbook: what to train and make next (stop: takes its map pin off)")
 

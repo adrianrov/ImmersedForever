@@ -47,7 +47,7 @@ for _, c in ipairs(sorted(classes)) do
   if QS[c] then
     o[#o+1] = "S.quest." .. c .. " = {"
     for _, id in ipairs(sorted(QS[c])) do for _, e in ipairs(QS[c][id]) do
-      o[#o+1] = ("{%d,%d,%d,races=%s},"):format(e.level or 1, id, e.area or e.areas and e.areas[1] or 0, e.races and list(e.races) or "nil")
+      o[#o+1] = ("{%d,%d,%d,races=%s,quests=%s},"):format(e.level or 1, id, e.area or e.areas and e.areas[1] or 0, e.races and list(e.races) or "nil", list(e.quests or {}))
     end end
     o[#o+1] = "}"
   end
@@ -58,7 +58,7 @@ local HEAD = [[
 -- contributors, MIT; see LICENSE)%s. Not edited by hand.
 ]]
 local f = io.open(OUT.."/ClassSpells.lua","w")
-f:write(HEAD:format("What each class trains: { level, spell, cost in copper, req = spells needed first,\n-- talent = the talent it needs, skills = { { skill line, rank } }, races, side }; quest: { level, spell, area, races }, learned\n-- from a quest; over: spells whose earlier ones go when a later one is learned", ""))
+f:write(HEAD:format("What each class trains: { level, spell, cost in copper, req = spells needed first,\n-- talent = the talent it needs, skills = { { skill line, rank } }, races, side }; quest: { level, spell, area, races, quests =\n-- the ones that teach it, any of them }, learned from a quest; over: spells whose earlier ones go when a later one is learned", ""))
 f:write("local S = { over = {}, quest = {} }\nImmersedForever.Handbook.Spells = S\n", table.concat(o,"\n"), "\n"); f:close()
 -- colours
 local col = {}

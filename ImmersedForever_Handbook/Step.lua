@@ -246,9 +246,9 @@ end
 
 -- The way there, asked for: the map pin on, or off again
 function M.Way()
-    if IMF.WayName() then A.Way.Stop() return end
-    if now and now.spell and A.Quest and A.Quest.Show then A.Quest.Show(now.spell) return end
-    local _, words = A.Way.Show(now and now.place)
+    if IMF.WayName() then A.Quest.Stop() return end
+    local _, words
+    if now and now.spell then _, words = A.Quest.Show(now.spell) else _, words = A.Way.Show(now and now.place) end
     IMF.Print(words)
 end
 
@@ -317,5 +317,5 @@ IMF.QuickAction({ key = "step", order = 31, label = "Next step on screen",
     shown = function() return A.On() and IMF.Sidebar ~= nil end,
     state = M.Following, run = M.Turn })
 IMF.QuickAction({ key = "stepway", order = 32, label = "Show the way there",
-    shown = function() return IMF.NextStep() ~= nil and now.place ~= nil end,
-    state = function() return IMF.WayName() and "On your map" or now.place.name end, run = M.Way })
+    shown = function() return IMF.NextStep() ~= nil and (now.place or now.spell) ~= nil end,
+    state = function() return IMF.WayName() and "On your map" or now.place and now.place.name or now.title end, run = M.Way })

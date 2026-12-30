@@ -501,3 +501,102 @@ T.test("the settings page's headers fit their one line", function()
     end
     T.ok(seen > 0, "headers found")
 end)
+
+
+---------------------------------------------------------------------------
+-- Quests that teach a spell
+---------------------------------------------------------------------------
+local QQ = A.Quest
+local POISONS = 2842
+local function Rogue(done, taken, complete)
+    _G.UnitClass = function() return "Rogue", "ROGUE", 4 end
+    _G.GetLibQuestieDB = nil
+    local tracked = {}
+    _G.C_QuestLog = { GetNumQuestWatches = function() return 0 end, GetTitleForQuestID = function(id) return "Quest " .. id end,
+        IsOnQuest = function(id) return taken[id] == true end, IsComplete = function(id) return complete[id] == true end,
+        IsQuestFlaggedCompleted = function(id) return done[id] == true end,
+        GetQuestObjectives = function() return { { text = "Salute", finished = true }, { text = "Fire the flare", finished = false } } end,
+        GetNextWaypoint = function(id) if tracked.known then return 1413, 0.5, 0.5 end end,
+        GetQuestsOnMap = function() return {} end }
+    return tracked
+end
+
+T.test("quest data: every quest and person in it is there", function()
+    local D = A.QuestData
+    for last, way in pairs(D.before) do T.eq(way[#way], last, "ends with the one that teaches it") end
+    for _, list in ipairs({ D.starts, D.ends }) do
+        for id, who in pairs(list) do T.ok(D.who[who], id .. ": " .. who) end
+    end
+    for _, w in pairs(D.who) do
+        T.ok(w[2] > 1400 and w[3] > 0 and w[3] < 100 and w[4] > 0 and w[4] < 100, w[1])
+    end
+end)
+
+Test("the poison quest: who starts it, each step, and on to the next", function()
+    local done, taken, complete = {}, {}, {}
+    local game = Rogue(done, taken, complete)
+    local print, said = IMF.Print, nil
+    IMF.Print = function(words) said = words end
+    local ok, err = pcall(function()
+        local st = QQ.Next(POISONS)
+        T.eq(st.quest, 2460, "the first")
+        T.eq(("%s %d/%d"):format(st.state, st.index, st.count), "start 1/5", "of five")
+        T.eq(st.place.name, "Shenthul", "from")
+        T.ok(st.text:find("Shenthul, Zone 1454", 1, true), "and where: " .. st.text)
+        T.ok(QQ.Show(POISONS), "shown")
+        T.eq(IMF.WayName(), "Shenthul", "a pin on them")
+        done[2460], taken[2458] = true, true
+        game.known = true
+        QQ.OnQuest(2458)
+        T.eq(IMF.WayName(), nil, "the pin's off")
+        T.eq(_G.C_SuperTrack.GetSuperTrackedQuestID(), 2458, "the game follows the quest")
+        T.ok(said and said:find("Fire the flare", 1, true), "and what it asks")
+        complete[2458], game.known = true, false
+        T.eq(QQ.Next(POISONS).state, "turnin", "all done")
+        QQ.OnQuest(2458)
+        T.eq(IMF.WayName(), "Taskmaster Fizzule", "to whoever takes it, when the game has no marker")
+        taken[2458], done[2458] = nil, true
+        QQ.OnQuest(2458)
+        T.eq(QQ.Next(POISONS).quest, 2478, "the third")
+        T.eq(QQ.Steps(POISONS)[1].state, "done", "the first behind you")
+        T.eq(QQ.Steps(POISONS)[5].state, "later", "the last to come")
+        known[POISONS] = true
+        QQ.OnQuest(2478)
+        T.eq(A.Char().quest, nil, "learned: not followed any more")
+    end)
+    IMF.Print = print
+    if not ok then error(err, 0) end
+end)
+
+Test("the poison quest on the class page and among what to do now", function()
+    Rogue({}, {}, {})
+    local function Row(rows, key) for _, r in ipairs(rows) do if r.key == key then return r end end end
+    local row = Row(G.Now(), "quest" .. POISONS)
+    T.ok(row and row.sub:find("Shenthul"), "in what to do now")
+    G.folds["quest" .. POISONS] = nil
+    row = Row(G.Class(), "s" .. POISONS)
+    T.eq(row.folded, true, "its steps folded")
+    T.eq(row.right, "quest 1 of 5", "how far")
+    G.folds["quest" .. POISONS] = false
+    local n = 0
+    for _, r in ipairs(G.Class()) do if r.key:find("^q%d+:" .. POISONS) then n = n + 1 end end
+    T.eq(n, 5, "each step under it")
+    G.folds["quest" .. POISONS] = nil
+    _G.UnitLevel = function() return 18 end
+    T.ok(QQ.Next(POISONS).text:find("^From level 20"), "too early: says so")
+end)
+
+Test("QuestieDB's order and places come first, when it's there", function()
+    Rogue({}, {}, {})
+    local area, map = next(A.Places.areas)
+    local before = { [2480] = { 900 } }
+    IMF.Game.Questie = function()
+        return { Quest = { name = function(id) return "q" .. id end, preQuestSingle = function(id) return before[id] end,
+            startedBy = function() return { { 5 } } end },
+            Npc = { name = function() return "Someone" end, friendlyToFaction = function() return "H" end,
+                spawns = function() return { [area] = { { 10, 20 } } } end } }
+    end
+    local st = QQ.Next(POISONS)
+    T.eq(st.quest, 900, "its first quest")
+    T.eq(st.place.name .. st.place.map, "Someone" .. map, "its place")
+end)

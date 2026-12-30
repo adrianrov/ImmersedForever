@@ -300,6 +300,10 @@ quest areas and tracking all keep working.
 - **What to do now**: for your class and each profession, the spells, ranks and recipes ready to learn, what
   they cost, and the next thing to make.
 - **Your class**: every spell your trainer teaches, by level, with its cost; Y hides the ones you don't want.
+- **Spells from quests** (a rogue's poisons, a warlock's demons, a druid's forms...): the next quest, who starts
+  it and where. A unfolds every step; X puts it on your map, and moves on to the next one as you take and hand
+  them in. A quest in your log is followed in the game, so its own markers and Lens's arrow lead you. Most
+  class quests are built in; with QuestieDB installed it's asked for all of them.
 - **A profession** has two lists (L2 / R2). **Level it up** is the way to level it, worked out from the game's
   recipes and today's prices: about how many to make, what you have of what it needs and what else would do
   (A on one of those makes it your pick). **Recipes to learn** is every recipe you don't know: at a trainer
