@@ -1,4 +1,4 @@
--- The ways in: the quick menu's Guide row, L3 while the game's professions
+-- The ways in: the quick menu's Handbook row, L3 while the game's professions
 -- window or a trainer's is open (straight to that profession, or your class),
 -- the key binding "Open the Handbook", and /imf handbook. L3 acts as it's let
 -- go, so L3 + R3 is still the quick menu. The game's own code gives L3

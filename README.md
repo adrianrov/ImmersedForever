@@ -286,7 +286,7 @@ quest areas and tracking all keep working.
   report), `/imf sextant reset` puts it back in the corner.
 
 ## Handbook: what's in it
-- **Open it** from the quick menu (L3 + R3, **Guide**), with L3 in the game's professions window or at a
+- **Open it** from the quick menu (L3 + R3, **Handbook**), with L3 in the game's professions window or at a
   trainer (straight to that profession or your class), "Open the Handbook" (Keybindings > AddOns), or
   `/imf handbook`. Out of a fight only.
 - **Now**: class spells ready to train and their total against your gold, ranks ready to learn, the next
