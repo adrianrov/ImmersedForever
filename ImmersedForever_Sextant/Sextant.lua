@@ -18,6 +18,7 @@
 local IMF = ImmersedForever
 
 local X = IMF.Component({ key = "sextant", title = "Sextant", addon = "ImmersedForever_Sextant",
+    icon = 8197094, about = "The minimap: zone, clock, coordinates, tiles.",   -- (INV_SideTab_FullMap_c60)
     notes = "The minimap for the Deck: square, bigger, the zone, clock and coordinates in large text, a rail of tiles, zoom on the pad." })
 IMF.Sextant = X
 

@@ -6,6 +6,7 @@ local IMF = ImmersedForever
 local Secret = IMF.Secret
 
 IMF.Lens = IMF.Component({ key = "lens", title = "Lens", addon = "ImmersedForever_Lens",
+    icon = 134441, about = "The HUD: arrow, compass, frames, bars, quests.",   -- (INV_Misc_Spyglass_02)
     notes = "The HUD: arrow, compass, cast bar, nameplates, frames, gamepad bar, sidebar." })
 
 ---------------------------------------------------------------------------

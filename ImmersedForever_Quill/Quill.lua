@@ -19,6 +19,7 @@
 local IMF = ImmersedForever
 
 local Q = IMF.Component({ key = "quill", title = "Quill", addon = "ImmersedForever_Quill",
+    icon = 132914, about = "The chat: size, fading, alerts, quick replies.",   -- (INV_Feather_01)
     notes = "The chat for the Deck: bigger, placed, fading when quiet, short channel names, alerts and quick replies." })
 IMF.Quill = Q
 

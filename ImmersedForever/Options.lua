@@ -17,8 +17,9 @@ local HAS_SETTINGS = Settings and Settings.RegisterVerticalLayoutCategory and Se
 O.tabs = {}
 local pageOf = {}          -- (a category or a layout object -> its page)
 local currentTab
-local function NewTab(name)
-    currentTab = { name = name, pages = {} }
+-- (icon: the game's art for its side tab; about: a line on what it's for)
+local function NewTab(name, icon, about)
+    currentTab = { name = name, icon = icon, about = about, pages = {} }
     O.tabs[#O.tabs + 1] = currentTab
     return currentTab
 end
@@ -381,7 +382,7 @@ function O.Build()
     root, rootLayout = root or { name = "Immersed Forever" }, rootLayout or { layoutOf = "root" }
     O.category = root
     -- (the core's tab: its general page, the window's own page)
-    NewTab("Immersed Forever")
+    NewTab("Immersed Forever", 134063, "What every component shares: layout, profiles, glyphs, the Deck.")   -- (INV_Misc_Gear_01)
     NewPage("General", root, rootLayout)
     Header(rootLayout, "Immersed Forever " .. IMF.version)
     Dropdown(root, "glyphs", "style", "Controller glyphs", IMF.Glyphs.STYLES,
@@ -472,7 +473,7 @@ function O.Build()
     -- general page here, then its pages)
     for _, c in ipairs(IMF.components) do
         if c.Options then
-            NewTab(c.title)
+            NewTab(c.title, c.icon, c.about or c.notes)
             NewPage("General", root, rootLayout)
             local ok, err = pcall(c.Options, root, rootLayout)
             if not ok then IMF.Print(c.title .. " settings: " .. tostring(err)) end

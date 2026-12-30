@@ -20,6 +20,7 @@ local IMF = ImmersedForever
 local Items = IMF.Items
 
 local SG = IMF.Component({ key = "signet", title = "Signet", addon = "ImmersedForever_Signet",
+    icon = 133785, about = "The auction house: buying, selling, crafting.",   -- (INV_Misc_Coin_02)
     notes = "The auction house with the controller: upgrades within your budget, selling priced from Auctionator." })
 IMF.Signet = SG
 
