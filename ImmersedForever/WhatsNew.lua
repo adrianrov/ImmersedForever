@@ -11,6 +11,24 @@ local N = {}
 IMF.WhatsNew = N
 
 N.entries = {
+    { version = "1.27.0", notes = {
+        { "Restart the game once after this update",
+            "If the Handbook or the nameplates don't work right, quit the game and start it again. A /reload isn't enough for the game to find new files." },
+        { "Handbook: a button to open it",
+            "In the spellbook and the professions window, look for the book, L3 and \"Handbook\" in the title bar. The tab on the side was hidden behind the window; that's fixed too." },
+        { "Handbook: weapon skills",
+            "R2 on your class's page: the weapons you can still learn, what they cost, and which weapon master teaches them. Hunters and warlocks have a third list, for pets and demons." },
+        { "Handbook: everything at a trainer",
+            "At a trainer, L3 opens the Handbook beside them, and its first row learns all they teach you now. A asks, A again pays." },
+        { "Handbook: where recipes drop",
+            "Recipes from quests and enemies say which quest or enemy, and where. X shows the way." },
+        { "Lens: the interact button over characters",
+            "What your interact button would act on shows the button in your glyph style, with an icon and a word: Talk, Shop, Loot, Mine... Nameplates has the settings." },
+        { "Lens: nameplates in colour, with bigger words",
+            "Friends are green again, neutral yellow, enemies red. Small arrows mark who your next attack goes to when you have no target." },
+        { "Lens: crowd control and shields on nameplates",
+            "What holds an enemy (a stun, a fear, a sheep) is beside its plate with the time left. A pale strip over the health is a shield that takes the damage first." },
+    } },
     { version = "1.26.0", notes = {
         { "Restart the game once after this update",
             "If the mailbox or the Handbook doesn't work right, quit the game and start it again. A /reload isn't enough for the game to find new files." },
