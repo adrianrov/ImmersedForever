@@ -126,7 +126,7 @@ end
 local function MakeButton()
     if M.button or not _G.InboxFrame then return end
     local b = CreateFrame("Button", "ImmersedForeverSatchelMailTake", InboxFrame, "UIPanelButtonTemplate")
-    b:SetSize(230, 24)
+    b:SetSize(244, 24)
     b:SetPoint("TOP", InboxFrame, "TOP", 10, -36)
     b:SetFrameLevel(InboxFrame:GetFrameLevel() + 20)
     b:SetScript("OnClick", function() M.TakeAll() end)
@@ -136,7 +136,7 @@ end
 function M.Refresh()
     if not M.button then return end
     local mails, items, money = M.Waiting()
-    local glyph = IMF.Glyphs and IMF.Glyphs.Markup("PADRSTICK", 16) or ""
+    local glyph = IMF.Glyphs and IMF.Glyphs.Markup("PADRSTICK", M.button:GetFontString()) or ""
     if mails == 0 then
         M.button:SetText("No auction house mail")
         M.button:Disable()

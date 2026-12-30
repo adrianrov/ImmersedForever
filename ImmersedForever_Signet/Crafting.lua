@@ -50,7 +50,7 @@ local WHITE = { 0.9, 0.9, 0.9 }
 local GOLD = { 1, 0.82, 0.2 }
 local TIMES = { 1, 2, 3, 4, 5, 10, 15, 20, 25, 50, 100 }
 local function S() return IMF.DB("signet") end
-local function Glyph(key, size) return IMF.Glyphs.Markup(key, size or 20) end
+local function Glyph(key, text) return IMF.Glyphs.Markup(key, text or 15) end
 local function Tick() PlaySound(SOUNDKIT and SOUNDKIT.U_CHAT_SCROLL_BUTTON or 1115) end
 local function Recipes() return IMF.Data and IMF.Data.Recipes and IMF.Data.Recipes.recipes or {} end
 
@@ -401,7 +401,7 @@ function T.Summary()
     local gain = 0
     for _, e in ipairs(entries) do if e.c.profit and e.c.profit > 0 then gain = gain + 1 end end
     return ("%d recipes · %d profit · %s   %s Filters"):format(#entries, gain, SORT_NAMES[S().craftSort or "selling"],
-        Glyph("PADLSTICK", 18))
+        Glyph("PADLSTICK", 13))
 end
 
 ---------------------------------------------------------------------------

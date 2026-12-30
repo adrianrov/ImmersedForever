@@ -374,7 +374,7 @@ end
 
 local function Legend()
     local G = IMF.Glyphs
-    local function g(key) return G and G.Markup and G.Markup(key, 18) or key end
+    local function g(key) return G and G.Markup and G.Markup(key, 12) or key end
     return ("%s%s Pick   %s Nudge   %s%s Size   %s Grid   %s Snap   %s Reset   %s Done"):format(
         g("PADLSHOULDER"), g("PADRSHOULDER"), g("PADDUP"), g("PADLTRIGGER"), g("PADRTRIGGER"),
         g("PAD4"), g("PAD3"), g("PADBACK"), g("PAD2"))
@@ -443,7 +443,7 @@ Refresh = function()
         bar.picked:SetText(("%s   %d, %d   x%.2f"):format(m.label, p.x or 0, p.y or 0, p.scale or 1))
     else
         bar.picked:SetText("Pick a piece: tap it, or " .. (IMF.Glyphs and IMF.Glyphs.Markup
-            and IMF.Glyphs.Markup("PADRSHOULDER", 16) or "RB"))
+            and IMF.Glyphs.Markup("PADRSHOULDER", 13) or "RB"))
     end
     bar.legend:SetText(L.withGame and "Drag our boxes with the touchpad. Leave Edit Mode to keep them."
         or Legend())

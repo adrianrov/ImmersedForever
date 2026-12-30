@@ -26,7 +26,7 @@ local GREY = { 0.7, 0.7, 0.7 }
 local FLASH = 2.2
 
 local function S() return IMF.DB("creel") end
-local function Glyph(key) return IMF.Glyphs and IMF.Glyphs.Markup(key, 16) or ("[" .. key .. "]") end
+local function Glyph(key) return IMF.Glyphs and IMF.Glyphs.Markup(key, 13) or ("[" .. key .. "]") end
 
 local frame = CreateFrame("Frame", "ImmersedForeverCreel", UIParent)
 frame:SetSize(W, 62)

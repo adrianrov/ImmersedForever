@@ -255,12 +255,28 @@ local NAMES = {
     switch = { A = "B", B = "A", X = "Y", Y = "X", LB = "L", RB = "R", LT = "ZL", RT = "ZR", LS = "L3", RS = "R3",
         BACK = "Minus", START = "Plus" },
 }
-function G.Markup(key, size)
+-- (in a size of your own: only for a glyph matched to the gamepad bar's)
+function G.Sized(key, size)
     local atlas = G.Atlas(key)
-    size = size or 16
     if atlas then return ("|A:%s:%d:%d|a"):format(atlas, size, size) end
     key = G.KEY[key] or key
     return "[" .. ((NAMES[G.Style()] or NAMES.xbox)[key] or key) .. "]"
+end
+-- One size for every other glyph in text. The game draws art inside text in
+-- proportion to the text's own size (the same 22 came out smaller in size 12
+-- text than in size 14, by Deck photos), so each asks for what comes out as
+-- G.SIZE does in size 14 text, whatever the text around it.
+G.SIZE = 22
+local SIZE_IN = 14
+-- text: the size of the text it goes in, or its font string (nil: 12, the
+-- game's usual)
+function G.Markup(key, text)
+    if type(text) == "table" then
+        local _, h = text:GetFont()
+        text = h
+    end
+    if not IMF.Number(text) or text <= 0 then text = 12 end
+    return G.Sized(key, math.floor(G.SIZE * SIZE_IN / text + 0.5))
 end
 
 -- Style changes (yours or the game's): whoever draws glyphs listens

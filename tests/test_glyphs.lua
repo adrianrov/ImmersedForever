@@ -60,12 +60,19 @@ T.test("without art, each style names its own buttons", function()
     end)
 end)
 
-T.test("with art, the markup is the atlas at the size asked", function()
+T.test("with art, a glyph comes out one size whatever the text around it", function()
     local saved = _G.C_Texture
     _G.C_Texture = { GetAtlasInfo = function(name) return name == "gamepad-ps-buttoncrox-normal" and {} or nil end }
     Style("playstation", function()
         T.eq(G.Atlas("PAD1"), "gamepad-ps-buttoncrox-normal", "atlas")
-        T.eq(G.Markup("PAD1", 20), "|A:gamepad-ps-buttoncrox-normal:20:20|a", "markup")
+        local function Asked(text) return tonumber(G.Markup("PAD1", text):match("^|A:gamepad%-ps%-buttoncrox%-normal:(%d+):%1|a$")) end
+        T.eq(Asked(14), G.SIZE, "in size 14 text")
+        -- (the game draws it in proportion to the text)
+        for size = 10, 19 do T.near(Asked(size) * size / 14, G.SIZE, 0.7, "drawn in size " .. size) end
+        T.eq(Asked({ GetFont = function() return "font", 12, "" end }), Asked(12), "a font string's own size")
+        T.eq(Asked({ GetFont = function() end }), Asked(12), "a font string without a font yet")
+        T.eq(Asked(nil), Asked(12), "no size given")
+        T.eq(G.Sized("PAD1", 31), "|A:gamepad-ps-buttoncrox-normal:31:31|a", "a size of its own")
     end)
     _G.C_Texture = saved
 end)

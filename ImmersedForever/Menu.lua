@@ -33,8 +33,8 @@ local PAD = 12
 local CAT_H, CAT_MIN = 30, 24
 -- (under the lists: the tip, three lines of it, then the buttons)
 local LEGEND_Y, TIP_H = 12, 52
-local GLYPH_MAX = 26
-local FOOT = LEGEND_Y + GLYPH_MAX + 2 + TIP_H + 6
+local LEGEND_H = 26   -- (the buttons' glyphs, taller than their words)
+local FOOT = LEGEND_Y + LEGEND_H + 2 + TIP_H + 6
 
 local function Accent()
     return IMF.Color(IMF.DB("menu").accent, "gold")
@@ -85,11 +85,6 @@ end
 local function Size(fs, size)
     local file, _, flags = fs:GetFont()
     if file then fs:SetFont(file, size, flags) end
-end
--- (glyphs as big as the gamepad bar's, a little smaller in a line of text;
--- never so big that the line of buttons grows into the tip over it)
-local function GlyphSize()
-    return math.min(GLYPH_MAX, math.floor(((IMF.DB("bar") and IMF.DB("bar").glyphSize) or 36) * 0.7))
 end
 
 local rows, cats, tabs = {}, {}, {}
@@ -495,7 +490,7 @@ Render = function()
                     r.value:SetPoint("RIGHT", r, "RIGHT", -16, 0)
                     r.value:SetJustifyH("RIGHT")
                     r.value:SetText(((status ~= "" and ("|cffbbbbbb" .. status .. "|r   ")) or "")
-                        .. IMF.Glyphs.Markup("PAD1", GlyphSize()) .. " " .. (item.text or ""))
+                        .. IMF.Glyphs.Markup("PAD1", SIZE) .. " " .. (item.text or ""))
                 end
                 if item.kind == "button" then r.value:SetTextColor(ar, ag, ab)
                 elseif item.kind ~= "dropdown" then r.value:SetTextColor(1, 0.82, 0) end
@@ -519,7 +514,7 @@ Render = function()
     local tip = item and Focusable(item) and item.tip or ""
     if item and O.Changed(item) then
         tip = (tip ~= "" and (tip .. "  ") or "") .. ("|cff999999Default: %s.|r %s |cff999999puts it back.|r"):format(
-            Shown(item, O.Default(item)), IMF.Glyphs.Markup("PAD3", math.floor(GlyphSize() * 0.7)))
+            Shown(item, O.Default(item)), IMF.Glyphs.Markup("PAD3", SMALL))
     end
     frame.tip:SetText(tip)
     frame.tip:SetTextColor(0.8, 0.8, 0.8)
@@ -750,13 +745,12 @@ end
 function M.Legend()
     if not frame then return end
     local G = IMF.Glyphs
-    local size = GlyphSize()
-    local function g(key) return G.Markup(key, size) end
+    local function g(key, text) return G.Markup(key, text or SMALL + 1) end
     frame.legend:SetText(("%s Change    %s %s    %s%s Move    %s%s Value    %s %s Tab    %s %s Section"):format(
         g("PAD1"), g("PAD2"), search.results and "Clear search" or "Close",
         g("PADDUP"), g("PADDDOWN"), g("PADDLEFT"), g("PADDRIGHT"),
         g("PADLSHOULDER"), g("PADRSHOULDER"), g("PADLTRIGGER"), g("PADRTRIGGER")))
-    local hint = g("PAD4") .. " Search"
+    local hint = g("PAD4", frame.search.Instructions or frame.search.hint) .. " Search"
     if frame.search.Instructions then frame.search.Instructions:SetText(hint)
     elseif frame.search.hint then frame.search.hint:SetText(hint) end
 end

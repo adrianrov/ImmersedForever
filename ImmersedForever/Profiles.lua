@@ -627,7 +627,7 @@ end
 
 local function Legend()
     local G = IMF.Glyphs
-    local function g(k) return G and G.Markup and G.Markup(k, 22) or k end
+    local function g(k) return G and G.Markup and G.Markup(k, win.legend) or k end
     if win.mode == "export" then
         win.legend:SetText(("%s Select all    %s Close"):format(g("PAD1"), g("PAD2")))
     else

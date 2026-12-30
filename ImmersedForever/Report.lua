@@ -144,7 +144,7 @@ local function Window()
     hint:SetPoint("BOTTOMRIGHT", -14, 12)
     hint:SetJustifyH("LEFT")
     hint:SetText("Ctrl+C copies it. It's also saved in ImmersedForever.lua in your SavedVariables folder. "
-        .. IMF.Glyphs.Markup("PAD2", 16) .. " or Escape closes.")
+        .. IMF.Glyphs.Markup("PAD2", hint) .. " or Escape closes.")
     local scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 14, -32)
     scroll:SetPoint("BOTTOMRIGHT", -32, 36)

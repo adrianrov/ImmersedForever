@@ -44,7 +44,7 @@ local function Durations()
 end
 T.Durations = Durations
 
-local function Glyph(k, size) return IMF.Glyphs.Markup(k, size or 22) end
+local function Glyph(k, text) return IMF.Glyphs.Markup(k, text or 15) end
 local function S() return IMF.DB("signet") end
 
 -- What it goes for: what you sold it for lately (your own sales), else its
@@ -688,7 +688,7 @@ function T.DrawPane(row)
         SG.Money(it.each or 0), SG.Money(MinEach(it, qty)), WhyHere(it)))
     -- quantity
     W.qty:SetText(("%d   |cffaaaaaa%s|r"):format(qty,
-        it.total > 1 and ((it.stack > 1 and "one / a stack / all in " or "one to all in ") .. Glyph("PAD1", 18) .. " Post") or ""))
+        it.total > 1 and ((it.stack > 1 and "one / a stack / all in " or "one to all in ") .. Glyph("PAD1", 15) .. " Post") or ""))
     -- price
     W.price:Show()
     if not (P.editing() and P.editing().boxes == W.price) then W.price:Set(sale.unit or 0) end
@@ -697,7 +697,7 @@ function T.DrawPane(row)
     if sale.touched then presetName = "Your price" end
     -- (the presses that change the price are in the action bar: here, only
     -- where the price came from and Y, which steps through them)
-    W.preset:SetText(("%s  %s"):format(presetName, Glyph("PAD4", 16)))
+    W.preset:SetText(("%s  %s"):format(presetName, Glyph("PAD4", 12)))
     -- duration
     local names, d = Durations(), Duration()
     for i, chip in ipairs(W.durs) do
@@ -779,7 +779,7 @@ Post = function(it)
     local sale = Sale(it)
     if not sale.searchedAt and not sale.touched then
         Search(it)
-        return P.Banner("warn", "Checking what's listed now first. Press " .. Glyph("PAD1", 20) .. " again once it's in.")
+        return P.Banner("warn", "Checking what's listed now first. Press " .. Glyph("PAD1", 15) .. " again once it's in.")
     end
     if not sale.unit then return P.Banner("fail", "Not posted: it has no price yet. Set one first.") end
     local loc = Location(it.bag, it.slot)
@@ -874,8 +874,8 @@ local function OpenPost(it)
     }
     o = show({ icon = it.icon, name = it.name, color = QualityColor(it.quality), okText = "Post",
         wait = "Checking what's listed now...", onOK = function() Post(it) end, keys = keys,
-        hint = ("%s%s quantity   %s%s duration"):format(Glyph("PADDLEFT", 18), Glyph("PADDRIGHT", 18),
-            Glyph("PADLTRIGGER", 18), Glyph("PADRTRIGGER", 18)) })
+        hint = ("%s%s quantity   %s%s duration"):format(Glyph("PADDLEFT", 12), Glyph("PADDRIGHT", 12),
+            Glyph("PADLTRIGGER", 12), Glyph("PADRTRIGGER", 12)) })
     P.Confirm(o)
     if not sale.searchedAt and not sale.touched then
         sale.waiting = function() if P.Confirming() == o then P.ConfirmUpdate(show(o)) end end

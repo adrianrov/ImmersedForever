@@ -295,7 +295,7 @@ end
 
 function T.Summary()
     return ("Level %d · what suits you first   %s Filters"):format(scan and scan.level or Level(),
-        IMF.Glyphs.Markup("PADLSTICK", 18))
+        IMF.Glyphs.Markup("PADLSTICK", 13))
 end
 
 local function Step(list, cur, dir)
@@ -358,7 +358,7 @@ end
 ---------------------------------------------------------------------------
 -- Buying
 ---------------------------------------------------------------------------
-local hold = IMF.Glyphs.Markup("PAD1", 20)
+local function Hold() return IMF.Glyphs.Markup("PAD1", 15) end
 
 local function Done(c, qty)
     return function(ok, why)
@@ -408,15 +408,15 @@ local function Buy(c)
             -- (no price asked yet, a click: ask it now, the next press buys)
             if not q then
                 T.HoldStart({ cand = c })
-                return P.Banner("warn", ("Asking the price of %d. Not bought yet: hold %s or click Buy again."):format(qty, hold), 15)
+                return P.Banner("warn", ("Asking the price of %d. Not bought yet: hold %s or click Buy again."):format(qty, Hold()), 15)
             end
             T.HoldCancel()
-            return P.Banner("warn", ("The auction house hasn't given the price yet. Not bought: hold %s again."):format(hold))
+            return P.Banner("warn", ("The auction house hasn't given the price yet. Not bought: hold %s again."):format(Hold()))
         end
         if q.total > c.unit * qty * 1.1 then
             T.HoldCancel()
             return P.Banner("warn", ("The price went up: %s for %d now. Not bought: hold %s again to buy at that."):format(
-                SG.Money(q.total), qty, hold), 15)
+                SG.Money(q.total), qty, Hold()), 15)
         end
         q.buying = true
         local ok = pcall(C_AuctionHouse.ConfirmCommoditiesPurchase, c.itemID, qty)
@@ -435,7 +435,7 @@ local function Buy(c)
         end
         if not best then return P.Banner("fail", c.name .. ": no one sells it for a buyout now.") end
         c.listing = { auctionID = best.auctionID, buyout = best.buyout, at = GetTime() }
-        P.Banner("warn", ("Price checked: %s. Not bought yet: hold %s again to buy."):format(SG.Money(best.buyout), hold), 15)
+        P.Banner("warn", ("Price checked: %s. Not bought yet: hold %s again to buy."):format(SG.Money(best.buyout), Hold()), 15)
     end)
 end
 

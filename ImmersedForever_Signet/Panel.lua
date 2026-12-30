@@ -54,7 +54,7 @@ local function Text(parent, size, template)
     if file and size then fs:SetFont(file, size, flags) end
     return fs
 end
-local function Glyph(key, size) return IMF.Glyphs.Markup(key, size or 22) end
+local function Glyph(key, text) return IMF.Glyphs.Markup(key, text or 14) end   -- (text: its size)
 
 ---------------------------------------------------------------------------
 -- The window
@@ -637,7 +637,7 @@ local function DrawBar(entries)
     local x, y = 0, 0
     local function Glyphs(hint)
         local glyphs = ""
-        for _, k in ipairs(hint.keys or {}) do glyphs = glyphs .. Glyph(k, 22) end
+        for _, k in ipairs(hint.keys or {}) do glyphs = glyphs .. Glyph(k) end
         return glyphs
     end
     for i, e in ipairs(P.BarEntries(entries)) do
@@ -1095,10 +1095,10 @@ local function DrawConfirm()
     box.warn:SetText(warn)
     local wc = (not o.ready and o.wait) and GREY or o.warnColor or { 1, 0.75, 0.2 }
     box.warn:SetTextColor(wc[1], wc[2], wc[3])
-    box.ok.text:SetText(Glyph("PAD1", 22) .. " " .. (o.okText or "Buy"))
+    box.ok.text:SetText(Glyph("PAD1") .. " " .. (o.okText or "Buy"))
     box.ok:SetAlpha(o.ready and 1 or 0.4)
     box.ok:SetShown(o.okText ~= false)
-    box.cancel.text:SetText(Glyph("PAD2", 22) .. " " .. (o.cancelText or "Cancel"))
+    box.cancel.text:SetText(Glyph("PAD2") .. " " .. (o.cancelText or "Cancel"))
     box.hint:SetText(o.hint or "")
 end
 function P.Confirm(o)
@@ -1195,9 +1195,9 @@ function P.Render(focusOnly)
     scanText:SetText(scanAge)
     local scanning = SG.Market.full and SG.Market.full.state ~= "idle"
     scanButton:SetAlpha((scanning or SG.Market.FullScanWait() > 0) and 0.55 or 1)
-    local pieces = { { Glyph("PADLSHOULDER", 28), function() P.Click("tabPrev") end } }
+    local pieces = { { "PADLSHOULDER", function() P.Click("tabPrev") end } }
     for i, part in ipairs(parts) do pieces[#pieces + 1] = { part, function() P.TabClicked(i) end } end
-    pieces[#pieces + 1] = { Glyph("PADRSHOULDER", 28), function() P.Click("tabNext") end }
+    pieces[#pieces + 1] = { "PADRSHOULDER", function() P.Click("tabNext") end }
     local lineW = tabsLine:GetWidth()
     local total, widths
     -- (the names a size smaller while they'd overflow the line, in the
@@ -1208,7 +1208,8 @@ function P.Render(focusOnly)
             local b = TabPart(i)
             local file, _, flags = b.text:GetFont()
             if file then b.text:SetFont(file, size, flags) end
-            b.text:SetText(piece[1])
+            -- (the glyphs keep their size as the names shrink)
+            b.text:SetText((i == 1 or i == #pieces) and Glyph(piece[1], size) or piece[1])
             local w = b.text:GetStringWidth()
             if not IMF.Number(w) or w <= 0 then w = 60 end
             widths[i] = w + math.floor(size)
@@ -1240,7 +1241,7 @@ function P.Render(focusOnly)
     if showBudget and not (edit and edit.boxes == budgetBoxes) then
         budgetBoxes:Set(budget or 0)
         budgetBoxes:Dim(budget == nil)
-        budgetText:SetText(Glyph("PAD4", 22) .. " " .. (budget and words or "Any price"))
+        budgetText:SetText(Glyph("PAD4") .. " " .. (budget and words or "Any price"))
     elseif edit and edit.boxes == budgetBoxes then
         budgetBoxes:Dim(false)
         budgetText:SetText("Setting your limit")
@@ -1256,7 +1257,7 @@ function P.Render(focusOnly)
             end
             scored = " · Pawn: " .. label
         end
-        profileText:SetText(("%s For: %s%s"):format(Glyph("PADLSTICK", 22), (pr.label:gsub(" %(.*%)$", "")), scored))
+        profileText:SetText(("%s For: %s%s"):format(Glyph("PADLSTICK"), (pr.label:gsub(" %(.*%)$", "")), scored))
         DrawSpecs(pr)
         profileText:Show()
     else
@@ -2075,16 +2076,15 @@ local function MakeTab()
                 P.Open()
             end)
             tabButton:SetScript("OnShow", nil)
-            local label = "Signet " .. Glyph("PADBACK", 16)
-            tabButton:SetText(label)
+            tabButton:SetText("Signet")
             if not tabButton:GetFontString() then
                 -- (no template here: a label of our own)
                 local label = tabButton:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
                 label:SetPoint("CENTER", 0, 2)
                 tabButton:SetFontString(label)
-                tabButton:SetText("Signet " .. Glyph("PADBACK", 16))
             end
             local fs = tabButton:GetFontString()
+            tabButton:SetText("Signet " .. Glyph("PADBACK", fs or 10))
             local tw = fs and fs:GetStringWidth() or 50
             tabButton:SetWidth(math.max(90, (IMF.Number(tw) and tw or 50) + 40))
             if (tabButton:GetHeight() or 0) < 16 then tabButton:SetHeight(32) end

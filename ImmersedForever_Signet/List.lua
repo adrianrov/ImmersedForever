@@ -221,7 +221,7 @@ function T.Rows()
     local rows = {}
     if #sum.all == 0 then
         return { { kind = "note", dim = true, text = ("Nothing on it yet: %s in a Buy... window adds what you're looking at.")
-            :format(IMF.Glyphs.Markup("PAD4", 18)) },
+            :format(IMF.Glyphs.Markup("PAD4", 14)) },
             { kind = "note", dim = true, text = "On Crafting, open a recipe to add everything it's missing." } }
     end
     if #sum.buy > 0 then
@@ -338,7 +338,7 @@ end
 function T.Offer(o, c, qty)
     -- (gear with random stats: the list couldn't tell one from another)
     if not c.itemID or (c.key and (c.key.itemSuffix or 0) ~= 0) then return end
-    o.hint = IMF.Glyphs.Markup("PAD4", 18) .. " Add to your shopping list"
+    o.hint = IMF.Glyphs.Markup("PAD4", 12) .. " Add to your shopping list"
     o.keys = o.keys or {}
     o.keys.Y = function()
         if c.recipe then T.For(c.recipe.key, c.recipe.name, c.itemID, c.recipe.need, c.name)

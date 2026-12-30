@@ -239,7 +239,7 @@ function Q.Open()
     local ok, scale = pcall(UIParent.GetEffectiveScale, UIParent)
     if ok and IMF.Number(scale) and scale > 0 then frame:SetScale(scale) end
     local g = IMF.Glyphs and IMF.Glyphs.Markup or function(k) return k end
-    frame.legend:SetText(("%s Do it   %s Close"):format(g("PAD1", 18), g("PAD2", 18)))
+    frame.legend:SetText(("%s Do it   %s Close"):format(g("PAD1", 13), g("PAD2", 13)))
     Q.row = 1
     frame:Show()
     Render()

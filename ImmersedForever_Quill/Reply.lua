@@ -13,7 +13,7 @@ Q.Reply = R
 
 local MAX_ROWS = 10
 local ROW_H = 26
-local WIDTH = 340
+local WIDTH = 370
 local GOLD = { 1, 0.82, 0.45 }
 local LIT = { 0.55, 0.82, 1 }
 
@@ -146,7 +146,7 @@ end
 
 local state = { row = 1, chan = 1, phrases = {}, channels = {} }
 
-local function G(key) return IMF.Glyphs and IMF.Glyphs.Markup(key, 14) or key end
+local function G(key) return IMF.Glyphs and IMF.Glyphs.Markup(key, 12) or key end
 
 function R.Render()
     local list, chans = state.phrases, state.channels
