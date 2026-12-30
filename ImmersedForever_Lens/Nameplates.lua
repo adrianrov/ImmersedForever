@@ -19,7 +19,8 @@
 -- Built on Improved Forever's Immersion nameplates (MIT, markgravity).
 local IMF = ImmersedForever
 local Try, Flag, Secret = IMF.Try, IMF.Flag, IMF.Secret
-local Plate = IMF.UnitPlate
+-- (Plate.lua loads after this file: looked up when it's used)
+local Plate = setmetatable({}, { __index = function(_, k) return IMF.UnitPlate[k] end })
 
 local N = IMF.Module("Nameplates")
 
