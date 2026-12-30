@@ -3,7 +3,7 @@
 -- "wide" (the default) keeps it low, everything beside the diamond:
 --
 --   [ debuffs ...........]  [ buffs ............]
---                Name <portrait> Elite Beast   Targeting: YOU
+--                Name <portrait> Elite Beast   Target: YOU
 --   ============== <portrait> ==============          health, out from the middle
 --   ------------------ <portrait> ----------------          power, under it
 --   12.3K / 20K        62% (12) 540 / 1000   Aggro 100%
@@ -16,7 +16,7 @@
 --   ------------------    (12)  ----------------          power, under it
 --   12.3K / 20K                            62%
 --   Aggro 100%                       540 / 1000
---                  Name              Targeting: YOU   (rank's dragon by the diamond)
+--                  Name              Target: YOU   (rank's dragon by the diamond)
 --               Elite Beast
 --        [icon] ----- Fireball ----- 1.4               cast
 --
@@ -45,7 +45,11 @@ local RANK = {
     rareelite = { word = "Rare Elite", icon = "nameplates-icon-elite-silver", tint = { 0.8, 0.88, 1 } },
     rare = { word = "Rare", icon = "UI-HUD-UnitFrame-Target-PortraitOn-Boss-Rare-Star", tint = { 0.8, 0.88, 1 } },
 }
-local THREAT = { [1] = { "High threat", 1, 0.6, 0.1 }, [2] = { "Aggro", 1, 0.25, 0.1 }, [3] = { "Aggro", 1, 0.1, 0.1 } }
+-- (3 and 2: you have it, white words on a red chip; 1: close to it, words only)
+local THREAT = { [1] = { "High threat", 1, 0.6, 0.1, short = "Threat" },
+    [2] = { "Aggro", 1, 0.25, 0.1, chip = true }, [3] = { "Aggro", 1, 0.1, 0.1, chip = true } }
+local CHIP = { 0.7, 0.04, 0.04 }
+local Readable = IMF.UnitPlate.Readable
 local STEP = 0.1
 local CAST_HOLD = 0.6
 local LINGER = 0.3
@@ -85,7 +89,7 @@ local function Halves(height)
     return halves
 end
 local health = Halves(5)
-local power = Halves(2)
+local power = Halves(3)
 
 -- (a bar method on both halves; false when the game refused a value)
 local function Both(halves, method, ...)
@@ -177,10 +181,17 @@ local function Words(size, flags, justify)
 end
 local name = Words(16)
 local kind = Words(11)
-kind:SetTextColor(0.8, 0.8, 0.8)
+kind:SetTextColor(0.88, 0.88, 0.88)
 local tot = Words(11, nil, "RIGHT")
 local hpLeft, hpRight = Words(11, "OUTLINE", "LEFT"), Words(11, "OUTLINE", "RIGHT")
 local threat, ppRight = Words(10, "OUTLINE", "LEFT"), Words(10, "OUTLINE", "RIGHT")
+-- (the colour goes behind the word, not in it: white on red reads far better
+-- than red on dark)
+local chip = frame:CreateTexture(nil, "ARTWORK")
+chip:SetColorTexture(CHIP[1], CHIP[2], CHIP[3], 1)
+chip:SetPoint("TOPLEFT", threat, "TOPLEFT", -4, 1)
+chip:SetPoint("BOTTOMRIGHT", threat, "BOTTOMRIGHT", 4, -1)
+chip:Hide()
 -- (wide: a dot between the health numbers and the percent)
 local hpSep = Words(11, "OUTLINE", "CENTER")
 hpSep:SetText("\194\183")
@@ -276,15 +287,16 @@ local function Layout()
     -- fonts
     local file, outline = IMF.FontFile(s.font), s.outline or ""
     IMF.SetFont(name, file, s.nameSize, outline)
-    local small = math.max(9, s.nameSize - 5)
+    local small = math.max(11, s.nameSize - 4)
     IMF.SetFont(kind, file, small, outline)
     IMF.SetFont(tot, file, small, outline)
     -- (the numbers' size, as the player frame's: the power and threat a point smaller)
-    local hs = math.max(9, math.min(20, s.numberSize or 11))
-    local ps = hs - 1
+    local hs = math.max(9, math.min(20, s.numberSize or 13))
+    local ps = math.max(9, hs - 1)
     for _, fs in ipairs({ hpLeft, hpRight, hpSep }) do IMF.SetFont(fs, file, hs, "OUTLINE") end
     for _, fs in ipairs({ threat, ppRight }) do IMF.SetFont(fs, file, ps, "OUTLINE") end
-    for _, fs in ipairs({ cast.text, cast.time }) do IMF.SetFont(fs, file, 10, "OUTLINE") end
+    for _, fs in ipairs({ cast.text, cast.time }) do IMF.SetFont(fs, file, 12, "OUTLINE") end
+    IMF.SetFont(level, file, 12, "OUTLINE")
     -- the numbers at the line's ends, under it
     local under = -(lh / 2 + (s.showPower and 6 or 3))
     local inner = RADIUS + 10   -- (the words' edge beside the diamond)
@@ -418,6 +430,13 @@ local function ReactionColor(unit)
     return 1, 0.1, 0.1
 end
 
+-- the names' colour: white (the health line says friend or foe), or that
+-- colour, light enough to read
+function T.WordColor(choice, r, g, b)
+    if choice == "tint" then return Readable(r, g, b) end
+    return 1, 1, 1
+end
+
 local function Short(v)
     if not Number(v) then return v end
     if AbbreviateLargeNumbers then return AbbreviateLargeNumbers(v) end
@@ -452,7 +471,7 @@ local function Level(unit)
     local hard = Flag(function(u) return UnitCanAttack("player", u) end, unit)
     local diff = GetCreatureDifficultyColor or GetQuestDifficultyColor
     local c = hard and v > 0 and diff and diff(v)
-    if c then level:SetTextColor(c.r, c.g, c.b) else level:SetTextColor(GOLD[1], GOLD[2], GOLD[3]) end
+    if c then level:SetTextColor(Readable(c.r, c.g, c.b)) else level:SetTextColor(GOLD[1], GOLD[2], GOLD[3]) end
 end
 
 local function Rank(unit)
@@ -484,15 +503,15 @@ local function TargetOfTarget(unit)
     end
     tot.has = true
     if Flag(UnitIsUnit, unit .. "target", "player") then
-        tot:SetText("Targeting: YOU")
-        tot:SetTextColor(1, 0.3, 0.2)
+        tot:SetText("Target: YOU")
+        tot:SetTextColor(GOLD[1], GOLD[2], GOLD[3])
         return
     end
-    if not Try(tot.SetFormattedText, tot, "Targeting: %s", UnitName(unit .. "target")) then
+    if not Try(tot.SetFormattedText, tot, "Target: %s", UnitName(unit .. "target")) then
         tot:SetText("")
         tot.has = false
     end
-    tot:SetTextColor(ReactionColor(unit .. "target"))
+    tot:SetTextColor(T.WordColor(s.nameColor, ReactionColor(unit .. "target")))
 end
 
 -- the threat: words under the health numbers, and the diamond's rim
@@ -506,11 +525,13 @@ local function Threat(unit)
     local t = status and THREAT[status]
     if not t then
         threat:SetText("")
+        chip:Hide()
         return nil
     end
     local ok, _, _, pct = pcall(UnitDetailedThreatSituation, "player", unit)
-    if ok and Number(pct) then threat:SetFormattedText("%s %d%%", t[1], pct) else threat:SetText(t[1]) end
-    threat:SetTextColor(t[2], t[3], t[4])
+    if ok and Number(pct) then threat:SetFormattedText("%s %d%%", t.short or t[1], pct) else threat:SetText(t[1]) end
+    if t.chip then threat:SetTextColor(1, 1, 1) else threat:SetTextColor(Readable(t[2], t[3], t[4])) end
+    chip:SetShown(t.chip and true or false)
     return t
 end
 
@@ -533,7 +554,7 @@ local function Power(unit)
     for _, h in ipairs(power) do h.bar:SetStatusBarColor(c[1], c[2], c[3]) end
     if s.powerNumbers then
         Numbers(ppRight, value, max)
-        ppRight:SetTextColor(c[1], c[2], c[3])
+        ppRight:SetTextColor(Readable(c[1], c[2], c[3]))
     else
         ppRight:SetText("")
     end
@@ -653,7 +674,7 @@ local function Refresh()
     if not hasPower then ppRight:SetText("") end
     Try(name.SetText, name, IMF.DisplayName(unit, s.nameFormat))
     local r, g, b = ReactionColor(unit)
-    name:SetTextColor(r, g, b)
+    name:SetTextColor(T.WordColor(s.nameColor, r, g, b))
     for _, h in ipairs(health) do h.bar:SetStatusBarColor(r, g, b) end
     local value, max = UnitHealth(unit), UnitHealthMax(unit)
     if not (Both(health, "SetMinMaxValues", 0, max) and Both(health, "SetValue", value)) then
@@ -751,8 +772,22 @@ events:SetScript("OnEvent", function(_, event)
     end)
 end)
 
+-- Made easier to read after 1.24: a saved setting still at its old default
+-- moves up, once; anything set by hand stays
+local MOVED = { width = { 420, 460 }, nameSize = { 13, 16 }, numberSize = { 11, 13 }, lineHeight = { 5, 8 },
+    plateAlpha = { 0.6, 0.8 }, outline = { "", "OUTLINE" } }
+function T.Upgrade(s)
+    if s.readable then return end
+    for field, v in pairs(MOVED) do
+        if s[field] == v[1] then s[field] = v[2] end
+    end
+    s.readable = true
+end
+
 function T.Apply()
     local s = IMF.DB("target")
+    -- (here too: a profile saved before can be switched to at any time)
+    if _G.ImmersedForeverDB then T.Upgrade(s) end
     IMF.Place(frame, "target")
     frame.layoutKey = nil
     shownUnit = nil
