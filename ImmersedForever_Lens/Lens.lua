@@ -55,7 +55,7 @@ IMF.RegisterDefaults({
         lift = 0,
         backing = 0.8, palette = "standard",   -- "standard", "safe" (colour-blind)
         healthText = true, cast = true, signs = true, onYou = true,
-        debuffs = true, debuffsMineOnly = true, othersDebuffs = false,
+        debuffs = true, debuffsMineOnly = true, othersDebuffs = false, crowd = true, shields = true,
         classColors = true, nameColors = true,   -- (the game's: friends green...)
         prompt = true, promptWord = true,        -- (the interact button over what it's for)
         friendlyBars = false, apart = true,

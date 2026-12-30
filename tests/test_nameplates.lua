@@ -375,3 +375,39 @@ Case("arrows on who you'd hit next, only without a target", function(w)
     rawset(_G, "UnitExists", exists)
     if not ok then error(err, 0) end
 end)
+
+Case("a damage shield, hidden or not, and crowd control in a row of its own", function(w, s)
+    w.combat = true
+    local absorbs, row, show = rawget(_G, "UnitGetTotalAbsorbs"), IMF.AuraRow, IMF.AuraShow
+    local amount, filters, on = 40, {}, {}
+    rawset(_G, "UnitGetTotalAbsorbs", function() return amount end)
+    IMF.AuraRow = function(_, filter)
+        filters[#filters + 1] = filter
+        local f = CreateFrame("Frame")
+        rawset(f, "filter", filter)
+        return f
+    end
+    IMF.AuraShow = function(c, unit) if c then on[c.filter] = unit or false end end
+    local ok, err = pcall(function()
+        local p, value = w.Add(), nil
+        rawset(p.shield, "SetValue", function(_, v) value = v end)
+        w.Again()
+        T.eq(p.shield.on_, true, "the shield")
+        T.eq(value, 40, "its size")
+        amount = SECRET
+        w.Again()
+        T.ok(rawequal(value, SECRET), "a hidden one goes as it is")
+        T.eq(on["HARMFUL|CROWD_CONTROL"], "nameplate1", "crowd control, not your target either")
+        w.target = true
+        w.Again()
+        T.eq(on["HARMFUL|PLAYER|!CROWD_CONTROL"], "nameplate1", "not twice")
+        s.shields, s.crowd = false, false
+        w.Again()
+        T.eq(p.shield.on_, false, "shields off")
+        T.eq(on["HARMFUL|CROWD_CONTROL"], false, "crowd control off")
+        T.eq(on["HARMFUL|PLAYER"], "nameplate1", "all debuffs together again")
+    end)
+    IMF.AuraRow, IMF.AuraShow = row, show
+    rawset(_G, "UnitGetTotalAbsorbs", absorbs)
+    if not ok then error(err, 0) end
+end)

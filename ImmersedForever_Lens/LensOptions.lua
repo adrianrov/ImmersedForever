@@ -269,6 +269,8 @@ function IMF.Lens.Options(root, rootLayout)
     Checkbox(cat, "plates", "debuffs", "Debuffs on your target")
     Checkbox(cat, "plates", "othersDebuffs", "Debuffs on the others too")
     Checkbox(cat, "plates", "debuffsMineOnly", "Only my debuffs")
+    Checkbox(cat, "plates", "crowd", "Crowd control on enemies", "Stuns, fears, sheep... anyone's, beside the plate with the time left.")
+    Checkbox(cat, "plates", "shields", "Damage shields", "A pale strip over the health: how much a shield will take first.")
     Checkbox(cat, "plates", "friendlyBars", "Health bars on friends too")
     Slider(cat, "plates", "markSize", "Raid marker size", 12, 64, 2,
         "The game's star, skull... beside the name of whoever has a nameplate (about 40 yards). It stays this big as they get farther. The one over your own head can't be changed: see Party tags.")

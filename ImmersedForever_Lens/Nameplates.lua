@@ -40,6 +40,7 @@ local FADE_SPEED = 8
 local STEP = 0.1
 local CAST_HOLD = 0.6
 local DEBUFF_SIZE, DEBUFF_MAX = 26, 6
+local CROWD_SIZE, CROWD_MAX = 32, 2
 local ARROW = "Interface\\AddOns\\ImmersedForever_Lens\\Media\\Arrow"
 local ON_YOU = "Interface\\AddOns\\ImmersedForever_Lens\\Media\\OnYou"
 -- Bars dark enough for white words on them. "safe" keeps apart for red- and
@@ -139,6 +140,15 @@ local function Build()
     p.health:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -PAD, PAD)
     p.health:SetHeight(HEALTH_H)
     EndLine(p.health, "RIGHT")
+    -- (a shield that takes the damage first: a pale strip along the top of the
+    -- health, as long as the shield is against the whole of its health)
+    p.shield = Bar(p)
+    p.shield.track:Hide()
+    p.shield:SetStatusBarColor(0.55, 0.9, 1, 1)
+    p.shield:SetPoint("BOTTOMLEFT", p.health, "TOPLEFT", 0, 0)
+    p.shield:SetPoint("BOTTOMRIGHT", p.health, "TOPRIGHT", 0, 0)
+    p.shield:SetHeight(4)
+    p.shield:Hide()
     p.pct = IMF.Text(p.health, IMF.FONT_PLAIN, WORD_SIZE, "OUTLINE")
     p.pct:SetPoint("LEFT", p.health, "LEFT", 4, 0)
     p.level = IMF.Text(p.health, IMF.FONT_PLAIN, WORD_SIZE, "OUTLINE")
@@ -184,7 +194,7 @@ local function Build()
     cb:Hide()
     p.cast = cb
     p.alpha, p.goalAlpha, p.scale, p.goalScale, p.seen, p.size = 0, 1, 1, 1, 1, 1
-    p.on, p.signs = {}, false
+    p.on, p.signs, p.crowd, p.crowdAsked = {}, false, false, false
     return p
 end
 
@@ -336,6 +346,7 @@ local function Layout(p, full, target, on, width)
     p.titleBack:SetShown(on.title and true or false)
     p.elite:SetShown(on.elite and true or false)
     p.health:SetShown(full)
+    if not full then p.shield:Hide() end
     p.pct:SetShown(s.healthText and true or false)
     for _, t in ipairs(p.rim) do t:SetShown(full and target) end
     -- (your target's; smaller on who your next attack goes to when you have none)
@@ -350,15 +361,28 @@ local function Layout(p, full, target, on, width)
         p.debuffs:ClearAllPoints()
         p.debuffs:SetPoint("TOPLEFT", p, "TOPLEFT", 0, DEBUFF_SIZE + 5)
     end
+    -- (beside the plate, past the arrow and the "!")
+    if p.crowd then
+        p.crowd:ClearAllPoints()
+        p.crowd:SetPoint("TOPLEFT", p, "BOTTOMRIGHT", (target or on.next) and 28 or 16, CROWD_SIZE + 2)
+    end
 end
 
 ---------------------------------------------------------------------------
 -- Auras
 ---------------------------------------------------------------------------
-local function Auras(p, unit, wanted)
+local function Auras(p, unit, wanted, foe)
     local s = IMF.DB("plates")
+    -- What holds it (a stun, a fear, a sheep), anyone's, with the time left
+    local hold = unit and foe and s.crowd
+    if hold and not p.crowdAsked then
+        p.crowdAsked = true
+        p.crowd = IMF.AuraRow(p, "HARMFUL|CROWD_CONTROL", CROWD_SIZE, CROWD_MAX, nil, WORD_SIZE) or false
+        p.layoutKey = nil
+    end
+    IMF.AuraShow(p.crowd or nil, hold and unit or nil)
     local want = unit and wanted and s.debuffs
-    local filter = s.debuffsMineOnly and "HARMFUL|PLAYER" or "HARMFUL"
+    local filter = (s.debuffsMineOnly and "HARMFUL|PLAYER" or "HARMFUL") .. (s.crowd and "|!CROWD_CONTROL" or "")
     if want and (p.debuffs == nil or p.debuffFilter ~= filter) then
         if p.debuffs then IMF.AuraShow(p.debuffs, nil) end
         p.debuffs = IMF.AuraRow(p, filter, DEBUFF_SIZE, DEBUFF_MAX, nil, WORD_SIZE) or false
@@ -578,7 +602,7 @@ local function Refresh(p)
     on.elite = Elite(p, unit)
     on.level = Level(p, unit, full)
     on.signs = Signs(p, unit, full)
-    Auras(p, unit, full and CanAttack(unit) and (target or s.othersDebuffs))
+    Auras(p, unit, full and CanAttack(unit) and (target or s.othersDebuffs), full and CanAttack(unit))
     Try(p.name.SetText, p.name, IMF.DisplayName(unit, s.nameFormat))
     Layout(p, full, target, on, Fit(p, unit, full, on))
     p.name:SetTextColor(NameColor(unit))
@@ -592,6 +616,8 @@ local function Refresh(p)
             p.health:SetValue(0)
         end
         p.health:SetStatusBarColor(BarColor(unit))
+        p.shield:SetShown(s.shields and UnitGetTotalAbsorbs ~= nil and Try(p.shield.SetMinMaxValues, p.shield, 0, max)
+            and Try(function(u) p.shield:SetValue(UnitGetTotalAbsorbs(u)) end, unit) or false)
         if s.healthText then Percent(p, unit) end
         p.onYou:SetShown(s.onYou and OnYou(unit))
     end

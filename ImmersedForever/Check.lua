@@ -76,6 +76,7 @@ IMF.Needs("ImmersedForever_Lens", "Lens", {
     { "C_Map.GetPlayerMapPosition", "quest arrow, compass" },
     { "C_NamePlate.GetNamePlates", "nameplates" },
     { "C_NamePlate.GetNamePlateForUnit", "nameplates, your party tags" },
+    { "UnitGetTotalAbsorbs", "nameplates: damage shields" },
     { "SetUnitCursorTexture", "the interact prompt's icon" },
     { "UnitIsInInteractRange", "the interact prompt" },
     { "UnitIsInteractable", "the interact prompt" },
