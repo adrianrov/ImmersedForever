@@ -5,7 +5,9 @@
 --   A        open what a row leads to; fold a heading; on something to make,
 --            step into what else would do (or press right), A there picks it
 --   X        show the way        Y  what's missing to Signet; hide a spell
---   L2 / R2  a profession: leveling it / its recipes; else the next heading
+--   L2 / R2  a page's lists (a profession: leveling it, its recipes; your
+--            class: spells, weapons, pet); else the next heading
+--   left / right  your class's page: the next heading
 --   L3       options             View  the tooltip     B  back, close
 -- Out of a fight only: the pad's presses are lent to it while it's up.
 local IMF = ImmersedForever
@@ -20,6 +22,13 @@ A.options = nil        -- (L3's list is open: the focused line)
 A.message = nil
 
 A.view = "level"       -- (a profession's list: "level" or "recipes")
+A.classView = "spells" -- (your class's: "spells", "weapons" or "pet")
+local function View()
+    local want = A.page == "class" and A.classView or A.view
+    local list = G.Views(A.page)
+    for _, v in ipairs(list or {}) do if v[1] == want then return want end end
+    return list and list[1][1] or want
+end
 
 local W, H, ROW_H, PAD, FOOT, TITLE = 800, 560, 36, 12, 62, 26
 local HEADER, VIEWS = 48, 32         -- (whose page it is; a profession's two lists)
@@ -185,16 +194,17 @@ local function Legend()
         Add("PAD1", "Make this one")
     elseif not alt and e then
         if e.kind == "head" then Add("PAD1", e.folded and "Unfold" or "Fold")
+        elseif e.train then Add("PAD1", "Learn them all")
         elseif e.go then Add("PAD1", "Open")
         elseif #Alts() > 0 then
             local st = e.step
-            Add("PAD1", st and st.kind == "make" and "What else would do" or st and st.how == "vendor" and "Who sells it" or "Who teaches it")
+            Add("PAD1", st and st.kind == "make" and "What else would do" or st and st.how == "other" and "Where it's from" or st and st.how == "vendor" and "Who sells it" or "Who teaches it")
         end
     end
     if not alt and e and e.fold and e.kind == "row" then Add("PAD1", e.folded and "Every step" or "Fold the steps") end
     if PlaceOf(e) or not alt and e and e.quest then Add("PAD3", "Show the way") end
     if not alt and e and e.step and e.step.kind == "make" and IMF.Signet and IMF.Signet.List then Add("PAD4", "Missing to Signet") end
-    if e and e.hide then Add("PAD4", e.hidden and "Show it again" or "Hide this spell") end
+    if e and e.hide then Add("PAD4", e.hidden and "Show it again" or "Hide it") end
     local two = {}
     two[#two + 1] = Glyph("PADLSTICK") .. " Options"
     two[#two + 1] = Glyph("PADBACK") .. " Tooltip"
@@ -315,7 +325,7 @@ end
 -- as a bar; under it a profession's two lists
 local function DrawHeader()
     local r, g, b = Accent()
-    local d = G.Header(A.page)
+    local d = G.Header(A.page, View())
     if frame.portrait then
         local ok = SetPortraitToTexture and pcall(SetPortraitToTexture, frame.portrait, d.icon)
         if not ok then frame.portrait:SetTexture(d.icon) end
@@ -332,8 +342,21 @@ local function DrawHeader()
     end
     local list = G.Views(A.page)
     frame.views:SetShown(list ~= nil)
-    for i, v in ipairs(G.VIEWS) do
-        local on = A.view == v[1]
+    -- (as wide as they fit, L2 and R2 beside them)
+    local width = list and math.floor(math.min(170, (box.w - PAD * 2 - 64) / #list - 6)) or 0
+    for i, b in ipairs(views) do
+        b:SetShown(list ~= nil and list[i] ~= nil)
+        b:SetWidth(width)
+        b:SetPoint("TOPLEFT", PAD + 30 + (i - 1) * (width + 6), 0)
+    end
+    if list then
+        frame.views.next:ClearAllPoints()
+        frame.views.next:SetPoint("LEFT", views[#list], "RIGHT", 6, 0)
+    end
+    for i, v in ipairs(list or {}) do
+        local on = View() == v[1]
+        views[i].view = v[1]
+        views[i].text:SetText(v[2])
         views[i].bg:SetVertexColor(r, g, b, on and 0.28 or 0.06)
         views[i].line:SetShown(on)
         views[i].line:SetVertexColor(r, g, b, 1)
@@ -456,7 +479,7 @@ local function KeyOf(e) return e and e.key end
 -- (read afresh; the focus stays on the same row where it's still there)
 function A.Refresh()
     local was = KeyOf(A.Focused())
-    A.rows = G.Rows(A.page, A.view)
+    A.rows = G.Rows(A.page, View())
     local found
     for i, e in ipairs(A.rows) do if was and e.key == was then found = i break end end
     if found then A.focus = found end
@@ -473,12 +496,14 @@ function A.Redraw() if A.IsOpen() then A.Refresh() end end
 -- To a page: the focus on its first row that isn't a heading
 local function First()
     A.focus, A.first, A.alt = 1, 1, nil
-    A.rows = G.Rows(A.page, A.view)
+    A.rows = G.Rows(A.page, View())
     for i, e in ipairs(A.rows) do if e.kind == "row" then A.focus = i break end end
 end
 function A.Go(page, line, view)
     if line then G.SetLine(line) end
-    A.page, A.view = page, view or A.view
+    A.page = page
+    if page == "class" then A.classView = view or A.classView
+    elseif page == "professions" then A.view = view or A.view end
     S().page, S().view = page, A.view
     A.message = nil
     First()
@@ -537,6 +562,7 @@ function A.Press(name)
     if A.options then return Option(name) end
     local e, alt = A.Focused(), A.FocusedAlt()
     if name ~= "UP" and name ~= "DOWN" then A.message = nil end
+    if name ~= "A" then A.Train.asked = nil end
     if name == "B" then
         if A.alt then A.alt = nil else return A.Close() end
     elseif name == "UP" then Move(-1)
@@ -545,10 +571,18 @@ function A.Press(name)
     elseif name == "TABNEXT" then return Page(1)
     elseif name == "GROUPPREV" or name == "GROUPNEXT" then
         local dir = name == "GROUPNEXT" and 1 or -1
-        if G.Views(A.page) then
-            Sound("U_CHAT_SCROLL_BUTTON", 1115)
-            return A.Go(A.page, nil, dir > 0 and "recipes" or "level")
-        else Jump(dir) end
+        local list = G.Views(A.page)
+        if not list then Jump(dir)
+        else
+            for i, v in ipairs(list) do
+                if v[1] == View() then
+                    if not list[i + dir] then break end
+                    Sound("U_CHAT_SCROLL_BUTTON", 1115)
+                    return A.Go(A.page, nil, list[i + dir][1])
+                end
+            end
+        end
+    elseif A.page == "class" and (name == "LEFT" or name == "RIGHT") then Jump(name == "RIGHT" and 1 or -1)
     elseif name == "LEFT" then A.alt = nil
     elseif name == "RIGHT" then if #Alts() > 0 then A.alt = A.alt or 1 end
     elseif name == "A" and alt then
@@ -562,7 +596,10 @@ function A.Press(name)
             for i, r in ipairs(A.rows) do if r.step and r.step.kind == "make" and r.spell == alt.spell then A.focus = i break end end
         end
     elseif name == "A" and e then
-        if e.fold then
+        if e.train then
+            A.message = A.Train.Press()
+            Sound("IG_MAINMENU_OPTION_CHECKBOX_ON", 856)
+        elseif e.fold then
             G.folds[e.fold] = not e.folded
             Sound("U_CHAT_SCROLL_BUTTON", 1115)
             return A.Refresh()
@@ -684,10 +721,9 @@ local function Top()
     host:SetPoint("TOPLEFT", 0, -TITLE - HEADER)
     host:SetPoint("TOPRIGHT", 0, -TITLE - HEADER)
     host:SetHeight(VIEWS)
-    for i, v in ipairs(G.VIEWS) do
+    for i = 1, 3 do
         local b = CreateFrame("Button", nil, host)
         b:SetSize(170, 26)
-        b:SetPoint("TOPLEFT", PAD + 30 + (i - 1) * 176, 0)
         b.bg = b:CreateTexture(nil, "BACKGROUND")
         b.bg:SetAllPoints()
         b.bg:SetTexture(IMF.WHITE)
@@ -698,14 +734,12 @@ local function Top()
         b.line:SetPoint("BOTTOMRIGHT")
         b.text = IMF.Text(b, IMF.FONT_PLAIN, 14)
         b.text:SetPoint("CENTER")
-        b.text:SetText(v[2])
-        b:SetScript("OnClick", function() if not A.options then A.Go(A.page, nil, v[1]) end end)
+        b:SetScript("OnClick", function(self) if not A.options and self.view then A.Go(A.page, nil, self.view) end end)
         views[i] = b
     end
     host.prev = IMF.Text(host, IMF.FONT_PLAIN, 14)
     host.prev:SetPoint("RIGHT", views[1], "LEFT", -6, 0)
     host.next = IMF.Text(host, IMF.FONT_PLAIN, 14)
-    host.next:SetPoint("LEFT", views[#views], "RIGHT", 6, 0)
     frame.views = host
     frame.more = IMF.Text(frame, IMF.FONT_PLAIN, 12)
     frame.more:SetPoint("TOPRIGHT", -PAD - 4, -TITLE - 32)

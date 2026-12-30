@@ -23,23 +23,28 @@ for k, v in pairs(ns) do if type(v) == "table" and v.WARRIOR then QS = v end end
 local function list(t) return "{" .. table.concat(t, ",") .. "}" end
 local function sorted(t) local k = {} for x in pairs(t) do k[#k+1] = x end table.sort(k) return k end
 local o, nspell = {}, 0
+-- a trained spell as a row
+local function spellRow(lv, s)
+  local x = { lv, s.id, s.cost or 0 }
+  if s.requiredIds then x[#x+1] = "req=" .. list(s.requiredIds) end
+  if s.requiredTalentId then x[#x+1] = "talent=" .. s.requiredTalentId end
+  if s.race or s.races then x[#x+1] = "races=" .. list(s.races or { s.race }) end
+  if s.faction then x[#x+1] = ("side=%q"):format(s.faction) end
+  if s.skills then local k = {} for _, q in ipairs(s.skills) do k[#k+1] = "{"..q.skill..","..q.level.."}" end x[#x+1] = "skills=" .. list(k) end
+  return "{" .. table.concat(x, ",") .. "},"
+end
 for _, c in ipairs(sorted(classes)) do
   local cl = classes[c]
+  local pet = {}
   o[#o+1] = "S." .. c .. " = {"
   for _, lv in ipairs(sorted(cl.spellsByLevel)) do
     for _, s in ipairs(cl.spellsByLevel[lv]) do
-      if not (cl.petAbilityIds and cl.petAbilityIds[s.id]) then
-        local x = { lv, s.id, s.cost or 0 }
-        if s.requiredIds then x[#x+1] = "req=" .. list(s.requiredIds) end
-        if s.requiredTalentId then x[#x+1] = "talent=" .. s.requiredTalentId end
-        if s.race or s.races then x[#x+1] = "races=" .. list(s.races or { s.race }) end
-        if s.faction then x[#x+1] = ("side=%q"):format(s.faction) end
-        if s.skills then local k = {} for _, q in ipairs(s.skills) do k[#k+1] = "{"..q.skill..","..q.level.."}" end x[#x+1] = "skills=" .. list(k) end
-        o[#o+1] = "{" .. table.concat(x, ",") .. "},"; nspell = nspell + 1
-      end
+      if cl.petAbilityIds and cl.petAbilityIds[s.id] then pet[#pet+1] = spellRow(lv, s)
+      else o[#o+1] = spellRow(lv, s); nspell = nspell + 1 end
     end
   end
   o[#o+1] = "}"
+  if #pet > 0 then o[#o+1] = "S.pet." .. c .. " = {\n" .. table.concat(pet, "\n") .. "\n}" end
   if cl.overriddenGroups then
     local g = {} for _, x in ipairs(cl.overriddenGroups) do g[#g+1] = list(x) end
     o[#o+1] = "S.over." .. c .. " = " .. list(g)
@@ -52,14 +57,58 @@ for _, c in ipairs(sorted(classes)) do
     o[#o+1] = "}"
   end
 end
+-- weapon skills and who teaches them; a warlock's grimoires
+local wns = { L = L, locale = "enUS", gameVersion = "era", isForever = function() return true end }
+run(WT.."/Classes/WeaponSkills.lua", wns)
+run(WT.."/Classes/Camelot/WeaponSkills.lua", wns)
+run(WT.."/Classes/Camelot/TrainerFactions.lua", wns)
+local masters, masterAt = {}, {}
+o[#o+1] = "S.weapons = {"
+for _, id in ipairs(wns.WeaponSkillDisplayOrder) do
+  local w, at, cl = wns.WeaponSkills[id], {}, {}
+  for _, side in ipairs{ "Alliance", "Horde" } do
+    table.sort(w.trainers[side], function(a, b) return a.npc < b.npc end)
+    for _, t in ipairs(w.trainers[side]) do
+      if not masterAt[t.npc] then
+        masters[#masters+1] = ("{%q,%q,%d,%s,%s,%d},"):format(t.name, side:sub(1, 1), wns.zoneUiMapIds[t.zone], t.x, t.y, wns.TrainerFactions.npcs[t.npc])
+        masterAt[t.npc] = #masters
+      end
+      at[#at+1] = masterAt[t.npc]
+    end
+  end
+  for c, on in pairs(w.classes) do if on then cl[#cl+1] = c .. "=true" end end
+  table.sort(cl)
+  o[#o+1] = ("{%d,%d,%d,%s,%s},"):format(w.level or 1, id, w.cost or 1000, list(cl), list(at))
+end
+o[#o+1] = "}\nS.masters = {\n" .. table.concat(masters, "\n") .. "\n}"
+o[#o+1] = "S.tomes = {"
+run(WT.."/Classes/Camelot/WarlockTomes.lua", ns)
+local tomes = classes.WARLOCK
+for _, lv in ipairs(sorted(tomes.tomesByLevel)) do
+  local seen = {}
+  for _, t in ipairs(tomes.tomesByLevel[lv]) do
+    if not seen[t.itemId] then
+      -- (a succubus and an incubus share theirs)
+      o[#o+1] = ("{%d,%d,%d,%d,%q},"):format(lv, tomes.tomeTaughtSpells[t.itemId], t.cost, t.itemId, t.family)
+      seen[t.itemId] = true
+    end
+  end
+end
+o[#o+1] = "}"
+o[#o+1] = "-- (the cities whose trainers teach a class: 10% off from Honored)"
+for _, c in ipairs(sorted(classes)) do
+  local by = wns.TrainerFactions.roles[c]
+  local function cities(t) local k = {} for _, id in ipairs(t or {}) do if wns.TrainerFactions.factions[id].city then k[#k+1] = id end end return list(k) end
+  o[#o+1] = ("S.cities.%s = {A=%s,H=%s}"):format(c, cities(by.Alliance), cities(by.Horde))
+end
 local HEAD = [[
 -- %s
 -- Made from What's Training?'s data for this game (fusionpit and
 -- contributors, MIT; see LICENSE)%s. Not edited by hand.
 ]]
 local f = io.open(OUT.."/ClassSpells.lua","w")
-f:write(HEAD:format("What each class trains: { level, spell, cost in copper, req = spells needed first,\n-- talent = the talent it needs, skills = { { skill line, rank } }, races, side }; quest: { level, spell, area, races, quests =\n-- the ones that teach it, any of them }, learned from a quest; over: spells whose earlier ones go when a later one is learned", ""))
-f:write("local S = { over = {}, quest = {} }\nImmersedForever.Handbook.Spells = S\n", table.concat(o,"\n"), "\n"); f:close()
+f:write(HEAD:format("What each class trains: { level, spell, cost in copper, req = spells needed first,\n-- talent = the talent it needs, skills = { { skill line, rank } }, races, side }; quest: { level, spell, area, races, quests =\n-- the ones that teach it, any of them }, learned from a quest; over: spells whose earlier ones go when a later one is learned;\n-- pet: what a hunter's pet trainer teaches; weapons: { level, spell, cost, classes, masters }; masters: { name, side, map, x, y,\n-- faction }; tomes: a warlock's grimoires, { level, spell, cost, item, demon }; cities: factions", ""))
+f:write("local S = { over = {}, quest = {}, pet = {}, cities = {} }\nImmersedForever.Handbook.Spells = S\n", table.concat(o,"\n"), "\n"); f:close()
 -- colours
 local col = {}
 for line in io.lines(SLA) do
@@ -140,6 +189,57 @@ for _, line in ipairs(sorted(rn.Recipes)) do
   r[#r+1] = ("R[%d] = {\n%s\n}"):format(line, table.concat(rows,"\n"))
   r[#r+1] = ("K[%d] = {\n%s\n}"):format(line, table.concat(ranks,"\n"))
 end
+-- where a recipe that's neither taught nor sold comes from
+local from, fromAt, src, nfrom = {}, {}, {}, 0
+local function place(s)
+  for _, p in ipairs(s.places or {}) do
+    local x, y
+    if p.pins then x, y = p.pins[1], p.pins[2]
+    elseif p.areaWaypoints then x, y = p.areaWaypoints[1] * 100, p.areaWaypoints[2] * 100 end
+    if p.map and x then return ("%d,%.1f,%.1f"):format(p.map, x, y) end
+  end
+end
+local function source(i, instance)
+  local key = i .. ":" .. (instance or 0)
+  if not fromAt[key] then
+    local s = D.sources[i]
+    local at = place(s)
+    from[#from+1] = ("{%q,%s,%d%s},"):format(s.name, s.side == "Alliance" and '"A"' or s.side == "Horde" and '"H"' or "0", instance or 0, at and "," .. at or "")
+    fromAt[key] = #from
+  end
+  return fromAt[key]
+end
+for _, sp in ipairs(sorted(D.recipes)) do
+  local x, e = D.recipes[sp], {}
+  local by = {}
+  for _, d in ipairs(x.drops or {}) do
+    if d.sources then
+      local kind = d.method == "pickpocket" and "pick" or d.category == "object" and "chest" or d.category == "container" and "inside" or "drop"
+      by[kind] = by[kind] or {}
+      for _, i in ipairs(d.sources) do if #by[kind] < 8 then by[kind][#by[kind]+1] = source(i, d.instance) end end
+    elseif d.method == "fishing" then by.fish = by.fish or {}; by.fish[#by.fish+1] = d.area
+    elseif d.category == "zone" then by.zone = by.zone or {}; by.zone[#by.zone+1] = d.area
+    elseif d.category == "world" and d.levels then by.world = by.world or d.levels end
+  end
+  local wo = x.acquisition and x.acquisition.world_object
+  if wo then by.chest = by.chest or {}; for _, w in ipairs(wo) do by.chest[#by.chest+1] = source(w.source, w.instance) end end
+  for _, k in ipairs(sorted(by)) do e[#e+1] = k .. "=" .. list(by[k]) end
+  local q = {}
+  for _, one in ipairs(x.quests or {}) do
+    for _, alt in ipairs(one.alternatives or {}) do
+      local sides = alt.sides or {}
+      local start = alt.starts and alt.starts[1]
+      q[#q+1] = ("{%d,%q,%d,%s,%d}"):format(alt.id, one.name or "", one.level or 0,
+        #sides == 1 and ("%q"):format(sides[1]:sub(1, 1)) or "0", start and source(start) or 0)
+    end
+  end
+  if #q > 0 then e[#e+1] = "quests=" .. list(q) end
+  if #e > 0 then src[#src+1] = ("[%d]={%s},"):format(sp, table.concat(e, ",")); nfrom = nfrom + 1 end
+end
+f = io.open(OUT.."/Sources.lua","w")
+f:write(HEAD:format("Where the recipes nobody teaches or sells come from: [spell] = { quests = { { quest, name, level,\n-- side, who starts it } }, drop / pick (pickpocketed) / chest / inside (something you open) =\n-- people and things in A.From, zone / fish = areas where anything drops it or it's fished, world =\n-- { from, to }, the levels of enemies anywhere }. From: { name, side, dungeon (0: none), map, x, y }", ""))
+f:write("local A = ImmersedForever.Handbook\nA.Sources = {\n", table.concat(src,"\n"), "\n}\nA.From = {\n", table.concat(from,"\n"), "\n}\n"); f:close()
+print("sources for", nfrom, "recipes, places", #from)
 local ar = {} for _, a in ipairs(sorted(areas)) do ar[#ar+1] = ("[%d]=%d"):format(a, areas[a]) end
 f = io.open(OUT.."/Recipes.lua","w")
 f:write(HEAD:format("Recipes by skill line: [spell] = { skill to learn it, turns yellow, turns grey, cost in\n-- copper, how it's learned (t trainer, v vendor, q quest, d drop, f fishing, a with the\n-- profession, o other), trainers, vendors (each a set in P.sets), slow = has a long cooldown,\n-- level = the level it asks, spec = the specialization it asks (its spell), rep = a standing one of\n-- these asks, as faction, standing };\n-- ranks: { cap, name, spell, skill, cost, level, trainers, vendors, book };\n-- npcs: { name, side, then map, x, y for each place }; areas: area -> map",

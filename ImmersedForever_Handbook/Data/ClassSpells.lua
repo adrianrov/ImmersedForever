@@ -1,9 +1,11 @@
 -- What each class trains: { level, spell, cost in copper, req = spells needed first,
 -- talent = the talent it needs, skills = { { skill line, rank } }, races, side }; quest: { level, spell, area, races, quests =
--- the ones that teach it, any of them }, learned from a quest; over: spells whose earlier ones go when a later one is learned
+-- the ones that teach it, any of them }, learned from a quest; over: spells whose earlier ones go when a later one is learned;
+-- pet: what a hunter's pet trainer teaches; weapons: { level, spell, cost, classes, masters }; masters: { name, side, map, x, y,
+-- faction }; tomes: a warlock's grimoires, { level, spell, cost, item, demon }; cities: factions
 -- Made from What's Training?'s data for this game (fusionpit and
 -- contributors, MIT; see LICENSE). Not edited by hand.
-local S = { over = {}, quest = {} }
+local S = { over = {}, quest = {}, pet = {}, cities = {} }
 ImmersedForever.Handbook.Spells = S
 S.DRUID = {
 {1,1126,10},
@@ -332,6 +334,53 @@ S.HUNTER = {
 {60,1293527,42000,req={1293526},talent=1293241},
 {60,20906,42000,req={20905},talent=1299346},
 {60,14268,42000,req={14267}},
+}
+S.pet.HUNTER = {
+{10,4187,10},
+{10,24545,10},
+{12,4188,120,req={4187}},
+{12,24549,120,req={24545}},
+{18,4189,400,req={4188}},
+{18,24550,400,req={24549}},
+{20,24493,440},
+{20,23992,440},
+{20,24446,440},
+{20,14917,440},
+{20,24492,440},
+{20,24488,440},
+{24,4190,1400,req={4189}},
+{24,24551,1400,req={24550}},
+{30,24497,1600,req={24493}},
+{30,24439,1600,req={23992}},
+{30,24447,1600,req={24446}},
+{30,4191,1600,req={4190}},
+{30,14918,1600,req={14917}},
+{30,24552,1600,req={24551}},
+{30,24502,1600,req={24492}},
+{30,24505,1600,req={24488}},
+{36,4192,2800,req={4191}},
+{36,24553,2800,req={24552}},
+{40,24500,3600,req={24497}},
+{40,24444,3600,req={24439}},
+{40,24448,3600,req={24447}},
+{40,14919,3600,req={14918}},
+{40,24503,3600,req={24502}},
+{40,24506,3600,req={24505}},
+{42,4193,4800,req={4192}},
+{42,24554,4800,req={24553}},
+{48,4194,6400,req={4193}},
+{48,24555,6400,req={24554}},
+{50,24501,7200,req={24500}},
+{50,24445,7200,req={24444}},
+{50,24449,7200,req={24448}},
+{50,14920,7200,req={14919}},
+{50,24504,7200,req={24503}},
+{50,24507,7200,req={24506}},
+{54,5041,8400,req={4194}},
+{54,24629,8400,req={24555}},
+{60,5042,10000,req={5041}},
+{60,14921,10000,req={14920}},
+{60,24630,10000,req={24629}},
 }
 S.quest.HUNTER = {
 {10,883,14,races={2,8},quests={6081}},
@@ -1520,3 +1569,100 @@ S.quest.WARRIOR = {
 {10,7386,16593,races={95,96},quests={94003}},
 {30,20252,17,races={1,2,3,4,5,6,7,8,95,96},quests={1719}},
 }
+S.weapons = {
+{1,196,1000,{HUNTER=true,PALADIN=true,ROGUE=true,SHAMAN=true,WARRIOR=true},{1,2,3}},
+{1,197,1000,{HUNTER=true,PALADIN=true,SHAMAN=true,WARRIOR=true},{1,2,3}},
+{1,198,1000,{DRUID=true,PALADIN=true,PRIEST=true,ROGUE=true,SHAMAN=true,WARRIOR=true},{1,4}},
+{1,199,1000,{DRUID=true,PALADIN=true,SHAMAN=true,WARRIOR=true},{1,4}},
+{1,201,1000,{HUNTER=true,MAGE=true,PALADIN=true,ROGUE=true,WARLOCK=true,WARRIOR=true},{5,6}},
+{1,202,1000,{HUNTER=true,PALADIN=true,WARRIOR=true},{5,6}},
+{1,1180,1000,{DRUID=true,HUNTER=true,MAGE=true,PRIEST=true,ROGUE=true,SHAMAN=true,WARLOCK=true,WARRIOR=true},{7,5,8,3,6}},
+{1,15590,1000,{DRUID=true,HUNTER=true,ROGUE=true,SHAMAN=true,WARRIOR=true},{1,7,3}},
+{1,227,1000,{DRUID=true,HUNTER=true,MAGE=true,PRIEST=true,SHAMAN=true,WARLOCK=true,WARRIOR=true},{7,5,2,3,4}},
+{20,200,10000,{DRUID=true,HUNTER=true,PALADIN=true,WARRIOR=true},{5,6}},
+{1,264,1000,{HUNTER=true,ROGUE=true,WARRIOR=true},{7,2,3}},
+{1,266,1000,{HUNTER=true,ROGUE=true,WARRIOR=true},{1,4}},
+{1,5011,1000,{HUNTER=true,ROGUE=true,WARRIOR=true},{5,8,6}},
+{1,2567,1000,{HUNTER=true,ROGUE=true,WARRIOR=true},{7,8,2,3}},
+}
+S.masters = {
+{"Buliwyf Stonehand","A",1455,61.2,89.5,47},
+{"Hanashi","H",1454,81.5,19.6,530},
+{"Sayoc","H",1454,81.7,19.6,76},
+{"Ansekhwa","H",1456,40,63.1,81},
+{"Woo Ping","A",1453,63.9,69.1,72},
+{"Archibald","H",1458,57.3,32.8,68},
+{"Ilyenia Moonfire","A",1457,57.7,46,69},
+{"Bixi Wobblebonk","A",1455,62.2,89.6,47},
+}
+S.tomes = {
+{4,6307,100,16321,"Imp"},
+{8,7799,100,16302,"Imp"},
+{12,4511,600,16331,"Imp"},
+{14,7804,900,16322,"Imp"},
+{14,2947,900,16326,"Imp"},
+{16,7812,1200,16351,"Voidwalker"},
+{18,7800,1500,16316,"Imp"},
+{18,17767,1500,16357,"Voidwalker"},
+{20,7809,2000,16346,"Voidwalker"},
+{22,6360,2500,16375,"Succubus"},
+{24,8316,3000,16327,"Imp"},
+{24,19438,3000,16352,"Voidwalker"},
+{24,17735,3000,16363,"Voidwalker"},
+{26,7805,4000,16323,"Imp"},
+{26,17850,4000,16358,"Voidwalker"},
+{26,6358,4000,16379,"Succubus"},
+{28,7801,5000,16317,"Imp"},
+{28,7815,5000,16368,"Succubus"},
+{30,7810,6000,16347,"Voidwalker"},
+{32,19440,7000,16353,"Voidwalker"},
+{32,7870,7000,16380,"Succubus"},
+{32,19478,7000,16384,"Felhunter"},
+{34,8317,8000,16328,"Imp"},
+{34,17851,8000,16359,"Voidwalker"},
+{34,7813,8000,16376,"Succubus"},
+{36,17750,9000,16364,"Voidwalker"},
+{36,7816,9000,16371,"Succubus"},
+{36,19244,9000,16388,"Felhunter"},
+{38,7802,10000,16318,"Imp"},
+{38,11766,10000,16324,"Imp"},
+{38,19731,10000,16381,"Felhunter"},
+{40,7811,11000,16348,"Voidwalker"},
+{40,19441,11000,16354,"Voidwalker"},
+{40,19655,11000,16385,"Felhunter"},
+{42,17852,11000,16360,"Voidwalker"},
+{42,19480,11000,16390,"Felhunter"},
+{44,11770,12000,16329,"Imp"},
+{44,11778,12000,16372,"Succubus"},
+{46,11784,13000,16377,"Succubus"},
+{46,19734,13000,16382,"Felhunter"},
+{48,11762,14000,16319,"Imp"},
+{48,19442,14000,16355,"Voidwalker"},
+{48,17751,14000,16365,"Voidwalker"},
+{48,19656,14000,16386,"Felhunter"},
+{50,11767,15000,16325,"Imp"},
+{50,11774,15000,16349,"Voidwalker"},
+{50,17853,15000,16361,"Voidwalker"},
+{52,11779,18000,16373,"Succubus"},
+{52,19647,18000,16389,"Felhunter"},
+{54,11771,20000,16330,"Imp"},
+{54,19736,20000,16383,"Felhunter"},
+{56,19443,22000,16356,"Voidwalker"},
+{56,19660,22000,16387,"Felhunter"},
+{58,11763,24000,16320,"Imp"},
+{58,17854,24000,16362,"Voidwalker"},
+{58,11785,24000,16378,"Succubus"},
+{60,11775,26000,16350,"Voidwalker"},
+{60,17752,26000,16366,"Voidwalker"},
+{60,11780,26000,16374,"Succubus"},
+}
+-- (the cities whose trainers teach a class: 10% off from Honored)
+S.cities.DRUID = {A={69,72},H={81}}
+S.cities.HUNTER = {A={47,69,72},H={76,81,530}}
+S.cities.MAGE = {A={47,54,69,72},H={68,76,530}}
+S.cities.PALADIN = {A={47,72},H={68}}
+S.cities.PRIEST = {A={47,54,69,72},H={68,76,530}}
+S.cities.ROGUE = {A={47,54,69,72},H={68,76,81,530}}
+S.cities.SHAMAN = {A={47},H={76,81}}
+S.cities.WARLOCK = {A={47,54,72},H={68,76}}
+S.cities.WARRIOR = {A={47,54,69,72},H={68,76,81}}

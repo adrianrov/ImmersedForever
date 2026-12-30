@@ -186,6 +186,8 @@ IMF.Needs("ImmersedForever_Handbook", "Handbook", {
     { "C_Reputation.GetFactionDataByID", "recipes that ask for a standing", opt = true },
     { "event:TRAINER_SHOW", "L3 at a trainer" },
     { "IsResting", "the arrow to the trainer in town", opt = true },
+    { "BuyTrainerService", "learning everything at a trainer at once", opt = true },
+    { "C_SpellBook.IsSpellInSpellBook", "what your pet or demon knows", opt = true },
 })
 
 IMF.Needs("ImmersedForever_Sextant", "Sextant", {

@@ -33,7 +33,7 @@ globals = {
 -- What they read: the game's API and other addons'. A name the game doesn't
 -- have is a typo; add one here only once it's checked against the client.
 read_globals = {
-    "C_SkillInfo", "GetNumTrainerServices", "GetTrainerServiceInfo", "IsTradeskillTrainer", "UiMapPoint", "SetPortraitToTexture",
+    "C_SkillInfo", "GetTrainerServiceStepIndex", "GetTrainerServiceCost", "BuyTrainerService", "C_Trainer", "GetRealZoneText", "GetNumTrainerServices", "GetTrainerServiceInfo", "IsTradeskillTrainer", "UiMapPoint", "SetPortraitToTexture",
     table = { fields = { "unpack", "wipe" } },
     "UnitIsPVP", "UnitIsPVPFreeForAll", "UnitPlayerControlled", "GetActionInfo", "C_SpellBook", "C_Secrets", "UnitInVehicle",
     "GetPetActionInfo", "GetPetActionSlotUsable", "GetPetActionCooldown", "SecureHandlerSetFrameRef",

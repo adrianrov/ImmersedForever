@@ -2,7 +2,8 @@
 -- professions window and spellbook, or a window of its own. Its tabs, down
 -- the right side (L1 / R1):
 --   What to do now    spells and recipes ready to learn, what to make next
---   your class        every spell your class trains, by level, with its cost
+--   your class        every spell your class trains, by level, with its cost;
+--                     the weapon skills; what your pet or demons learn
 --   each profession   the way to level it (what to make, about how many,
 --                     what it needs, what else would do, where to learn it)
 --                     and every recipe you could learn (L2 / R2 between them)
@@ -11,6 +12,8 @@
 -- Signet's shopping list.
 --   Handbook.lua   what the character has: professions, known spells, items
 --   Spells.lua    the class's spells        Places.lua  trainers, the way
+--   Weapons.lua   weapon skills, pets       Origin.lua  where recipes drop
+--   Train.lua     learn it all at a trainer
 --   Route.lua     what to make to level     Pages.lua   the pages' rows
 --   Step.lua      the next step, for Lens's sidebar
 --   Window.lua    the window                Ways.lua    opening it, its tab in the game's windows
