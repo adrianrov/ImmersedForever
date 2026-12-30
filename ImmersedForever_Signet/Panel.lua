@@ -26,8 +26,9 @@
 -- tab.Typing() (its text box has the keyboard), tab.DrawChips(shown) (a
 -- line of its own in the chips: Buy's search box).
 -- A row: { kind = "header" | "item" | "note", text, sub, right, subRight,
--- icon, color, top, deal, link, hold (can be held), dim, toggle (it folds:
--- a plus when row.more, else a minus), depth (an option in a tree, from 0) }
+-- icon, color, top, deal, market (Trends.Of's answer: its tag), link, hold
+-- (can be held), dim, toggle (it folds: a plus when row.more, else a minus),
+-- depth (an option in a tree, from 0) }
 local IMF = ImmersedForever
 local SG = IMF.Signet
 local P = {}
@@ -753,10 +754,8 @@ local function Row(i)
         pill:SetHeight(20)
         local border = Capsule(pill, "BACKGROUND", 0, 0)
         border.Size(20)
-        border.Color(color[1], color[2], color[3], 0.95)
         local fill = Capsule(pill, "BACKGROUND", 1, 1)
         fill.Size(20)
-        fill.Color(color[1] * 0.22, color[2] * 0.22, color[3] * 0.22, 1)
         pill.icon = pill:CreateTexture(nil, "ARTWORK")
         pill.icon:SetTexture(icon)
         if iconColor then pill.icon:SetVertexColor(iconColor[1], iconColor[2], iconColor[3]) end
@@ -764,12 +763,20 @@ local function Row(i)
         pill.icon:SetPoint("LEFT", 6, 0)
         pill.text = Text(pill, 12)
         pill.text:SetPoint("LEFT", pill.icon, "RIGHT", 4, 0)
-        pill.text:SetTextColor(color[1] * 0.5 + 0.5, color[2] * 0.5 + 0.5, color[3] * 0.5 + 0.5)
+        function pill.Color(c)
+            border.Color(c[1], c[2], c[3], 0.95)
+            fill.Color(c[1] * 0.22, c[2] * 0.22, c[3] * 0.22, 1)
+            pill.text:SetTextColor(c[1] * 0.5 + 0.5, c[2] * 0.5 + 0.5, c[3] * 0.5 + 0.5)
+        end
+        if color then pill.Color(color) end
         pill:Hide()
         return pill
     end
     r.topPill = Pill(GOLD, IMF.DIAMOND, GOLD)
     r.dealPill = Pill(GREEN, "Interface\\MoneyFrame\\UI-GoldIcon")
+    -- (what the item is doing on the market: Trends.lua's tags, each with its
+    -- own sign and colour, set as the row is drawn)
+    r.marketPill = Pill(nil, IMF.TAGS)
     r.toggle = r:CreateTexture(nil, "ARTWORK")
     r.toggle:SetSize(16, 16)
     r.toggle:SetPoint("LEFT", 8, 0)
@@ -804,16 +811,24 @@ local function Row(i)
 end
 
 -- (the picks: a diamond for the Top pick, a coin for the Best deal; with
--- words where there's room, both fitting in the same space)
+-- words where there's room, both fitting in the same space; row.market: the
+-- market's tag) -> whether there's any, how wide they are
 local function Badges(r, row, words)
     local x = 0
-    for _, k in ipairs({ { "top", r.topPill, "Top pick" }, { "deal", r.dealPill, "Best deal" } }) do
+    local market = row.market and row.market.tag and row.market
+    if market then
+        r.marketPill.Color(market.color)
+        r.marketPill.icon:SetVertexColor(market.color[1], market.color[2], market.color[3])
+        r.marketPill.icon:SetTexCoord((market.sign - 1) / 8, market.sign / 8, 0, 1)
+    end
+    for _, k in ipairs({ { row.top, r.topPill, "Top pick" }, { row.deal, r.dealPill, "Best deal" },
+        { market, r.marketPill, market and market.tag } }) do
         local pill = k[2]
-        if row[k[1]] then
+        if k[1] then
             pill:ClearAllPoints()
             pill:SetPoint("LEFT", r.badges, "LEFT", x, 0)
             pill.text:SetText(words and k[3] or "")
-            local w = words and (pill.text:GetStringWidth() or 50) + 34 or 24
+            local w = words and (pill.text:GetStringWidth() or 50) + 30 or 24
             if not IMF.Number(w) then w = 80 end
             pill:SetWidth(w)
             pill:Show()
@@ -822,7 +837,7 @@ local function Badges(r, row, words)
             pill:Hide()
         end
     end
-    return (row.top or row.deal) and true or false
+    return x > 0, math.max(1, x - 4)
 end
 
 local function Cell(owner, key, size)
@@ -1370,7 +1385,7 @@ function P.Render(focusOnly)
                 r.subRight:SetText("")
                 local badged = false
                 for _, col in ipairs(layout.cols) do
-                    if col.key == "pick" then
+                    if col.key == "pick" or (col.key == "market" and row.market and row.market.tag) then
                         r.badges:SetPoint("RIGHT", r, "RIGHT", -col.x, 0)
                         r.badges:SetSize(col.width, 20)
                         badged = Badges(r, row, not layout.narrow)
@@ -1438,8 +1453,10 @@ function P.Render(focusOnly)
                     r.name:SetPoint("RIGHT", r.right, "LEFT", -6, 0)
                     r.right:SetText(row.right or "")
                     r.badges:SetPoint("BOTTOMLEFT", r.icon, "BOTTOMRIGHT", 8, -2)
-                    r.badges:SetSize(220, 20)
-                    local badged = Badges(r, row, true)
+                    local badged, wide = Badges(r, row, true)
+                    -- (what's after the picks lines up from row to row; after
+                    -- the market's tag, it follows on)
+                    r.badges:SetSize(row.market and wide or 220, 20)
                     r.badges:SetShown(badged)
                     if badged then r.sub:SetPoint("LEFT", r.badges, "RIGHT", 8, 0)
                     elseif row.icon then r.sub:SetPoint("BOTTOMLEFT", r.icon, "BOTTOMRIGHT", 8, -2)

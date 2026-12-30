@@ -275,14 +275,15 @@ local function RecipeRow(e)
             can = e.canMake > 0 and tostring(e.canMake) or "-",
             cost = c.cost and (SG.Money(c.cost) .. (c.missing > 0 and " +?" or "")) or "?",
             sells = c.sells and SG.Money(c.sells) or "?",
-            profit = profitText, market = e.market.tag or "-",
+            profit = profitText, market = not e.market.tag and "-" or nil,
         },
         colColors = {
             profit = c.profit and (c.profit > 0 and GREEN or RED) or GREY,
             cost = c.missing > 0 and GREY or WHITE, sells = c.sells and WHITE or GREY, can = GREY,
-            market = e.market.color or GREY,
+            market = GREY,
         },
         right = c.profit and Signed(c.profit) or "", detail = e.market.why,
+        market = e.market,
         sub = (IMF.Game.SkillName(e.line) or "") .. (made and ("  ·  makes " .. made) or ""),
     }
 end
@@ -387,11 +388,11 @@ function T.Columns()
     return {
         { key = "name", title = "Makes" },
         { key = "make", title = "Make", width = 64, justify = "CENTER" },
-        { key = "can", title = "Can make", shortTitle = "Have", width = 70, wide = true },
+        { key = "can", title = "Can make", shortTitle = "Have", width = 58, wide = true },
         { key = "cost", title = "Costs", width = 104, narrow = 90 },
         { key = "sells", title = "Sells for", shortTitle = "Sells", width = 96, narrow = 84 },
         { key = "profit", title = "Profit", width = 104, narrow = 90 },
-        { key = "market", title = "Market", width = 78, wide = true },
+        { key = "market", title = "Market", width = 96, justify = "LEFT", wide = true },
     }
 end
 

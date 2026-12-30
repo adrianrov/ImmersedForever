@@ -31,9 +31,8 @@ local function With(fn)
     _G.UnitCanAttack = function() return w.foe or false end
     _G.UnitClassification = function() return w.kind end
     _G.UnitCreatureType = function() return "Beast", w.creature or 1 end
-    _G.GetWeaponEnchantInfo = function() return w.enchant or false end
     _G.GetInventoryItemID = function() return 1 end
-    _G.C_Item = { GetItemInfoInstant = function(id) return id, "", "", "", 0, 2, w.weapon or 7 end }
+    _G.C_Item = { GetWeaponEnchantInfo = function() return w.enchants or {} end, GetItemInfoInstant = function(id) return id, "", "", "", 0, 2, w.weapon or 7 end }
     _G.issecretvalue = function(v) return v == w.secret and v ~= nil end
     IMF.InCombat = function() return w.fight or false end
     IMF.DB("reminders").resting, IMF.DB("reminders").markElite = false, false
@@ -111,6 +110,9 @@ T.test("reminders: buffs kept secret say nothing", function()
         w.secret = "hidden"
         w.player = { { name = "hidden", spellId = 1 } }
         T.eq(w.up(), "", "unknown, not missing")
+        w.player[2] = { name = "Aspect of the Hawk", spellId = 14318 }
+        T.eq(w.up(), "", "read past a hidden one")
+        T.eq(R.on.aspect, true, "seen on")
     end)
 end)
 
@@ -146,9 +148,11 @@ T.test("reminders: poison needs one in the bags, and no fishing pole", function(
         T.eq(w.up(), "poison", "carried, not on")
         w.weapon = 20
         T.eq(w.up(), "", "fishing")
-        w.weapon, w.enchant = 7, true
+        w.weapon, w.enchants = 7, { { hasEnchant = true, enchantType = 2 } }
+        T.eq(w.up(), "poison", "a stone isn't a poison")
+        w.enchants[2] = { hasEnchant = true, enchantType = 1 }
         T.eq(w.up(), "", "on")
-        w.enchant, w.fight = nil, true
+        w.enchants, w.fight = nil, true
         T.eq(w.up(true, true), "", "not said in a fight")
     end)
 end)
@@ -176,7 +180,7 @@ T.test("reminders: a full pass draws each tile, plain out of a fight, the game's
         local calls = {}
         rawset(t.container, "SetUnit", function(_, u) calls[#calls + 1] = tostring(u) end)
         local shown
-        rawset(t.drawn, "SetShown", function(_, v) shown = v end)
+        rawset(t.clip, "SetShown", function(_, v) shown = v end)
         w.fight = true
         R.Refresh()
         T.eq(shown, true, "the game's diamond up")
@@ -185,5 +189,37 @@ T.test("reminders: a full pass draws each tile, plain out of a fight, the game's
         w.player = { { name = "Aspect of the Hawk", spellId = 14318 } }
         R.Refresh()
         T.ok(rawget(t.container, "unit") == nil, "let go after")
+    end)
+end)
+
+T.test("reminders: a client that refuses the game's drawing still gets the plain diamond", function()
+    With(function(w)
+        local t, make = R.tiles.aspect, _G.CreateFrame
+        R.tiles.aspect = nil
+        _G.CreateFrame = function(kind, ...)
+            if kind == "AuraContainer" then error("no") end
+            return make(kind, ...)
+        end
+        local ok, err = pcall(function() R.Refresh() W.now = W.now + 2 R.Refresh() end)
+        _G.CreateFrame = make
+        T.ok(ok, tostring(err))
+        T.eq(R.shown, 1, "up")
+        R.tiles.aspect = t
+    end)
+end)
+
+T.test("reminders: the test shows every one, even in an inn, then stops; the check says why it's quiet", function()
+    With(function(w)
+        w.resting = true
+        R.Refresh()
+        T.eq(R.shown, 0, "quiet")
+        R.Test() R.Refresh()
+        T.eq(R.shown, 3, "all three of a hunter's")
+        W.now = W.now + 11
+        R.Refresh()
+        T.eq(R.shown, 0, "over")
+        local lines = {}
+        R.Probe(function(l) lines[#lines + 1] = l end)
+        T.ok(lines[1]:find("in an inn or city"), lines[1])
     end)
 end)
