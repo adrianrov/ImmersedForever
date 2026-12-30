@@ -236,28 +236,34 @@ function IMF.Lens.Options(root, rootLayout)
 
     -- Nameplates
     cat, layout = Page(root, "Nameplates")
-    Dropdown(cat, "plates", "combatLook", "Detailed look", {
-        { "combat", "In a fight" }, { "always", "Always (on what you can attack)" }, { "never", "Never" } })
-    Header(layout, "In the detailed look")
-    Checkbox(cat, "plates", "healthText", "Health percent")
-    Checkbox(cat, "plates", "power", "Mana / rage / energy")
-    Checkbox(cat, "plates", "cast", "Cast bar")
-    Checkbox(cat, "plates", "debuffs", "Debuffs")
-    Checkbox(cat, "plates", "debuffsMineOnly", "Only my debuffs")
-    Checkbox(cat, "plates", "buffs", "Buffs")
+    Dropdown(cat, "plates", "combatLook", "Health bars on enemies", {
+        { "combat", "In a fight, and on your target" }, { "always", "Always" }, { "never", "Never (names only)" } })
+    Header(layout, "Size and place")
+    Slider(cat, "plates", "scale", "Size", 0.5, 2, 0.05,
+        "Everything on them, words too. On a small screen the words stop shrinking where they'd get hard to read.", 2)
+    Slider(cat, "plates", "targetSize", "Your target's size", 1, 2, 0.05, "Against the others: 1.25 is a quarter bigger.", 2)
+    Slider(cat, "plates", "width", "Width", 110, 250, 5)
+    Slider(cat, "plates", "lift", "Height over the head", -40, 80, 2, "0 is where the game puts its own.")
+    Checkbox(cat, "plates", "apart", "Keep plates apart", "Tells the game how tall ours are, for when enemies stand together. Off: as the game's own.")
     Header(layout, "Look")
+    Slider(cat, "plates", "backing", "Backing", 0, 1, 0.05, "How dark the panel behind the words is.", 2)
+    Dropdown(cat, "plates", "palette", "Colours", {
+        { "standard", "Standard" }, { "safe", "Colour-blind safe" } })
     Dropdown(cat, "plates", "font", "Name font", function()
         local list = {}
         for _, f in ipairs(IMF.FONTS) do list[#list + 1] = { f.key, f.name } end
         return list
     end)
-    Dropdown(cat, "plates", "outline", "Name outline", {
-        { "", "None (shadow only)" }, { "OUTLINE", "Thin" }, { "THICKOUTLINE", "Thick" } })
-    Slider(cat, "plates", "width", "Width", 80, 250, 5)
-    Slider(cat, "plates", "scale", "Size", 0.5, 2, 0.05, nil, 2)
-    Slider(cat, "plates", "nameSize", "Name size", 8, 24, 1)
     Checkbox(cat, "plates", "classColors", "Class colours for players")
-    Checkbox(cat, "plates", "friendlyBars", "Health line on friendly NPCs too")
+    Header(layout, "What they show")
+    Checkbox(cat, "plates", "healthText", "Health percent")
+    Checkbox(cat, "plates", "cast", "Cast bar", "Grey with a shield: you can't interrupt it.")
+    Checkbox(cat, "plates", "signs", "Quest and loot icons", "The target frame's own: what a quest wants from it, and how many.")
+    Checkbox(cat, "plates", "onYou", "\"!\" on what attacks you")
+    Checkbox(cat, "plates", "debuffs", "Debuffs on your target")
+    Checkbox(cat, "plates", "othersDebuffs", "Debuffs on the others too")
+    Checkbox(cat, "plates", "debuffsMineOnly", "Only my debuffs")
+    Checkbox(cat, "plates", "friendlyBars", "Health bars on friends too")
     Slider(cat, "plates", "markSize", "Raid marker size", 12, 64, 2,
         "The game's star, skull... beside the name of whoever has a nameplate (about 40 yards). It stays this big as they get farther. The one over your own head can't be changed: see Party tags.")
 

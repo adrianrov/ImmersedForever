@@ -1,0 +1,233 @@
+-- Lens's nameplates: where they stand, the plate or the tag, what's on them
+local T = ...
+local IMF = T.IMF
+local N = IMF.Nameplates
+local Plate = IMF.UnitPlate
+
+local SECRET = setmetatable({}, { __eq = function() error("compared a secret") end })
+
+-- One plate, for nameplate1, in a made-up world `w`
+local function Case(name, fn)
+    T.test(name, function()
+        local w = { shown = {}, points = {}, text = {}, target = false, combat = false, attack = true }
+        local s = IMF.DB("plates")
+        local before = {}
+        for k, v in pairs(s) do before[k] = v end
+        local game = CreateFrame("Frame")
+        rawset(game, "SetStackingBoundsFrame", function(_, f) w.bounds = f end)
+        local globals = {
+            C_NamePlate = { GetNamePlateForUnit = function() return game end, GetNamePlates = function() return {} end },
+            InCombatLockdown = function() return w.combat end,
+            UnitAffectingCombat = function() return w.combat end,
+            UnitIsUnit = function(_, b) return b == "target" and w.target end,
+            UnitCanAttack = function() return w.attack end,
+            UnitIsPlayer = function() return w.player or false end,
+            UnitIsFriend = function() return not w.attack end,
+            UnitIsDead = function() return false end, UnitIsDeadOrGhost = function() return false end,
+            UnitIsTapDenied = function() return w.taken or false end,
+            UnitThreatSituation = function() return w.threat end,
+            UnitSelectionColor = function() if w.neutral then return 1, 1, 0 end return 1, 0, 0 end,
+            UnitClassification = function() return w.kind or "normal" end,
+            UnitNameplateShowsWidgetsOnly = function() return false end,
+            UnitGUID = function() return "Creature-0-1" end,
+            UnitName = function() return "Defias Pillager" end,
+            UnitHealth = function() return w.secret and SECRET or 62 end,
+            UnitHealthMax = function() return w.secret and SECRET or 100 end,
+            UnitCastingInfo = function() if w.cast then return "Fireball", "Fireball", 1, 1000, 3000, false, 1, w.locked end end,
+            UnitChannelInfo = function() end,
+            UnitInParty = function() return false end, UnitInRaid = function() end,
+            GetCreatureDifficultyColor = function() return { r = 1, g = 0.5, b = 0.25 } end,
+            GetRaidTargetIndex = function() end, EditModeManagerFrame = false,
+            C_TooltipInfo = { GetUnit = function() end },
+            issecretvalue = function(v) return rawequal(v, SECRET) end,
+        }
+        local saved = {}
+        for k, v in pairs(globals) do saved[k] = { rawget(_G, k) } rawset(_G, k, v) end
+        local p
+        function w.Add()
+            local real = _G.table.remove
+            -- (a new plate each time, watched as it's built)
+            local create = _G.CreateFrame
+            _G.table.remove = function(t, ...) if #t > 0 and rawget(t[#t], "health") then return nil end return real(t, ...) end
+            _G.CreateFrame = function(...)
+                local f = create(...)
+                if not p then p = f; w.p = f end
+                rawset(f, "SetShown", function(self, v) rawset(self, "on_", v) end)
+                rawset(f, "Show", function(self) rawset(self, "on_", true) end)
+                rawset(f, "Hide", function(self) rawset(self, "on_", false) end)
+                rawset(f, "IsShown", function(self) return rawget(self, "on_") == true end)
+                rawset(f, "SetPoint", function(self, ...) rawset(self, "at", { ... }) end)
+                rawset(f, "SetStatusBarColor", function(self, ...) rawset(self, "color", { ... }) end)
+                local tex, str = f.CreateTexture, f.CreateFontString
+                for method, make in pairs({ CreateTexture = tex, CreateFontString = str }) do
+                    rawset(f, method, function(...)
+                        local r = make(...)
+                        rawset(r, "SetShown", function(self, v) rawset(self, "on_", v) end)
+                        rawset(r, "Show", function(self) rawset(self, "on_", true) end)
+                        rawset(r, "Hide", function(self) rawset(self, "on_", false) end)
+                        rawset(r, "IsShown", function(self) return rawget(self, "on_") == true end)
+                        rawset(r, "SetText", function(self, v) rawset(self, "says", v) end)
+                        rawset(r, "SetFont", function(self, _, size) rawset(self, "size", size) return true end)
+                        return r
+                    end)
+                end
+                return f
+            end
+            T.W.Fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+            _G.CreateFrame, _G.table.remove = create, real
+            return p
+        end
+        function w.Again() T.W.Fire("PLAYER_TARGET_CHANGED") end
+        local ok, err = pcall(fn, w, s, game)
+        T.W.Fire("NAME_PLATE_UNIT_REMOVED", "nameplate1")
+        for k in pairs(s) do if before[k] == nil then s[k] = nil end end
+        for k, v in pairs(before) do s[k] = v end
+        for k in pairs(globals) do rawset(_G, k, saved[k][1]) end
+        if not ok then error(err, 0) end
+        T.eq(IMF.stopped["The nameplates"], nil, "still running")
+    end)
+end
+
+Case("walking around: a name tag on the game's plate's bottom edge", function(w, _, game)
+    local p = w.Add()
+    T.eq(p.health.on_, false, "no health bar")
+    T.eq(p.tagLevel.says, "30", "the level")
+    T.eq(p.name.says, "Defias Pillager", "the name")
+    T.eq(p.at[1], "BOTTOM", "by its foot")
+    T.eq(p.at[2], game, "on the game's plate")
+    T.eq(p.at[3], "BOTTOM", "at its foot")
+    T.eq(p.at[5], 0, "right over the head")
+end)
+
+Case("in a fight: the plate, up from there with room for the cast bar", function(w, s)
+    w.combat = true
+    local p = w.Add()
+    T.eq(p.health.on_, true, "health bar")
+    T.eq(p.rim[1].on_, false, "no target frame")
+    local rest = p.at[5]
+    T.ok(rest >= 17, "room under the health for the cast")
+    w.cast = true
+    T.W.Fire("UNIT_SPELLCAST_START", "nameplate1")
+    w.Again()
+    T.eq(p.cast.on_, true, "casting")
+    T.eq(p.at[5], rest, "the health bar stays where it was")
+    s.lift = 20
+    w.Again()
+    T.eq(p.at[5], rest + 20, "Height moves it")
+end)
+
+Case("your target gets the plate before the fight, framed", function(w)
+    local p = w.Add()
+    T.eq(p.health.on_, false, "a tag to start")
+    w.target = true
+    w.Again()
+    T.eq(p.health.on_, true, "health bar")
+    T.eq(p.rim[1].on_, true, "white frame")
+    T.eq(p.arrows[1].on_, true, "arrows")
+    T.eq(p.goalScale, 1.25, "bigger")
+end)
+
+Case("Never: names only, target or not; friends too unless asked", function(w, s)
+    s.combatLook, w.combat, w.target = "never", true, true
+    local p = w.Add()
+    T.eq(p.health.on_, false, "never")
+    s.combatLook, w.attack = "always", false
+    w.Again()
+    T.eq(p.health.on_, false, "a friend")
+    s.friendlyBars = true
+    w.Again()
+    T.eq(p.health.on_, true, "friends' bars on")
+end)
+
+Case("! only on what attacks you", function(w)
+    w.combat = true
+    local p = w.Add()
+    T.ok(not p.onYou.on_, "nothing on you")
+    w.threat = 1
+    w.Again()
+    T.ok(not p.onYou.on_, "in its list, not its target")
+    w.threat = 3
+    w.Again()
+    T.eq(p.onYou.on_, true, "on you")
+end)
+
+Case("elite and rare have the dragon, others don't", function(w)
+    w.combat = true
+    local p = w.Add()
+    T.eq(p.elite.on_, false, "normal")
+    w.kind = "elite"
+    w.Again()
+    T.eq(p.elite.on_, true, "elite")
+    T.eq(p.level.says, "30+", "and a + on the level")
+end)
+
+Case("hidden health and an odd answer never stop them", function(w)
+    w.combat, w.secret, w.kind = true, true, SECRET
+    local p = w.Add()
+    T.eq(p.health.on_, true, "still up")
+    T.eq(p.elite.on_, false, "unknown kind")
+end)
+
+Case("the game stacks them by our size, and by its own once they're gone", function(w, s)
+    w.combat = true
+    w.Add()
+    T.ok(w.bounds, "told the game")
+    T.eq(w.bounds.at[1], "BOTTOMRIGHT", "laid over ours")
+end)
+
+T.test("words are never under 12 of the screen's pixels", function()
+    local size, scale = rawget(_G, "GetPhysicalScreenSize"), UIParent.GetEffectiveScale
+    for _, case in ipairs({ { 800, 1 }, { 800, 0.64 }, { 1440, 0.7 }, { 2160, 1 } }) do
+        rawset(_G, "GetPhysicalScreenSize", function() return 1280, case[1] end)
+        rawset(UIParent, "GetEffectiveScale", function() return case[2] end)
+        local floor = N.Floor()
+        for _, want in ipairs({ 0.5, 1 }) do
+            for _, far in ipairs({ 0.6, 1 }) do
+                local px = 12 * N.Scale(want, 1, far, floor) * case[2] * case[1] / 768
+                T.ok(px >= 11.99, ("%dp at %.2f: %.1f px"):format(case[1], case[2], px))
+                T.ok(N.Scale(want, 1.25, far, floor) > N.Scale(want, 1, far, floor) * 1.2, "the target still stands out")
+            end
+        end
+    end
+    rawset(_G, "GetPhysicalScreenSize", size)
+    rawset(UIParent, "GetEffectiveScale", scale)
+end)
+
+Case("white words read on every bar, in both colour sets", function(w, s)
+    w.combat = true
+    local p = w.Add()
+    for _, set in ipairs({ "standard", "safe" }) do
+        s.palette = set
+        for _, how in ipairs({ "hostile", "neutral", "taken" }) do
+            w.neutral, w.taken = how == "neutral", how == "taken"
+            w.Again()
+            T.ok(Plate.Contrast(1, 1, 1, p.health.color) >= Plate.LC, set .. " " .. how)
+        end
+        for _, locked in ipairs({ false, true }) do
+            w.cast, w.locked = true, locked
+            T.W.Fire("UNIT_SPELLCAST_START", "nameplate1")
+            T.ok(Plate.Contrast(1, 1, 1, p.cast.color) >= Plate.LC, set .. " cast")
+        end
+    end
+    for set, colors in pairs(N.PALETTES) do
+        for name, c in pairs(colors) do
+            T.ok(Plate.Contrast(1, 1, 1, c) >= Plate.LC, ("%s %s (%.0f)"):format(set, name, Plate.Contrast(1, 1, 1, c)))
+        end
+    end
+    -- (a priest's white, a rogue's yellow)
+    for _, c in ipairs({ { 1, 1, 1 }, { 1, 0.96, 0.41 } }) do
+        T.ok(Plate.Contrast(1, 1, 1, { N.Ground(c[1], c[2], c[3]) }) >= Plate.LC, "class colour")
+    end
+end)
+
+T.test("an old default width moves up once, your own stays", function()
+    local s = { width = 130 }
+    N.Upgrade(s)
+    T.eq(s.width, 150, "old default")
+    s.width = 130
+    N.Upgrade(s)
+    T.eq(s.width, 130, "set again by hand")
+    local mine = { width = 200 }
+    N.Upgrade(mine)
+    T.eq(mine.width, 200, "yours")
+end)
