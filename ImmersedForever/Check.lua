@@ -177,9 +177,15 @@ IMF.Needs("ImmersedForever_Handbook", "Handbook", {
     { "C_Map.SetUserWaypoint", "show the way: the map pin" },
     { "C_SuperTrack.SetSuperTrackedUserWaypoint", "show the way: following the pin" },
     { "GetNumTrainerServices", "remembering your class trainer" },
+    { "C_QuestLog.IsOnQuest", "quests that teach a spell: where you are" },
+    { "C_QuestLog.IsQuestFlaggedCompleted", "quests that teach a spell: what's done" },
+    { "C_QuestLog.GetTitleForQuestID", "quests that teach a spell: their names" },
+    { "C_SuperTrack.SetSuperTrackedQuestID", "quests that teach a spell: following one" },
     { "SetOverrideBindingClick", "the buttons while it's open" },
-    { "event:TRADE_SKILL_SHOW", "L3 in the professions window" },
+    { "event:TRADE_SKILL_SHOW", "its tab in the professions window" },
+    { "C_Reputation.GetFactionDataByID", "recipes that ask for a standing", opt = true },
     { "event:TRAINER_SHOW", "L3 at a trainer" },
+    { "IsResting", "the arrow to the trainer in town", opt = true },
 })
 
 IMF.Needs("ImmersedForever_Sextant", "Sextant", {

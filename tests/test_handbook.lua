@@ -220,7 +220,7 @@ Test("ranks: ready, or what's in the way", function()
     A.Forget()
     T.eq(A.NextRank(A.Profession(165)), nil, "none past the top")
     T.eq(#R.Plan(165).bands, 0, "nothing left")
-    T.ok(#G.Professions() > 0, "the page says so")
+    T.ok(#G.Level() > 0, "the page says so")
 end)
 
 Test("the nearest trainer is of your side", function()
@@ -333,7 +333,14 @@ Test("the window: pages, folds, what else, your pick, hiding, back out", functio
     A.Press("A")
     T.eq(#A.rows, n, "and folds")
     A.Press("GROUPNEXT")
-    T.eq(G.Line().line, 393, "R2: the next profession")
+    T.eq(A.view, "recipes", "R2: its recipes")
+    T.eq(A.Focused().step.kind, "recipe", "on the first of them")
+    T.ok(#G.Detail(A.Focused()).lines > 1, "and what it takes beside it")
+    A.Press("GROUPPREV")
+    T.eq(A.view, "level", "L2: back to leveling")
+    A.Press("TABNEXT")
+    T.eq(G.Line().line, 393, "R1: the next profession")
+    T.eq(G.Header(A.page).name, "Skinning", "named on top")
     A.Press("TABNEXT")
     T.eq(A.page, "now", "round to Now")
     local hidden = false
@@ -347,7 +354,116 @@ end)
 Test("no professions, no trainer known: the pages still say something", function()
     prof = {}
     A.Forget()
-    for _, t in ipairs(G.LIST) do T.ok(#G.Rows(t[1]) > 0, t[2]) end
+    for _, page in ipairs({ "now", "class", "professions" }) do
+        T.ok(#G.Rows(page, "recipes") > 0, page)
+        T.ok(G.Header(page).name, "a name for " .. page)
+    end
+    T.eq(#G.Tabs(), 2, "a tab for each page there is")
+end)
+
+Test("recipes to learn: every one a trainer has, not only the cheapest way", function()
+    local all = R.Learnable(165)
+    local want = 0
+    for spell, r in pairs(A.Recipes[165]) do
+        if r[5]:find("t") and r[1] <= 72 and P.Usable(r[6]) and (r.level or 0) <= 20 and not R.Barred(r) then
+            want = want + 1
+            T.ok(Find(all.ready, spell), "listed: " .. spell)
+        end
+    end
+    T.ok(want > 5, "some to list")
+    T.eq(#all.ready, want, "and nothing else")
+    local icon = _G.C_Item.GetItemIconByID
+    _G.C_Item.GetItemIconByID = function(id) return id end
+    T.eq(A.SpellIcon(2149), 2302, "pictured by what it makes")
+    _G.C_Item.GetItemIconByID = icon
+    local e = all.ready[1]
+    known[e.spell] = true
+    A.Forget()
+    T.eq(Find(R.Learnable(165).ready, e.spell), nil, "learned: gone")
+    for _, s in ipairs(all.soon) do T.ok(s.row[1] > 72 and s.row[1] <= 72 + R.SOON, "soon") end
+    for _, s in ipairs(all.later) do T.ok(s.row[1] > 72 + R.SOON, "later") end
+end)
+
+Test("a specialization's recipe waits for it, and isn't on the way", function()
+    prof[1][3], prof[1][4] = 300, 300
+    _G.UnitLevel = function() return 60 end
+    A.Forget()
+    local spell, row
+    for s, r in pairs(A.Recipes[165]) do if r.spec and r[5]:find("t") and P.Usable(r[6]) then spell, row = s, r break end end
+    T.ok(spell, "there is one")
+    T.eq(R.From(165, spell), nil, "not a way to level")
+    local e = Find(R.Learnable(165).missing, spell)
+    T.ok(e and e.why:find("spell" .. row.spec), "says which one it asks for")
+    known[row.spec] = true
+    A.Forget()
+    T.eq(Find(R.Learnable(165).missing, spell), nil, "with it: learnable")
+end)
+
+-- (a window of the game's, as far as the Handbook looks at one)
+local function Book(w, h, right)
+    local f = { alpha = 1 }
+    function f:IsVisible() return true end
+    function f:IsShown() return true end
+    function f:GetWidth() return w end
+    function f:GetHeight() return h end
+    function f:GetRight() return right or 700 end
+    function f:GetEffectiveScale() return 1 end
+    function f:GetFrameStrata() return "MEDIUM" end
+    function f:GetFrameLevel() return 1 end
+    function f:SetAlpha(a) self.alpha = a end
+    return f
+end
+
+Test("in the professions window's place, and that window back after", function()
+    local M, was, nav = A.Ways, rawget(_G, "ProfessionsFrame"), rawget(_G, "SmartNavigation")
+    local book = Book(673, 594)
+    _G.ProfessionsFrame, _G.SmartNavigation = book, { Pointer = Book(20, 20) }
+    _G.C_TradeSkillUI = { GetBaseProfessionInfo = function() return { professionID = 165 } end }
+    M.OnProfession(true)
+    T.eq(M.At().page, "professions", "its page")
+    local frame = _G.ImmersedForeverHandbook
+    local w, h, scale
+    rawset(frame, "SetSize", function(_, a, b) w, h = a, b end)
+    rawset(frame, "SetScale", function(_, s) scale = s end)
+    T.ok(A.Open(M.At().page, M.At().line), "opens")
+    rawset(frame, "SetSize", nil)
+    rawset(frame, "SetScale", nil)
+    T.eq(("%dx%d at %d"):format(w, h, scale), "673x594 at 1", "its size")
+    T.eq(A.dock, book, "stands in for it")
+    T.eq(book.alpha, 0, "see-through")
+    T.eq(_G.SmartNavigation.Pointer.alpha, 0, "and the pad cursor")
+    T.eq(G.Line().line, 165, "the same profession")
+    frame:GetScript("OnHide")(frame)
+    T.eq(book.alpha, 1, "back")
+    T.eq(_G.SmartNavigation.Pointer.alpha, 1, "the pad cursor")
+    T.eq(A.dock, nil, "let go")
+    M.OnProfession(false)
+    T.eq(M.At(), nil, "the window closed: no place")
+    _G.ProfessionsFrame, _G.SmartNavigation = was, nav
+end)
+
+Test("R1 past the professions window's last tab, on the button's way up", function()
+    local M, was, open, opened = A.Ways, rawget(_G, "ProfessionsFrame"), A.Open, 0
+    local book = Book(673, 594)
+    book.TabIndicators = Book(100, 20)
+    book.TabIndicators.visibleTabs, book.TabIndicators.currentIndex = { 1, 2, 3 }, 2
+    _G.ProfessionsFrame = book
+    A.Open = function() opened = opened + 1 end
+    M.OnProfession(true)
+    M.PastLast(false)
+    M.PastLast(true)
+    book.TabIndicators.currentIndex = 3           -- (the game moves to the last tab)
+    M.PastLast(true)
+    M.PastLast(false)
+    T.eq(opened, 0, "the press that got to the last tab isn't ours")
+    M.PastLast(false)
+    M.PastLast(true)
+    T.eq(opened, 0, "held")
+    M.PastLast(false)
+    T.eq(opened, 1, "let go: opens")
+    A.Open = open
+    M.OnProfession(false)
+    _G.ProfessionsFrame = was
 end)
 
 Test("L3 waits for the window it belongs to, and goes with it", function()
@@ -384,4 +500,103 @@ T.test("the settings page's headers fit their one line", function()
         end
     end
     T.ok(seen > 0, "headers found")
+end)
+
+
+---------------------------------------------------------------------------
+-- Quests that teach a spell
+---------------------------------------------------------------------------
+local QQ = A.Quest
+local POISONS = 2842
+local function Rogue(done, taken, complete)
+    _G.UnitClass = function() return "Rogue", "ROGUE", 4 end
+    _G.GetLibQuestieDB = nil
+    local tracked = {}
+    _G.C_QuestLog = { GetNumQuestWatches = function() return 0 end, GetTitleForQuestID = function(id) return "Quest " .. id end,
+        IsOnQuest = function(id) return taken[id] == true end, IsComplete = function(id) return complete[id] == true end,
+        IsQuestFlaggedCompleted = function(id) return done[id] == true end,
+        GetQuestObjectives = function() return { { text = "Salute", finished = true }, { text = "Fire the flare", finished = false } } end,
+        GetNextWaypoint = function(id) if tracked.known then return 1413, 0.5, 0.5 end end,
+        GetQuestsOnMap = function() return {} end }
+    return tracked
+end
+
+T.test("quest data: every quest and person in it is there", function()
+    local D = A.QuestData
+    for last, way in pairs(D.before) do T.eq(way[#way], last, "ends with the one that teaches it") end
+    for _, list in ipairs({ D.starts, D.ends }) do
+        for id, who in pairs(list) do T.ok(D.who[who], id .. ": " .. who) end
+    end
+    for _, w in pairs(D.who) do
+        T.ok(w[2] > 1400 and w[3] > 0 and w[3] < 100 and w[4] > 0 and w[4] < 100, w[1])
+    end
+end)
+
+Test("the poison quest: who starts it, each step, and on to the next", function()
+    local done, taken, complete = {}, {}, {}
+    local game = Rogue(done, taken, complete)
+    local print, said = IMF.Print, nil
+    IMF.Print = function(words) said = words end
+    local ok, err = pcall(function()
+        local st = QQ.Next(POISONS)
+        T.eq(st.quest, 2460, "the first")
+        T.eq(("%s %d/%d"):format(st.state, st.index, st.count), "start 1/5", "of five")
+        T.eq(st.place.name, "Shenthul", "from")
+        T.ok(st.text:find("Shenthul, Zone 1454", 1, true), "and where: " .. st.text)
+        T.ok(QQ.Show(POISONS), "shown")
+        T.eq(IMF.WayName(), "Shenthul", "a pin on them")
+        done[2460], taken[2458] = true, true
+        game.known = true
+        QQ.OnQuest(2458)
+        T.eq(IMF.WayName(), nil, "the pin's off")
+        T.eq(_G.C_SuperTrack.GetSuperTrackedQuestID(), 2458, "the game follows the quest")
+        T.ok(said and said:find("Fire the flare", 1, true), "and what it asks")
+        complete[2458], game.known = true, false
+        T.eq(QQ.Next(POISONS).state, "turnin", "all done")
+        QQ.OnQuest(2458)
+        T.eq(IMF.WayName(), "Taskmaster Fizzule", "to whoever takes it, when the game has no marker")
+        taken[2458], done[2458] = nil, true
+        QQ.OnQuest(2458)
+        T.eq(QQ.Next(POISONS).quest, 2478, "the third")
+        T.eq(QQ.Steps(POISONS)[1].state, "done", "the first behind you")
+        T.eq(QQ.Steps(POISONS)[5].state, "later", "the last to come")
+        known[POISONS] = true
+        QQ.OnQuest(2478)
+        T.eq(A.Char().quest, nil, "learned: not followed any more")
+    end)
+    IMF.Print = print
+    if not ok then error(err, 0) end
+end)
+
+Test("the poison quest on the class page and among what to do now", function()
+    Rogue({}, {}, {})
+    local function Row(rows, key) for _, r in ipairs(rows) do if r.key == key then return r end end end
+    local row = Row(G.Now(), "quest" .. POISONS)
+    T.ok(row and row.sub:find("Shenthul"), "in what to do now")
+    G.folds["quest" .. POISONS] = nil
+    row = Row(G.Class(), "s" .. POISONS)
+    T.eq(row.folded, true, "its steps folded")
+    T.eq(row.right, "quest 1 of 5", "how far")
+    G.folds["quest" .. POISONS] = false
+    local n = 0
+    for _, r in ipairs(G.Class()) do if r.key:find("^q%d+:" .. POISONS) then n = n + 1 end end
+    T.eq(n, 5, "each step under it")
+    G.folds["quest" .. POISONS] = nil
+    _G.UnitLevel = function() return 18 end
+    T.ok(QQ.Next(POISONS).text:find("^From level 20"), "too early: says so")
+end)
+
+Test("QuestieDB's order and places come first, when it's there", function()
+    Rogue({}, {}, {})
+    local area, map = next(A.Places.areas)
+    local before = { [2480] = { 900 } }
+    IMF.Game.Questie = function()
+        return { Quest = { name = function(id) return "q" .. id end, preQuestSingle = function(id) return before[id] end,
+            startedBy = function() return { { 5 } } end },
+            Npc = { name = function() return "Someone" end, friendlyToFaction = function() return "H" end,
+                spawns = function() return { [area] = { { 10, 20 } } } end } }
+    end
+    local st = QQ.Next(POISONS)
+    T.eq(st.quest, 900, "its first quest")
+    T.eq(st.place.name .. st.place.map, "Someone" .. map, "its place")
 end)

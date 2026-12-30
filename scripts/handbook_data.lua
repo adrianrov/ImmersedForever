@@ -47,7 +47,7 @@ for _, c in ipairs(sorted(classes)) do
   if QS[c] then
     o[#o+1] = "S.quest." .. c .. " = {"
     for _, id in ipairs(sorted(QS[c])) do for _, e in ipairs(QS[c][id]) do
-      o[#o+1] = ("{%d,%d,%d,races=%s},"):format(e.level or 1, id, e.area or e.areas and e.areas[1] or 0, e.races and list(e.races) or "nil")
+      o[#o+1] = ("{%d,%d,%d,races=%s,quests=%s},"):format(e.level or 1, id, e.area or e.areas and e.areas[1] or 0, e.races and list(e.races) or "nil", list(e.quests or {}))
     end end
     o[#o+1] = "}"
   end
@@ -58,7 +58,7 @@ local HEAD = [[
 -- contributors, MIT; see LICENSE)%s. Not edited by hand.
 ]]
 local f = io.open(OUT.."/ClassSpells.lua","w")
-f:write(HEAD:format("What each class trains: { level, spell, cost in copper, req = spells needed first,\n-- talent = the talent it needs, skills = { { skill line, rank } }, races, side }; quest: { level, spell, area, races }, learned\n-- from a quest; over: spells whose earlier ones go when a later one is learned", ""))
+f:write(HEAD:format("What each class trains: { level, spell, cost in copper, req = spells needed first,\n-- talent = the talent it needs, skills = { { skill line, rank } }, races, side }; quest: { level, spell, area, races, quests =\n-- the ones that teach it, any of them }, learned from a quest; over: spells whose earlier ones go when a later one is learned", ""))
 f:write("local S = { over = {}, quest = {} }\nImmersedForever.Handbook.Spells = S\n", table.concat(o,"\n"), "\n"); f:close()
 -- colours
 local col = {}
@@ -106,6 +106,12 @@ local function set(t)
   return setAt[k]
 end
 local CODE = { trainer="t", vendor="v", quest="q", drop="d", fishing="f" }
+-- (a standing one of these factions asks: { faction, standing, ... })
+local function rep(t)
+  if not t then return "" end
+  local k = {} for i = 1, #t, 3 do k[#k+1] = t[i]; k[#k+1] = t[i+1] end
+  return ",rep=" .. list(k)
+end
 local r, stats = {}, { n=0, nocol=0, notr=0, cd=0, codes={} }
 local CAP = { Journeyman=150, Expert=225, Artisan=300 }
 for _, line in ipairs(sorted(rn.Recipes)) do
@@ -128,7 +134,7 @@ for _, line in ipairs(sorted(rn.Recipes)) do
       stats.n = stats.n+1
       local sf = x.sourceFaction or x.vendorFaction or x.questFaction
       rows[#rows+1] = ("[%d]={%d,%d,%d,%d,%q,%d,%d%s%s},"):format(x.spell, x.skill or 1, c and c[1] or 0, c and c[2] or 0, x.cost or 0, code, tr, ve,
-        slow and ",slow=true" or "", (x.level or 0) > 0 and ",level="..x.level or "")
+        (slow and ",slow=true" or "") .. (x.spec and ",spec="..x.spec or ""), ((x.level or 0) > 0 and ",level="..x.level or "") .. rep(x.reputation))
     end
   end
   r[#r+1] = ("R[%d] = {\n%s\n}"):format(line, table.concat(rows,"\n"))
@@ -136,7 +142,7 @@ for _, line in ipairs(sorted(rn.Recipes)) do
 end
 local ar = {} for _, a in ipairs(sorted(areas)) do ar[#ar+1] = ("[%d]=%d"):format(a, areas[a]) end
 f = io.open(OUT.."/Recipes.lua","w")
-f:write(HEAD:format("Recipes by skill line: [spell] = { skill to learn it, turns yellow, turns grey, cost in\n-- copper, how it's learned (t trainer, v vendor, q quest, d drop, f fishing, a with the\n-- profession, o other), trainers, vendors (each a set in P.sets), slow = has a long cooldown };\n-- ranks: { cap, name, spell, skill, cost, level, trainers, vendors, book };\n-- npcs: { name, side, then map, x, y for each place }; areas: area -> map",
+f:write(HEAD:format("Recipes by skill line: [spell] = { skill to learn it, turns yellow, turns grey, cost in\n-- copper, how it's learned (t trainer, v vendor, q quest, d drop, f fishing, a with the\n-- profession, o other), trainers, vendors (each a set in P.sets), slow = has a long cooldown,\n-- level = the level it asks, spec = the specialization it asks (its spell), rep = a standing one of\n-- these asks, as faction, standing };\n-- ranks: { cap, name, spell, skill, cost, level, trainers, vendors, book };\n-- npcs: { name, side, then map, x, y for each place }; areas: area -> map",
   ", with the skill where\n-- each recipe turns yellow and grey, and cooldowns, from the game's SkillLineAbility and\n-- SpellCooldowns tables (wago.tools, build 1.60.1.71619)"))
 f:write("local R, K, P = {}, {}, {}\nlocal A = ImmersedForever.Handbook\nA.Recipes, A.Ranks, A.Places = R, K, P\n", table.concat(r,"\n"), "\nP.npcs = {\n", table.concat(npcs,"\n"), "\n}\nP.sets = {\n", table.concat(sets,"\n"), "\n}\nP.areas = { ", table.concat(ar,", "), " }\n"); f:close()
 print("spells", nspell, "recipes", stats.n, "nocolour", stats.nocol, stats.ex, "taught, no trainer place", stats.notr, "npcs", #npcs, "no position", nopos, "sets", #sets, "slow", stats.cd, stats.cdx)

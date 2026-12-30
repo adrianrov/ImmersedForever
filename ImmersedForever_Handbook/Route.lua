@@ -25,7 +25,7 @@ local YELLOW, GREEN = 1 / 0.75, 1 / 0.25
 local HUGE = 1e15
 local SHELF = 1e6      -- (coppers a merchant's recipe counts as, to be the last resort)
 
--- [spell] = { skill, yellow, grey, cost, source, trainers, vendors, slow, level }
+-- [spell] = { skill, yellow, grey, cost, source, trainers, vendors, slow, level, spec, rep }
 local function Row(line, spell) return A.Recipes[line] and A.Recipes[line][spell] end
 R.Row = Row
 
@@ -47,13 +47,83 @@ function R.Count(row, from, to)
     return math.ceil(n - 1e-6), s
 end
 
+-- What a recipe asks beside skill and level, in words, while you lack it: a
+-- specialization, a standing. Nil when nothing's in the way
+function R.Barred(row)
+    if row.spec and not A.Knows(row.spec) then return "asks for " .. A.SpellName(row.spec) end
+    if not row.rep then return nil end
+    local words
+    for i = 1, #row.rep, 2 do
+        local f = C_Reputation and A.Call(C_Reputation.GetFactionDataByID, row.rep[i])
+        if type(f) == "table" then
+            if IMF.Number(f.reaction) and f.reaction >= row.rep[i + 1] then return nil end
+            local standing = A.Words(rawget(_G, "FACTION_STANDING_LABEL" .. row.rep[i + 1])) or "a better standing"
+            words = (words and words .. " or " or "asks for ") .. standing .. " with " .. (A.Words(f.name) or "a faction")
+        end
+    end
+    return words or "asks for a standing you don't have"
+end
+
 -- How a recipe can be had: "known", "trainer", "vendor", or nil
 function R.From(line, spell)
     local row = Row(line, spell)
     if not row then return nil end
     if A.Knows(spell) then return "known" end
+    if R.Barred(row) then return nil end
     if A.Way.Usable(row[6]) then return "trainer" end
     if A.Way.Usable(row[7]) then return "vendor" end
+end
+
+---------------------------------------------------------------------------
+-- Every recipe you could learn, not only the ones on the way
+---------------------------------------------------------------------------
+R.SOON = 25       -- (skill points ahead that count as soon)
+-- { ready = from a trainer now, cost = their total, sold = from a merchant
+-- now, soon, later = by skill, other = from quests, enemies and the like
+-- (what your skill reaches), missing = held up by something else, count };
+-- an entry: { spell, row, how = "trainer" | "vendor" | "other", why }
+function R.Learnable(line)
+    local out = { ready = {}, cost = 0, sold = {}, soon = {}, later = {}, other = {}, missing = {}, count = 0 }
+    local p = A.Profession(line)
+    if not p then return out end
+    local level = A.Level()
+    for spell, row in pairs(A.Recipes[line] or {}) do
+        if not A.Knows(spell) then
+            -- (sides: a trainer or merchant only the other one can use isn't a way)
+            local how = row[5]:find("t") and (row[6] == 0 or A.Way.Usable(row[6])) and "trainer"
+                or row[5]:find("v") and (row[7] == 0 or A.Way.Usable(row[7])) and "vendor"
+                or row[5]:find("[qdfo]") and "other" or nil
+            local e = how and { spell = spell, row = row, how = how }
+            local to
+            if not e then to = nil
+            elseif row[1] > p.rank then
+                to = how ~= "other" and (row[1] <= p.rank + R.SOON and out.soon or out.later) or nil
+                e.why = R.Barred(row)
+            else
+                e.why = (row.level or 0) > level and "asks for level " .. row.level or R.Barred(row)
+                to = how == "other" and out.other or e.why and out.missing or how == "trainer" and out.ready or out.sold
+                if to == out.ready then out.cost = out.cost + row[4] end
+            end
+            if to then
+                to[#to + 1] = e
+                out.count = out.count + 1
+            end
+        end
+    end
+    local function Order(a, b)
+        if a.row[1] ~= b.row[1] then return a.row[1] < b.row[1] end
+        return a.spell < b.spell
+    end
+    -- (what still raises your skill first, the lowest skill first for what's to come)
+    local function Useful(a, b)
+        local ua, ub = a.row[3] > p.rank, b.row[3] > p.rank
+        if ua ~= ub then return ua end
+        if a.row[1] ~= b.row[1] then return a.row[1] > b.row[1] end
+        return a.spell < b.spell
+    end
+    for _, k in ipairs({ "soon", "later" }) do table.sort(out[k], Order) end
+    for _, k in ipairs({ "ready", "sold", "other", "missing" }) do table.sort(out[k], Useful) end
+    return out
 end
 
 ---------------------------------------------------------------------------
@@ -173,6 +243,7 @@ local plans = {}
 --   { kind = "learn", spell, skill, price, trainers, vendors, ready }
 --   { kind = "rank", ... A.NextRank's fields }
 --   { kind = "gap", from, to }: nothing you could learn raises it there
+function R.Planned(line) return plans[line] ~= nil end
 function R.Plan(line)
     if plans[line] then return plans[line] end
     local p = A.Profession(line)

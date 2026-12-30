@@ -1,9 +1,11 @@
--- The window: the game's own window's frame, three pages on L1 / R1, rows
--- moved through with the D-pad.
+-- The window: the game's own window's frame, a tab down its right side for
+-- each page (L1 / R1), whose page it is along the top, rows moved through
+-- with the D-pad. It stands in for the game's professions window or
+-- spellbook when one's open (Ways.lua says which), in the same place.
 --   A        open what a row leads to; fold a heading; on something to make,
 --            step into what else would do (or press right), A there picks it
 --   X        show the way        Y  what's missing to Signet; hide a spell
---   L2 / R2  Professions: the profession before / next; else the next heading
+--   L2 / R2  a profession: leveling it / its recipes; else the next heading
 --   L3       options             View  the tooltip     B  back, close
 -- Out of a fight only: the pad's presses are lent to it while it's up.
 local IMF = ImmersedForever
@@ -17,9 +19,14 @@ A.alt = nil            -- (the focused line of what else would do, or nil: the l
 A.options = nil        -- (L3's list is open: the focused line)
 A.message = nil
 
-local W, ROW_H, PAD, HEAD, FOOT, TITLE = 800, 36, 12, 40, 64, 26
-local LEFT = 410       -- (the list's width beside the right side)
-local frame, buttons, rows, lines, tabs = nil, {}, {}, {}, {}
+A.view = "level"       -- (a profession's list: "level" or "recipes")
+
+local W, H, ROW_H, PAD, FOOT, TITLE = 800, 560, 36, 12, 62, 26
+local HEADER, VIEWS = 48, 32         -- (whose page it is; a profession's two lists)
+local WIDE = 660                     -- (narrower: what a row needs goes under the list, not beside)
+local RAIL_Y, RAIL_GLYPH = 26, 28    -- (as the settings window's)
+local frame, buttons, rows, lines, tabs, views = nil, {}, {}, {}, {}, {}
+local box = {}                       -- (where things go at this size: Place)
 
 local function Glyph(k, text) return IMF.Glyphs.Markup(k, text or 13) end
 local function Accent() return IMF.Color(IMF.DB("menu").accent, "gold") end
@@ -74,7 +81,7 @@ local function NewRow(parent, onClick)
     row.sub = IMF.Text(row, IMF.FONT_PLAIN, 12)
     row.sub:SetJustifyH("LEFT")
     for _, fs in ipairs({ row.title, row.sub }) do if fs.SetWordWrap then fs:SetWordWrap(false) end end
-    row.head = IMF.Text(row, IMF.FONT, 15)
+    row.head = IMF.Text(row, IMF.FONT, 16)
     row.toggle = row:CreateTexture(nil, "ARTWORK")
     row.toggle:SetSize(16, 16)
     row.toggle:SetPoint("BOTTOMLEFT", 4, 7)
@@ -97,9 +104,12 @@ local function Draw(row, e, focused)
     row.toggle:SetShown(head and e.fold ~= nil)
     row.rule:SetShown(head)
     row.head:SetShown(head)
+    row.icon:SetSize(head and 24 or ROW_H - 8, head and 24 or ROW_H - 8)
+    row.icon:ClearAllPoints()
+    if head then row.icon:SetPoint("BOTTOMLEFT", 6, 5) else row.icon:SetPoint("LEFT", 8, 0) end
     if head then
         row.head:ClearAllPoints()
-        row.head:SetPoint("BOTTOMLEFT", e.fold and 26 or 6, 7)
+        row.head:SetPoint("BOTTOMLEFT", e.fold and 26 or icon and 36 or 6, 7)
         row.head:SetText(e.text)
         row.head:SetTextColor(r, g, b)
         row.rule:SetVertexColor(r, g, b, 0.5)
@@ -176,18 +186,19 @@ local function Legend()
     elseif not alt and e then
         if e.kind == "head" then Add("PAD1", e.folded and "Unfold" or "Fold")
         elseif e.go then Add("PAD1", "Open")
-        elseif #Alts() > 0 then Add("PAD1", e.step and e.step.kind == "make" and "What else would do" or "Who teaches it") end
+        elseif #Alts() > 0 then
+            local st = e.step
+            Add("PAD1", st and st.kind == "make" and "What else would do" or st and st.how == "vendor" and "Who sells it" or "Who teaches it")
+        end
     end
-    if PlaceOf(e) then Add("PAD3", "Show the way") end
+    if not alt and e and e.fold and e.kind == "row" then Add("PAD1", e.folded and "Every step" or "Fold the steps") end
+    if PlaceOf(e) or not alt and e and e.quest then Add("PAD3", "Show the way") end
     if not alt and e and e.step and e.step.kind == "make" and IMF.Signet and IMF.Signet.List then Add("PAD4", "Missing to Signet") end
     if e and e.hide then Add("PAD4", e.hidden and "Show it again" or "Hide this spell") end
-    local two = { ("%s%s Pages"):format(Glyph("PADLSHOULDER"), Glyph("PADRSHOULDER")) }
-    if A.page == "professions" and #A.Professions() > 1 then
-        two[#two + 1] = ("%s%s Profession"):format(Glyph("PADLTRIGGER"), Glyph("PADRTRIGGER"))
-    end
+    local two = {}
     two[#two + 1] = Glyph("PADLSTICK") .. " Options"
     two[#two + 1] = Glyph("PADBACK") .. " Tooltip"
-    two[#two + 1] = Glyph("PAD2") .. (alt and " Back" or " Close")
+    two[#two + 1] = Glyph("PAD2") .. (alt and " Back" or A.dock and " Back to the game's window" or " Close")
     return table.concat(one, "    "), table.concat(two, "    ")
 end
 
@@ -201,7 +212,14 @@ local function Tooltip()
     end
     GameTooltip:SetOwner(frame, "ANCHOR_NONE")
     GameTooltip:ClearAllPoints()
-    GameTooltip:SetPoint("TOPLEFT", frame, "TOPRIGHT", 6, 0)
+    -- (clear of the tabs down the right side, or on the left when that's off the screen)
+    local right = (frame:GetRight() or 0) * (frame:GetEffectiveScale() or 1)
+    local screen = (UIParent:GetWidth() or 0) * (UIParent:GetEffectiveScale() or 1)
+    if screen - right < 330 and (frame:GetLeft() or 0) * (frame:GetEffectiveScale() or 1) > screen - right then
+        GameTooltip:SetPoint("TOPRIGHT", frame, "TOPLEFT", -6, 0)
+    else
+        GameTooltip:SetPoint("TOPLEFT", frame, "TOPRIGHT", 54, 0)
+    end
     -- (what a recipe makes says more than the recipe)
     local r = IMF.Data and IMF.Data.Recipes and IMF.Data.Recipes.recipes[spell]
     local makes = r and r[2] ~= 0 and r[2]
@@ -216,14 +234,17 @@ end
 ---------------------------------------------------------------------------
 function A.OptionLines()
     local out = {}
-    local p = A.page == "professions" and G.Line()
+    local p = A.page == "professions" and A.view == "level" and G.Line()
     if p and A.Route.HasPicks(p.line) then
         out[#out + 1] = { text = "Back to the cheapest way (forget my picks)", run = function() A.Route.ClearPicks(p.line) end }
     end
     if next(A.Char().hidden) then
         out[#out + 1] = { text = "Show every hidden spell again", run = function() wipe(A.Char().hidden) end }
     end
-    if IMF.WayName() then out[#out + 1] = { text = "Take the map pin off", run = A.Way.Stop } end
+    if IMF.WayName() then out[#out + 1] = { text = "Take the map pin off", run = A.Quest.Stop } end
+    if IMF.Sidebar then
+        out[#out + 1] = { text = "Next step on screen: " .. A.Step.Following(), run = A.Step.Turn }
+    end
     out[#out + 1] = { text = S().tip and "Tooltip: on" or "Tooltip: off", run = function() S().tip = not S().tip end }
     out[#out + 1] = { text = "Settings", run = function() A.Close(); if IMF.Menu then IMF.Menu.Open() end end }
     return out
@@ -261,14 +282,92 @@ end
 ---------------------------------------------------------------------------
 -- Drawing
 ---------------------------------------------------------------------------
+-- A tab down the side for each page, by its icon; the settings window's
 local function DrawTabs()
     local r, g, b = Accent()
-    for i, t in ipairs(G.LIST) do
-        local on = A.page == t[1]
-        tabs[i].bg:SetVertexColor(r, g, b, on and 0.28 or 0.06)
-        tabs[i].line:SetShown(on)
-        tabs[i].line:SetVertexColor(r, g, b, 1)
-        if on then tabs[i].text:SetTextColor(r, g, b) else tabs[i].text:SetTextColor(0.8, 0.8, 0.8) end
+    local list, on = G.Tabs(), G.TabIndex(A.page)
+    local step = IMF.SIDE_TAB_STEP
+    for i, t in ipairs(list) do
+        local tab = tabs[i]
+        if not tab then
+            tab = IMF.SideTab("ImmersedForeverHandbookTab" .. i, frame.rail)
+            tab:SetPoint("TOPLEFT", 0, -RAIL_GLYPH - (i - 1) * step)
+            tab:SetScript("OnClick", function(self) if not A.options then A.GoTab(self.index) end end)
+            tab:SetScript("OnEnter", function(self)
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                GameTooltip:SetText(self.words or "", 1, 1, 1)
+                GameTooltip:Show()
+            end)
+            tab:SetScript("OnLeave", function() GameTooltip:Hide() end)
+            tabs[i] = tab
+        end
+        tab.index, tab.words = i, t.name
+        tab:Set(t.icon, i == on, r, g, b)
+        tab:Show()
+    end
+    for i = #list + 1, #tabs do tabs[i]:Hide() end
+    frame.rail:SetScale(math.min(1, (box.h - RAIL_Y) / (#list * step + 2 * RAIL_GLYPH)))
+    frame.railNext:ClearAllPoints()
+    frame.railNext:SetPoint("TOP", frame.rail, "TOP", 0, -RAIL_GLYPH - #list * step - 4)
+end
+
+-- Whose page it is: its picture in the window's ring, its name, your rank
+-- as a bar; under it a profession's two lists
+local function DrawHeader()
+    local r, g, b = Accent()
+    local d = G.Header(A.page)
+    if frame.portrait then
+        local ok = SetPortraitToTexture and pcall(SetPortraitToTexture, frame.portrait, d.icon)
+        if not ok then frame.portrait:SetTexture(d.icon) end
+    end
+    frame.name:SetText(d.name)
+    frame.name:SetTextColor(r, g, b)
+    frame.about:SetText(d.sub or "")
+    frame.bar:SetShown(d.rank ~= nil)
+    if d.rank then
+        local width = frame.bar:GetWidth() - 2
+        frame.bar.fill:SetWidth(math.max(1, width * math.min(1, d.rank / math.max(1, d.max))))
+        frame.bar.fill:SetVertexColor(r * 0.75, g * 0.75, b * 0.75, 0.9)
+        frame.bar.text:SetText(("%d / %d"):format(d.rank, d.max))
+    end
+    local list = G.Views(A.page)
+    frame.views:SetShown(list ~= nil)
+    for i, v in ipairs(G.VIEWS) do
+        local on = A.view == v[1]
+        views[i].bg:SetVertexColor(r, g, b, on and 0.28 or 0.06)
+        views[i].line:SetShown(on)
+        views[i].line:SetVertexColor(r, g, b, 1)
+        if on then views[i].text:SetTextColor(1, 1, 1) else views[i].text:SetTextColor(0.8, 0.8, 0.8) end
+    end
+end
+
+-- Where everything goes, by the window's size and page
+local function Place()
+    local w, h = frame:GetWidth(), frame:GetHeight()
+    local pro = A.page == "professions"
+    local top = TITLE + HEADER + (G.Views(A.page) and VIEWS or 0)
+    local room = h - top - FOOT - 8
+    local wide = w >= WIDE
+    if box.w == w and box.h == h and box.top == top and box.pro == pro then return end
+    box.w, box.h, box.top, box.pro, box.wide = w, h, top, pro, wide
+    local fit = math.max(3, math.floor(room / ROW_H))
+    A.ROWS, box.list = fit, w - PAD * 2
+    if pro then
+        frame.side:ClearAllPoints()
+        if wide then
+            box.list = math.floor((w - PAD * 2 - 8) * 0.55)
+            frame.side:SetPoint("TOPLEFT", PAD + box.list + 8, -top - 2)
+            box.lines = math.floor((room - 50) / ROW_H)
+        else
+            A.ROWS = math.max(3, math.floor(fit * 0.5))
+            frame.side:SetPoint("TOPLEFT", PAD, -top - A.ROWS * ROW_H - 6)
+            box.lines = math.max(1, math.floor((room - A.ROWS * ROW_H - 56) / ROW_H))
+        end
+        frame.side:SetPoint("BOTTOMRIGHT", -PAD, FOOT + 6)
+    end
+    for i, row in ipairs(rows) do
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", PAD, -top - (i - 1) * ROW_H)
     end
 end
 
@@ -281,7 +380,7 @@ local function DrawDetail()
     local alts = Alts()
     local focus = A.alt and alts[A.alt]
     -- (more lines than fit: the end of the list wins once you're in it)
-    local fit = A.ROWS - 1
+    local fit = box.lines or 1
     local skip = focus and math.max(0, focus - fit) or 0
     for i = 1, math.max(fit, #lines) do
         local index = i + skip
@@ -305,6 +404,7 @@ end
 
 function A.Render()
     if not frame then return end
+    Place()
     local n = #A.rows
     A.focus = math.max(1, math.min(A.focus, math.max(1, n)))
     -- (what's focused stays on screen, with its heading when it can)
@@ -316,10 +416,9 @@ function A.Render()
     A.detail = A.page == "professions" and G.Detail(e) or nil
     local alts = Alts()
     if A.alt then A.alt = #alts > 0 and math.max(1, math.min(A.alt, #alts)) or nil end
-    local width = A.page == "professions" and LEFT or W - PAD * 2
     for i = 1, math.max(A.ROWS, #rows) do
-        local at = A.first + i - 1
-        local it = i <= A.ROWS and A.rows[at] or nil
+        local index = A.first + i - 1
+        local it = i <= A.ROWS and A.rows[index] or nil
         local row = rows[i]
         if it and not row then
             row = NewRow(frame, function(self, mouse)
@@ -329,20 +428,20 @@ function A.Render()
                 A.Render()
                 A.Press(mouse == "RightButton" and "X" or "A")
             end)
-            row:SetPoint("TOPLEFT", PAD, -TITLE - HEAD - (i - 1) * ROW_H)
+            row:SetPoint("TOPLEFT", PAD, -box.top - (i - 1) * ROW_H)
             rows[i] = row
         end
         if row then
             row:SetShown(it ~= nil)
-            row.index = it and at or nil
+            row.index = it and index or nil
             if it then
-                row:SetWidth(width)
-                Draw(row, it, at == A.focus and not A.alt and not A.options and CanFocus(it))
+                row:SetWidth(box.list)
+                Draw(row, it, index == A.focus and not A.alt and not A.options and CanFocus(it))
             end
         end
     end
-    if frame.titleText then frame.titleText:SetText(G.Title(A.page)) end
     DrawTabs()
+    DrawHeader()
     DrawDetail()
     local l1, l2 = Legend()
     frame.legend:SetText(l1)
@@ -357,7 +456,7 @@ local function KeyOf(e) return e and e.key end
 -- (read afresh; the focus stays on the same row where it's still there)
 function A.Refresh()
     local was = KeyOf(A.Focused())
-    A.rows = G.Rows(A.page)
+    A.rows = G.Rows(A.page, A.view)
     local found
     for i, e in ipairs(A.rows) do if was and e.key == was then found = i break end end
     if found then A.focus = found end
@@ -374,13 +473,13 @@ function A.Redraw() if A.IsOpen() then A.Refresh() end end
 -- To a page: the focus on its first row that isn't a heading
 local function First()
     A.focus, A.first, A.alt = 1, 1, nil
-    A.rows = G.Rows(A.page)
+    A.rows = G.Rows(A.page, A.view)
     for i, e in ipairs(A.rows) do if e.kind == "row" then A.focus = i break end end
 end
-function A.Go(page, line)
+function A.Go(page, line, view)
     if line then G.SetLine(line) end
-    A.page = page
-    S().page = page
+    A.page, A.view = page, view or A.view
+    S().page, S().view = page, A.view
     A.message = nil
     First()
     A.Render()
@@ -408,11 +507,15 @@ local function Jump(dir)
         if A.rows[i].kind == "head" and A.rows[i].fold then A.focus = i return end
     end
 end
+function A.GoTab(i)
+    local t = G.Tabs()[i]
+    if not t then return end
+    A.Go(t.page, t.line)
+    Sound("IG_CHARACTER_INFO_TAB", 841)
+end
 local function Page(dir)
-    local i = 1
-    for n, t in ipairs(G.LIST) do if t[1] == A.page then i = n end end
-    A.Go(G.LIST[(i - 1 + dir) % #G.LIST + 1][1])
-    Sound("U_CHAT_SCROLL_BUTTON", 1115)
+    local n = #G.Tabs()
+    A.GoTab((G.TabIndex(A.page) - 1 + dir) % n + 1)
 end
 
 local function Option(name)
@@ -442,11 +545,9 @@ function A.Press(name)
     elseif name == "TABNEXT" then return Page(1)
     elseif name == "GROUPPREV" or name == "GROUPNEXT" then
         local dir = name == "GROUPNEXT" and 1 or -1
-        if A.page == "professions" then
-            if G.NextLine(dir) then
-                Sound("U_CHAT_SCROLL_BUTTON", 1115)
-                return A.Go("professions")
-            end
+        if G.Views(A.page) then
+            Sound("U_CHAT_SCROLL_BUTTON", 1115)
+            return A.Go(A.page, nil, dir > 0 and "recipes" or "level")
         else Jump(dir) end
     elseif name == "LEFT" then A.alt = nil
     elseif name == "RIGHT" then if #Alts() > 0 then A.alt = A.alt or 1 end
@@ -461,17 +562,21 @@ function A.Press(name)
             for i, r in ipairs(A.rows) do if r.step and r.step.kind == "make" and r.spell == alt.spell then A.focus = i break end end
         end
     elseif name == "A" and e then
-        if e.kind == "head" and e.fold then
+        if e.fold then
             G.folds[e.fold] = not e.folded
             Sound("U_CHAT_SCROLL_BUTTON", 1115)
             return A.Refresh()
         elseif e.go then
             Sound("U_CHAT_SCROLL_BUTTON", 1115)
-            return A.Go(e.go[1], e.go[2])
+            return A.Go(e.go[1], e.go[2], e.go[3])
         elseif #Alts() > 0 then A.alt = 1 end
     elseif name == "X" then
         local place = PlaceOf(e)
-        if place then
+        if e and e.quest and not alt then
+            local _, words = A.Quest.Show(e.quest)
+            A.message = words
+            Sound("IG_MAINMENU_OPTION_CHECKBOX_ON", 856)
+        elseif place then
             local _, words = A.Way.Show(place)
             A.message = words
             Sound("IG_MAINMENU_OPTION_CHECKBOX_ON", 856)
@@ -525,13 +630,8 @@ local function Chrome()
     local close = rawget(chrome, "CloseButton")
     if type(close) == "table" and close.SetScript then close:SetScript("OnClick", function() A.Close() end) end
     local pc = rawget(chrome, "PortraitContainer")
-    local portrait = type(pc) == "table" and type(pc.portrait) == "table" and pc.portrait or nil
-    if portrait then
-        -- (cut round, as the ring wants it)
-        local ok = SetPortraitToTexture and pcall(SetPortraitToTexture, portrait, A.ICON)
-        if not ok then portrait:SetTexture(A.ICON) end
-    end
-    frame.portrait = portrait
+    -- (the page's own picture, cut round as the ring wants it: DrawHeader)
+    frame.portrait = type(pc) == "table" and type(pc.portrait) == "table" and pc.portrait or nil
     local ground = chrome:CreateTexture(nil, "BACKGROUND", nil, 2)
     ground:SetPoint("TOPLEFT", 2, -21)
     ground:SetPoint("BOTTOMRIGHT", -2, 2)
@@ -553,16 +653,41 @@ local function Chrome()
     end
 end
 
-local function Tabs()
+local function Top()
+    frame.titleText:SetText("Handbook")
     -- (clear of the portrait in the corner)
-    local x = 64
-    local l1 = IMF.Text(frame, IMF.FONT_PLAIN, 14)
-    frame.l1 = l1
-    x = x + 30
-    for i, t in ipairs(G.LIST) do
-        local b = CreateFrame("Button", nil, frame)
-        b:SetSize(120, 28)
-        b:SetPoint("TOPLEFT", x + (i - 1) * 126, -TITLE - 4)
+    frame.name = IMF.Text(frame, IMF.FONT, 22)
+    frame.name:SetPoint("TOPLEFT", 66, -TITLE - 1)
+    frame.about = IMF.Text(frame, IMF.FONT_PLAIN, 14)
+    frame.about:SetPoint("TOPLEFT", 66, -TITLE - 26)
+    frame.about:SetTextColor(0.85, 0.82, 0.75)
+    -- (a profession's rank)
+    local bar = CreateFrame("Frame", nil, frame)
+    bar:SetSize(220, 20)
+    bar:SetPoint("TOPRIGHT", -PAD - 4, -TITLE - 6)
+    bar.edge = bar:CreateTexture(nil, "BACKGROUND")
+    bar.edge:SetAllPoints()
+    bar.edge:SetColorTexture(0.36, 0.29, 0.19, 1)
+    bar.ground = bar:CreateTexture(nil, "BORDER")
+    bar.ground:SetPoint("TOPLEFT", 1, -1)
+    bar.ground:SetPoint("BOTTOMRIGHT", -1, 1)
+    bar.ground:SetColorTexture(0.03, 0.025, 0.02, 1)
+    bar.fill = bar:CreateTexture(nil, "ARTWORK")
+    bar.fill:SetTexture(IMF.WHITE)
+    bar.fill:SetPoint("TOPLEFT", 1, -1)
+    bar.fill:SetPoint("BOTTOMLEFT", 1, 1)
+    bar.text = IMF.Text(bar, IMF.FONT_PLAIN, 14, "OUTLINE")
+    bar.text:SetPoint("CENTER")
+    frame.bar = bar
+    -- a profession's two lists, L2 and R2 beside them
+    local host = CreateFrame("Frame", nil, frame)
+    host:SetPoint("TOPLEFT", 0, -TITLE - HEADER)
+    host:SetPoint("TOPRIGHT", 0, -TITLE - HEADER)
+    host:SetHeight(VIEWS)
+    for i, v in ipairs(G.VIEWS) do
+        local b = CreateFrame("Button", nil, host)
+        b:SetSize(170, 26)
+        b:SetPoint("TOPLEFT", PAD + 30 + (i - 1) * 176, 0)
         b.bg = b:CreateTexture(nil, "BACKGROUND")
         b.bg:SetAllPoints()
         b.bg:SetTexture(IMF.WHITE)
@@ -573,31 +698,38 @@ local function Tabs()
         b.line:SetPoint("BOTTOMRIGHT")
         b.text = IMF.Text(b, IMF.FONT_PLAIN, 14)
         b.text:SetPoint("CENTER")
-        b.text:SetText(t[2])
-        b:SetScript("OnClick", function() if not A.options then A.Go(t[1]) end end)
-        tabs[i] = b
+        b.text:SetText(v[2])
+        b:SetScript("OnClick", function() if not A.options then A.Go(A.page, nil, v[1]) end end)
+        views[i] = b
     end
-    l1:SetPoint("RIGHT", tabs[1], "LEFT", -8, 0)
-    local r1 = IMF.Text(frame, IMF.FONT_PLAIN, 14)
-    r1:SetPoint("LEFT", tabs[#tabs], "RIGHT", 8, 0)
-    frame.r1 = r1
+    host.prev = IMF.Text(host, IMF.FONT_PLAIN, 14)
+    host.prev:SetPoint("RIGHT", views[1], "LEFT", -6, 0)
+    host.next = IMF.Text(host, IMF.FONT_PLAIN, 14)
+    host.next:SetPoint("LEFT", views[#views], "RIGHT", 6, 0)
+    frame.views = host
     frame.more = IMF.Text(frame, IMF.FONT_PLAIN, 12)
-    frame.more:SetPoint("TOPRIGHT", -PAD - 4, -TITLE - 12)
+    frame.more:SetPoint("TOPRIGHT", -PAD - 4, -TITLE - 32)
     frame.more:SetTextColor(0.75, 0.75, 0.75)
+    -- the tabs, L1 above them and R1 below
+    frame.rail = CreateFrame("Frame", nil, frame)
+    frame.rail:SetSize(IMF.SIDE_TAB_WIDTH, 10)
+    frame.rail:SetPoint("TOPLEFT", frame, "TOPRIGHT", 2, -RAIL_Y)
+    frame.railPrev = IMF.Text(frame.rail, IMF.FONT_PLAIN, 14)
+    frame.railPrev:SetPoint("TOP", 0, -2)
+    frame.railNext = IMF.Text(frame.rail, IMF.FONT_PLAIN, 14)
 end
 
 local function Make()
     frame = CreateFrame("Frame", "ImmersedForeverHandbook", nil, "BackdropTemplate")
     frame:SetFrameStrata("FULLSCREEN_DIALOG")
-    frame:SetSize(W, TITLE + HEAD + A.ROWS * ROW_H + FOOT + 8)
-    frame:SetPoint("CENTER", 0, 30)
+    frame:SetSize(W, H)
     frame:EnableMouse(true)
+    frame:SetClampedToScreen(true)
+    frame:SetClampRectInsets(0, IMF.SIDE_TAB_WIDTH, 0, 0)
     Chrome()
-    Tabs()
-    -- the right side of Professions
+    Top()
+    -- a profession's right side: what the picked row needs
     local side = CreateFrame("Frame", nil, frame, "BackdropTemplate")
-    side:SetPoint("TOPLEFT", PAD + LEFT + 8, -TITLE - HEAD - 2)
-    side:SetPoint("BOTTOMRIGHT", -PAD, FOOT + 8)
     if side.SetBackdrop then
         side:SetBackdrop({ bgFile = IMF.WHITE, edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
             edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
@@ -615,8 +747,8 @@ local function Make()
     foot:SetTexture(IMF.WHITE)
     foot:SetHeight(1)
     foot:SetVertexColor(0.55, 0.55, 0.6, 0.45)
-    foot:SetPoint("BOTTOMLEFT", PAD, FOOT + 2)
-    foot:SetPoint("BOTTOMRIGHT", -PAD, FOOT + 2)
+    foot:SetPoint("BOTTOMLEFT", PAD, FOOT)
+    foot:SetPoint("BOTTOMRIGHT", -PAD, FOOT)
     frame.message = IMF.Text(frame, IMF.FONT_PLAIN, 13)
     frame.message:SetPoint("BOTTOM", 0, PAD + 36)
     frame.message:SetTextColor(1, 0.82, 0.2)
@@ -654,6 +786,7 @@ local function Make()
     frame:SetScript("OnHide", function()
         if not InCombatLockdown() then ClearOverrideBindings(frame) end
         A.options, A.alt = nil, nil
+        if A.Ways then A.Ways.Undock() end
         if GameTooltip and GameTooltip:IsOwned(frame) then GameTooltip:Hide() end
         if A.Ways then A.Ways.Apply() end
     end)
@@ -661,29 +794,43 @@ end
 
 function A.IsOpen() return frame ~= nil and frame:IsShown() == true end
 
-function A.Open(page, line)
+-- In the place of the game's window that's open, or beside a trainer's
+-- (Ways.lua's M.At); without one, in the middle of the screen
+function A.Open(page, line, view)
     if not A.On() then IMF.Print("the Handbook is off (its settings page turns it on).") return false end
     if IMF.InCombat() then IMF.Print("the Handbook opens out of a fight.") return false end
     if not frame then Make() end
     -- (no parent: the interface's own size by hand)
     local ok, scale = pcall(UIParent.GetEffectiveScale, UIParent)
     if ok and IMF.Number(scale) and scale > 0 then frame:SetScale(scale) end
-    frame.l1:SetText(Glyph("PADLSHOULDER", 14))
-    frame.r1:SetText(Glyph("PADRSHOULDER", 14))
+    frame:ClearAllPoints()
+    if not (A.Ways and A.Ways.Dock(frame, W, H)) then
+        frame:SetSize(W, H)
+        frame:SetPoint("CENTER", -IMF.SIDE_TAB_WIDTH / 2, 10)
+    end
+    frame.railPrev:SetText(Glyph("PADLSHOULDER", 14))
+    frame.railNext:SetText(Glyph("PADRSHOULDER", 14))
+    frame.views.prev:SetText(Glyph("PADLTRIGGER", 14))
+    frame.views.next:SetText(Glyph("PADRTRIGGER", 14))
     A.Forget()
-    local known
-    for _, t in ipairs(G.LIST) do if t[1] == S().page then known = t[1] end end
+    local known = ({ now = "now", class = "class", professions = "professions" })[S().page]
+    if S().view == "recipes" or S().view == "level" then A.view = S().view end
     frame:Show()
-    A.Go(page or known or "now", line)
+    A.Go(page or known or "now", line, view)
     if A.Ways then A.Ways.Apply() end
     Sound("IG_CHARACTER_INFO_OPEN", 839)
     return true
 end
 function A.Close()
-    if frame and frame:IsShown() then frame:Hide() end
+    if frame and frame:IsShown() then
+        frame:Hide()
+        A.Step.Soon()    -- (what you hid or picked there)
+    end
 end
 function A.Toggle(page)
-    if A.IsOpen() and not page then A.Close() else A.Open(page) end
+    if A.IsOpen() and not page then return A.Close() end
+    local spot = not page and A.Ways and A.Ways.At()
+    if spot then A.Open(spot.page, spot.line) else A.Open(page) end
 end
 
 ---------------------------------------------------------------------------

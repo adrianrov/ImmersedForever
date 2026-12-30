@@ -101,14 +101,18 @@ function A.ClassSpells()
     for _, q in ipairs(A.Spells.quest[class] or {}) do
         if not done[q[2]] and not known[q[2]] and q[1] <= level + 2 and ForMe(q) and not A.Knows(q[2]) then
             done[q[2]] = true
-            local area = C_Map and A.Words(A.Call(C_Map.GetAreaInfo, q[3]))
-            local row = { spell = q[2], level = q[1], quest = true, why = "from a quest" .. (area and (" in " .. area) or ""),
+            local row = { spell = q[2], level = q[1], quest = true, why = "from a quest",
                 hidden = hidden[q[2]] }
             local to = row.hidden and out.hidden or out.quests
             to[#to + 1] = row
         end
     end
     return out
+end
+
+-- The row of a spell a quest teaches you: { level, spell, area, quests }
+function A.QuestRow(spell)
+    for _, q in ipairs(A.Spells.quest[Class() or ""] or {}) do if q[2] == spell and ForMe(q) then return q end end
 end
 
 function A.SetHidden(spell, on) A.Char().hidden[spell] = on and true or nil end
