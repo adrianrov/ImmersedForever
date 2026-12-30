@@ -57,6 +57,7 @@ and extract it into `World of Warcraft/_forever_/Interface/AddOns`: it holds eve
   shrink under 12 pixels. A small name tag while you walk around; **in a fight** a health bar with
   its percent and level, and the cast bar (grey with a shield: you can't stop it). Your target's is
   bigger, in a white frame with your debuffs over it; "!" marks what attacks you, a dragon the elites.
+  Friendly NPCs have the tag too (Lens turns the game's setting for it on, outside dungeons).
   Size, height, backing and a colour-blind safe set of colours are in the settings.
 - **Target frame**: everything about your target, readable: health numbers and %, power, the cast
   bar with an interrupt shield, debuffs and buffs, who it's targeting, threat, elite / rare, level,

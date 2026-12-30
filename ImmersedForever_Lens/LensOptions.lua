@@ -238,6 +238,8 @@ function IMF.Lens.Options(root, rootLayout)
     cat, layout = Page(root, "Nameplates")
     Dropdown(cat, "plates", "combatLook", "Health bars on enemies", {
         { "combat", "In a fight, and on your target" }, { "always", "Always" }, { "never", "Never (names only)" } })
+    Checkbox(cat, "plates", "friendlyNpcs", "Friendly NPCs too",
+        "Vendors, guards, quest givers: turns on the game's nameplates for them, and Always Show Nameplates. Not in dungeons and raids, where the game keeps them to itself.")
     Header(layout, "Size and place")
     Slider(cat, "plates", "scale", "Size", 0.5, 2, 0.05,
         "Everything on them, words too. On a small screen the words stop shrinking where they'd get hard to read.", 2)
@@ -254,6 +256,7 @@ function IMF.Lens.Options(root, rootLayout)
         for _, f in ipairs(IMF.FONTS) do list[#list + 1] = { f.key, f.name } end
         return list
     end)
+    Dropdown(cat, "plates", "nameFormat", "Player names", NAME_FORMATS)
     Checkbox(cat, "plates", "classColors", "Class colours for players")
     Header(layout, "What they show")
     Checkbox(cat, "plates", "healthText", "Health percent")

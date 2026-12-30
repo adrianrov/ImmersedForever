@@ -102,7 +102,7 @@ end
 
 local function Build()
     local p = CreateFrame("Frame", nil, UIParent)
-    p:SetFrameStrata("LOW")
+    p:SetFrameStrata("BACKGROUND")   -- (under the target frame and the rest of the HUD)
     p:EnableMouse(false)
     p:Hide()
     p.back, p.titleBack = Dark(p), Dark(p)
@@ -257,18 +257,30 @@ end
 
 local function Width() return math.max(110, math.min(300, IMF.DB("plates").width)) end
 
+-- The plate's width: yours, or as much wider as a player's whole name needs
+-- (up to 1.6 times; past that it's cut short)
+local WIDER = 1.6
+local function Fit(p, unit, full, on)
+    local w = Width()
+    if not (full and Flag(UnitIsPlayer, unit)) then return w end
+    local ok, words = pcall(p.name.GetUnboundedStringWidth, p.name)
+    if not ok or not IMF.Number(words) then return w end
+    local need = words + PAD * 2 + 6 + (on.elite and ICON + 3 or 0) + (on.signs and (p.signs.wide or 0) + 4 or 0)
+    return math.ceil(math.max(w, math.min(w * WIDER, need)))
+end
+
 -- Places the pieces for the look (only when the look or the pieces change)
-local function Layout(p, full, target, on)
+local function Layout(p, full, target, on, width)
     local s = IMF.DB("plates")
     local key = table.concat({ full and "f" or "t", target and 1 or 0, on.title and 1 or 0, on.cast and 1 or 0,
-        on.level and 1 or 0, on.elite and 1 or 0, on.signs and 1 or 0, s.width, s.lift, s.backing,
+        on.level and 1 or 0, on.elite and 1 or 0, on.signs and 1 or 0, width, s.lift, s.backing,
         tostring(s.font), tostring(s.healthText) }, "|")
     if p.layoutKey == key then return end
     p.layoutKey = key
     local file = IMF.FontFile(s.font)
     IMF.SetFont(p.name, file, NAME_SIZE, "OUTLINE")
     IMF.SetFont(p.title, file, WORD_SIZE, "OUTLINE")
-    p:SetSize(Width(), full and BODY_H or NAME_ROW)
+    p:SetSize(width, full and BODY_H or NAME_ROW)
     if p.game then
         p:ClearAllPoints()
         p:SetPoint("BOTTOM", p.game, "BOTTOM", 0, s.lift + (full and CAST_ROOM or on.title and WORD_SIZE + 3 or 0))
@@ -544,8 +556,8 @@ local function Refresh(p)
     on.level = Level(p, unit, full)
     on.signs = Signs(p, unit, full)
     Auras(p, unit, full and CanAttack(unit) and (target or s.othersDebuffs))
-    Layout(p, full, target, on)
-    Try(p.name.SetText, p.name, UnitName(unit))
+    Try(p.name.SetText, p.name, IMF.DisplayName(unit, s.nameFormat))
+    Layout(p, full, target, on, Fit(p, unit, full, on))
     p.name:SetTextColor(NameColor(unit))
     p.title:SetText(on.title and p.titleText or "")
     p.title:SetShown(on.title)
@@ -723,6 +735,44 @@ events:SetScript("OnEvent", function(_, event, unit)
     end
 end)
 
+---------------------------------------------------------------------------
+-- The game's settings for who gets a nameplate
+---------------------------------------------------------------------------
+-- Friendly NPCs have none to start with, and with "Always Show Nameplates"
+-- off nobody has one outside a fight. Both are turned on for the NPCs' names,
+-- and put back when that's turned off. In dungeons and raids addons can't
+-- touch friendly nameplates, so the NPCs' are put back there.
+local NPC_CVAR, ALWAYS_CVAR = "nameplateShowFriendlyNpcs", "nameplateShowAll"
+
+local function HoldOn(were, name, want)
+    local ok, now = pcall(C_CVar.GetCVar, name)
+    if not ok or now == nil then return end
+    if want and tostring(now) == "0" then
+        were[name] = "0"
+        pcall(C_CVar.SetCVar, name, "1")
+    elseif not want and were[name] then
+        pcall(C_CVar.SetCVar, name, were[name])
+        were[name] = nil
+    end
+end
+
+function N.FriendlyNpcs()
+    local db = _G.ImmersedForeverDB
+    if type(db) ~= "table" or not C_CVar then return end
+    if InCombatLockdown and InCombatLockdown() then return end   -- (asked again after the fight)
+    if type(db.plateCVars) ~= "table" then db.plateCVars = {} end
+    local s = IMF.DB("plates")
+    local want = s.enabled and s.friendlyNpcs
+    HoldOn(db.plateCVars, ALWAYS_CVAR, want)
+    HoldOn(db.plateCVars, NPC_CVAR, want and not (IsInInstance and Flag(IsInInstance)))
+end
+
+local settings = CreateFrame("Frame")
+for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED" }) do
+    pcall(settings.RegisterEvent, settings, e)
+end
+settings:SetScript("OnEvent", function() Safe(N.FriendlyNpcs) end)
+
 local since = 0
 events:SetScript("OnUpdate", function(_, elapsed)
     since = since + elapsed
@@ -752,6 +802,7 @@ end
 -- Settings changed: every plate in play taken again
 function N.Apply()
     if _G.ImmersedForeverDB then N.Upgrade(IMF.DB("plates")) end
+    Safe(N.FriendlyNpcs)
     local units = {}
     for u in pairs(active) do units[#units + 1] = u end
     for _, u in ipairs(units) do Safe(Release, u) end
