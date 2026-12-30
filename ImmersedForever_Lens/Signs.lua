@@ -1,6 +1,7 @@
 -- What there is to do with a unit, as small icons with a word or a count:
 --
---   skull  3/8    one of your quests wants it killed
+--   skull         far above your level (the game won't say its level): stay away
+--   sword  3/8    one of your quests wants it killed
 --   bag    2/6    it drops something one of your quests wants
 --   !             it's part of a quest in some other way (talk, use...)
 --   bag    Loot   it's dead and there's loot on it for you
@@ -38,7 +39,8 @@ local OBJECTIVE, TITLE, PLAYER = LineType("QuestObjective", 8), LineType("QuestT
 -- (w: its width for a height of 1; lit: drawn again over itself this much,
 -- as light: the bag and the lock are too dark to tell on the plate otherwise)
 S.ART = {
-    kill = { atlas = "DungeonSkull", w = 1 },
+    danger = { atlas = "DungeonSkull", w = 1 },
+    kill = { atlas = "Crosshair_Attack_64", w = 1 },
     loot = { atlas = "Crosshair_lootall_64", w = 1, lit = 0.7 },
     quest = { atlas = "Crosshair_Quest_64", w = 1 },
     taken = { atlas = "groupfinder-icon-lock", w = 0.83, lit = 0.8 },
@@ -48,6 +50,7 @@ S.ART = {
 }
 local LOOT, TAKEN = { kind = "loot", text = "Loot" }, { kind = "taken", text = "Taken" }
 local ALLIANCE, HORDE, FFA = { kind = "alliance" }, { kind = "horde" }, { kind = "ffa" }
+local DANGER = { kind = "danger" }
 local QUEST = { kind = "quest" }
 local ORDER = { "kill", "loot", "quest" }
 -- (to place the frames by, with the layout editor open)
@@ -171,6 +174,13 @@ local function QuestSigns(unit)
     return e
 end
 
+-- (the game answers -1 for a level too far above yours: its own target frame
+-- shows a skull then)
+local function Danger(unit)
+    local ok, level = pcall(UnitLevel, unit)
+    return ok and IMF.Number(level) and level < 0 and CanAttack(unit)
+end
+
 local function PvP(unit)
     if Flag(UnitIsPVPFreeForAll, unit) then return FFA end
     if not Flag(UnitIsPVP, unit) then return nil end
@@ -192,10 +202,11 @@ function S.Read(unit, pvp)
         if Flag(UnitHasLootInteraction, unit) then out[1] = LOOT end
         return out
     end
+    if Danger(unit) then out[1] = DANGER end
     if Flag(UnitIsTapDenied, unit) and not Flag(UnitPlayerControlled, unit) then
-        out[1] = TAKEN
+        out[#out + 1] = TAKEN
     else
-        for i, sign in ipairs(e.signs) do out[i] = sign end
+        for _, sign in ipairs(e.signs) do out[#out + 1] = sign end
     end
     if pvp then out[#out + 1] = PvP(unit) end
     return out
@@ -209,14 +220,14 @@ local Row = {}
 
 -- Draws the signs left to right from the row's left edge and returns how
 -- wide it got (0: nothing to show). size: the icons' height; font: a file;
--- words: how many of them say their word or count (nil: every one)
+-- words: how many of those with one say their word or count (nil: every one)
 function Row:Set(signs, size, font, fontSize, words)
     words = words or #signs
     local key = size .. "|" .. tostring(font) .. "|" .. fontSize .. "|" .. words
     for _, sign in ipairs(signs) do key = key .. "|" .. sign.kind .. ":" .. (sign.text or "") end
     if self.key == key then return self.wide end
     self.key = key
-    local x = 0
+    local x, said = 0, 0
     for i, sign in ipairs(signs) do
         local it = self.items[i]
         if not it then
@@ -239,7 +250,8 @@ function Row:Set(signs, size, font, fontSize, words)
             it.lit:SetAlpha(art.lit)
         end
         x = x + w
-        local text = i <= words and sign.text or ""
+        local text = said < words and sign.text or ""
+        if text ~= "" then said = said + 1 end
         IMF.SetFont(it.text, font, fontSize, "OUTLINE")
         it.text:SetText(text)
         it.text:ClearAllPoints()

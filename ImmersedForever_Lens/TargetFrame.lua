@@ -3,7 +3,7 @@
 -- "wide" (the default) keeps it low, everything beside the diamond:
 --
 --   [ debuffs ...........]  [ buffs ............]
---   [skull] 3/8  Name <portrait> Elite Beast   Target: YOU
+--   [sword] 3/8  Name <portrait> Elite Beast   Target: YOU
 --   ============== <portrait> ==============          health, out from the middle
 --   ------------------ <portrait> ----------------          power, under it
 --   12.3K / 20K        62% (12) 540 / 1000   Aggro 100%
@@ -16,12 +16,12 @@
 --   ------------------    (12)  ----------------          power, under it
 --   12.3K / 20K                            62%
 --   Aggro 100%                       540 / 1000
---   [skull] 3/8    Name              Target: YOU   (rank's dragon by the diamond)
+--   [sword] 3/8    Name              Target: YOU   (rank's dragon by the diamond)
 --               Elite Beast
 --        [icon] ----- Fireball ----- 1.4               cast
 --
--- The icons at its left end (Signs.lua): a quest wants it killed, or what it
--- drops; loot on it for you; taken by someone else; flagged for PvP.
+-- The icons at its left end (Signs.lua): far above your level; a quest wants it
+-- killed, or what it drops; loot on it for you; taken by someone else; flagged for PvP.
 -- Behind the lines and the words, the player frame's backing (Plate.lua): a
 -- dark band fading out past both ends with a gold rule over and under it, or
 -- a box, or nothing (plate), so they read over any ground. In a fight its kind line steps aside (only the fight's). The diamond's rim takes
@@ -497,12 +497,16 @@ local function Level(unit)
         skull:Hide()
         return
     end
-    skull:SetShown(v <= 0)
-    level:SetText(v > 0 and v or "")
     local hard = Flag(function(u) return UnitCanAttack("player", u) end, unit)
+    -- (too high to tell: the skull is among the icons at the left, larger,
+    -- when those show; the badge says "??" then)
+    local listed = v <= 0 and hard and IMF.DB("target").signs and not Flag(UnitIsDead, unit)
+    skull:SetShown(v <= 0 and not listed)
+    level:SetText(v > 0 and v or listed and "??" or "")
     local diff = GetCreatureDifficultyColor or GetQuestDifficultyColor
     local c = hard and v > 0 and diff and diff(v)
-    if c then level:SetTextColor(Readable(c.r, c.g, c.b)) else level:SetTextColor(GOLD[1], GOLD[2], GOLD[3]) end
+    if listed then level:SetTextColor(Readable(1, 0.1, 0.1))
+    elseif c then level:SetTextColor(Readable(c.r, c.g, c.b)) else level:SetTextColor(GOLD[1], GOLD[2], GOLD[3]) end
 end
 
 local function Rank(unit)

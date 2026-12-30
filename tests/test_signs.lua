@@ -4,7 +4,7 @@ local IMF, W = T.IMF, T.W
 local S = IMF.Signs
 
 local NAMES = { "C_TooltipInfo", "C_QuestLog", "UnitIsDead", "UnitIsTapDenied", "UnitHasLootInteraction", "UnitCanAttack",
-    "UnitIsPVP", "UnitIsPVPFreeForAll", "UnitIsPlayer", "UnitPlayerControlled", "UnitFactionGroup", "issecretvalue" }
+    "UnitIsPVP", "UnitIsPVPFreeForAll", "UnitIsPlayer", "UnitPlayerControlled", "UnitFactionGroup", "UnitLevel", "issecretvalue" }
 local OBJECTIVES = {
     [1] = { { text = "3/8 Kobold Vermin slain", type = "monster", numFulfilled = 3, numRequired = 8, finished = false },
         { text = "2/6 Gold Dust", type = "item", numFulfilled = 2, numRequired = 6, finished = false } },
@@ -27,6 +27,7 @@ local function With(u, fn)
         _G[n] = function() return u[n] or false end
     end
     _G.UnitCanAttack = function() return u.foe ~= false end
+    _G.UnitLevel = function() return u.level or 12 end
     _G.UnitFactionGroup = function() return "Horde" end
     _G.issecretvalue = function(v) return v == "SECRET" end
     S.Forget()
@@ -72,6 +73,15 @@ T.test("signs: dead says loot or nothing; taken says only that", function()
     Expect({ lines = lines, UnitIsDead = true, UnitHasLootInteraction = true }, "loot Loot", "loot on it")
     Expect({ lines = lines, UnitIsDead = true }, "", "empty")
     Expect({ lines = lines, UnitIsTapDenied = true }, "taken Taken", "someone else's")
+end)
+
+T.test("signs: a skull only for an enemy far above your level, before its quest", function()
+    local lines = { Title(1), Goal("3/8 Kobold Vermin slain") }
+    Expect({ lines = lines, level = -1 }, "danger, kill 3/8", "too high")
+    Expect({ level = -1, UnitIsTapDenied = true }, "danger, taken Taken", "too high, someone else's")
+    Expect({ level = -1, foe = false }, "", "a friend")
+    Expect({ level = -1, UnitIsDead = true }, "", "dead")
+    Expect({ level = 20 }, "", "a known level")
 end)
 
 T.test("signs: the PvP shield comes last, only when asked, not on a guard of yours", function()
