@@ -381,8 +381,8 @@ both use that press.
 
 - **Options > AddOns > Immersed Forever** (works with the controller): glyph style at the top, each
   component's switches below it, and a page per piece.
-- **The settings window** (double-tap Start, or `/imf`): the same settings, made for the pad. L1 / R1
-  switch tabs, L2 / R2 pages, the D-pad moves and changes. **Y searches** every tab (type with the Steam
+- **The settings window** (double-tap Start, or `/imf`): the same settings, made for the pad. Each
+  component is an icon down the right side; L1 / R1 switch between them, L2 / R2 pages, the D-pad moves and changes. **Y searches** every tab (type with the Steam
   keyboard, Steam + X): matches show as you type and change right there; B clears the search. A **dot**
   marks every setting you've changed (and its page), and **X puts the picked one back** to its default.
 - **What's new**: after an update, the first time you log in, the settings window opens on a page
