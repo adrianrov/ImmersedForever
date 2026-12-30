@@ -22,6 +22,7 @@
 local IMF = ImmersedForever
 
 local C = IMF.Component({ key = "creel", title = "Creel", addon = "ImmersedForever_Creel",
+    icon = 136245, about = "Fishing: one button, your pole, the catch.",   -- (Trade_Fishing)
     notes = "Fishing for the Deck: one button casts and hooks, pole swap, a marker over the bobber, a small stringer." })
 IMF.Creel = C
 
