@@ -1,6 +1,6 @@
--- Makes ImmersedForever_Almanac/Data again after a game update:
---   lua5.1 scripts/almanac_data.lua <What's Training? folder> <SkillLineAbility.csv>
---       <SpellCooldowns.csv> ImmersedForever_Almanac/Data
+-- Makes ImmersedForever_Handbook/Data again after a game update:
+--   lua5.1 scripts/handbook_data.lua <What's Training? folder> <SkillLineAbility.csv>
+--       <SpellCooldowns.csv> ImmersedForever_Handbook/Data
 -- The folder is a copy of github.com/fusionpit/WhatsTraining; the tables are
 -- wago.tools' (db2/SkillLineAbility/csv?build=..., db2/SpellCooldowns/csv?...):
 -- put the build used in the heading below. Its files run with nothing of
@@ -59,7 +59,7 @@ local HEAD = [[
 ]]
 local f = io.open(OUT.."/ClassSpells.lua","w")
 f:write(HEAD:format("What each class trains: { level, spell, cost in copper, req = spells needed first,\n-- talent = the talent it needs, skills = { { skill line, rank } }, races, side }; quest: { level, spell, area, races }, learned\n-- from a quest; over: spells whose earlier ones go when a later one is learned", ""))
-f:write("local S = { over = {}, quest = {} }\nImmersedForever.Almanac.Spells = S\n", table.concat(o,"\n"), "\n"); f:close()
+f:write("local S = { over = {}, quest = {} }\nImmersedForever.Handbook.Spells = S\n", table.concat(o,"\n"), "\n"); f:close()
 -- colours
 local col = {}
 for line in io.lines(SLA) do
@@ -138,6 +138,6 @@ local ar = {} for _, a in ipairs(sorted(areas)) do ar[#ar+1] = ("[%d]=%d"):forma
 f = io.open(OUT.."/Recipes.lua","w")
 f:write(HEAD:format("Recipes by skill line: [spell] = { skill to learn it, turns yellow, turns grey, cost in\n-- copper, how it's learned (t trainer, v vendor, q quest, d drop, f fishing, a with the\n-- profession, o other), trainers, vendors (each a set in P.sets), slow = has a long cooldown };\n-- ranks: { cap, name, spell, skill, cost, level, trainers, vendors, book };\n-- npcs: { name, side, then map, x, y for each place }; areas: area -> map",
   ", with the skill where\n-- each recipe turns yellow and grey, and cooldowns, from the game's SkillLineAbility and\n-- SpellCooldowns tables (wago.tools, build 1.60.1.71619)"))
-f:write("local R, K, P = {}, {}, {}\nlocal A = ImmersedForever.Almanac\nA.Recipes, A.Ranks, A.Places = R, K, P\n", table.concat(r,"\n"), "\nP.npcs = {\n", table.concat(npcs,"\n"), "\n}\nP.sets = {\n", table.concat(sets,"\n"), "\n}\nP.areas = { ", table.concat(ar,", "), " }\n"); f:close()
+f:write("local R, K, P = {}, {}, {}\nlocal A = ImmersedForever.Handbook\nA.Recipes, A.Ranks, A.Places = R, K, P\n", table.concat(r,"\n"), "\nP.npcs = {\n", table.concat(npcs,"\n"), "\n}\nP.sets = {\n", table.concat(sets,"\n"), "\n}\nP.areas = { ", table.concat(ar,", "), " }\n"); f:close()
 print("spells", nspell, "recipes", stats.n, "nocolour", stats.nocol, stats.ex, "taught, no trainer place", stats.notr, "npcs", #npcs, "no position", nopos, "sets", #sets, "slow", stats.cd, stats.cdx)
 for k,v in pairs(stats.codes) do io.write(k,"=",v," ") end print()

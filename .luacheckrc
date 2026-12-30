@@ -2,7 +2,7 @@
 -- the repository's root; CI runs both before a release.
 std = "lua51"
 max_line_length = false
-exclude_files = { "ImmersedForever/Data/Recipes.lua", "ImmersedForever_Almanac/Data/", "dist/" }
+exclude_files = { "ImmersedForever/Data/Recipes.lua", "ImmersedForever_Handbook/Data/", "dist/" }
 
 ignore = {
     "212",          -- unused arguments (self, event, ... in handlers)
@@ -27,7 +27,7 @@ globals = {
     "BINDING_NAME_IMMERSEDFOREVER_QUILL_BOTTOM",
     "BINDING_HEADER_IMMERSEDFOREVER_CREEL", "BINDING_NAME_IMMERSEDFOREVER_CREEL_TOGGLE",
     "ImmersedForeverCreelChar",
-    "BINDING_HEADER_IMMERSEDFOREVER_ALMANAC", "BINDING_NAME_IMMERSEDFOREVER_ALMANAC_TOGGLE",
+    "BINDING_HEADER_IMMERSEDFOREVER_HANDBOOK", "BINDING_NAME_IMMERSEDFOREVER_HANDBOOK_TOGGLE",
 }
 
 -- What they read: the game's API and other addons'. A name the game doesn't

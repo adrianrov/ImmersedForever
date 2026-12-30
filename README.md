@@ -8,7 +8,7 @@ Like [Improved Forever](https://github.com/markgravity/ImprovedForever), it's a 
 |---|---|---|
 | **Immersed Forever** (core) | `ImmersedForever` | Settings window, button glyphs (PlayStation / Xbox / Switch / automatic), movers, gear scoring, game data (the game's recipes; quests from QuestieDB when installed), sources (which installed addon answers what), `/imf report`. Required; shows nothing by itself. |
 | **Immersed Forever: Lens** | `ImmersedForever_Lens` | The HUD: quest arrow, compass, cast bar, nameplates, target frame, player and pet frame, gamepad action bar, sidebar, loot and roll card. Inspired by (and partly adapted from) Improved Forever: Immersion. |
-| **Immersed Forever: Almanac** | `ImmersedForever_Almanac` | A guide on the pad: the class spells you can train and what they cost, what to make next to level each profession (about how many, what it needs, what else would do), and the way to the nearest trainer. |
+| **Immersed Forever: Handbook** | `ImmersedForever_Handbook` | A guide on the pad: the class spells you can train and what they cost, what to make next to level each profession (about how many, what it needs, what else would do), and the way to the nearest trainer. |
 | **Immersed Forever: Creel** | `ImmersedForever_Creel` | Fishing made for the Deck: one button casts and hooks the bobber, your best lure on Y, your pole swapped in and your weapons back when you fight, a marker over the bobber, a thin strip with the cast's time, your skill and lure, a small stringer of your catches beside the minimap, and a calmer HUD while you fish. Steps aside for Improved Forever's Fishing, Better Fishing and Fishing Mode. |
 | **Immersed Forever: Quill** | `ImmersedForever_Quill` | The game's chat made for the Deck: placed and sized in the bottom-left corner, bigger text, fading when nothing is said, short channel names, alerts for whispers and your name, quick replies and scrolling from the pad. Steps aside for Prat, Chatter, Glass and ElvUI's chat. |
 | **Immersed Forever: Satchel** | `ImmersedForever_Satchel` | Additions to the game's own bags: upgrade arrows (from Pawn or its own scoring), clean-up on a stick press, junk sold and gear repaired at merchants, and a helper that picks what to throw away when the bags fill up. |
@@ -285,10 +285,10 @@ quest areas and tracking all keep working.
 - `/imf sextant probe` lists what the game's minimap has and which add-ons are in the tray (for a bug
   report), `/imf sextant reset` puts it back in the corner.
 
-## Almanac: what's in it
+## Handbook: what's in it
 - **Open it** from the quick menu (L3 + R3, **Guide**), with L3 in the game's professions window or at a
-  trainer (straight to that profession or your class), "Open the Almanac" (Keybindings > AddOns), or
-  `/imf guide`. Out of a fight only.
+  trainer (straight to that profession or your class), "Open the Handbook" (Keybindings > AddOns), or
+  `/imf handbook`. Out of a fight only.
 - **Now**: class spells ready to train and their total against your gold, ranks ready to learn, the next
   thing to make for each profession.
 - **Class**: every spell your trainer teaches, by level, with its cost; Y hides the ones you don't want.
@@ -423,7 +423,7 @@ both use that press.
   points at and why), `/imf tooltip` (what showed the last buff tooltip).
 - Signet: `/imf signet` (show or hide its panel at the auction house).
 - Sextant: `/imf sextant` (show or hide the minimap), `/imf sextant probe`, `/imf sextant reset`.
-- Almanac: `/imf guide` (`now`, `class`, `professions`; `stop` takes its map pin off), `/imf guide probe`.
+- Handbook: `/imf handbook` (`now`, `class`, `professions`; `stop` takes its map pin off), `/imf handbook probe`.
 - Creel: `/imf fish` (start or stop fishing), `/imf fish probe`.
 - Quill: `/imf quill` (quick replies), `/imf quill phrase add <text>`, `/imf quill im`, `/imf quill probe`, `/imf quill reset`.
 - Satchel: `/imf satchel full` (what it would throw away), `/imf satchel sort`, `/imf satchel source`

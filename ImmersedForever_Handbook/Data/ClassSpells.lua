@@ -4,7 +4,7 @@
 -- Made from What's Training?'s data for this game (fusionpit and
 -- contributors, MIT; see LICENSE). Not edited by hand.
 local S = { over = {}, quest = {} }
-ImmersedForever.Almanac.Spells = S
+ImmersedForever.Handbook.Spells = S
 S.DRUID = {
 {1,1126,10},
 {4,8921,100},

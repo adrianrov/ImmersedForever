@@ -1,4 +1,4 @@
--- Immersed Forever: Almanac. A guide on the pad, in one window of three
+-- Immersed Forever: Handbook. A guide on the pad, in one window of three
 -- pages (L1 / R1):
 --   Now          what's worth doing: class spells ready to train, the next
 --                rank of each profession, the next thing to make
@@ -8,7 +8,7 @@
 -- X on anything with a place shows the way (your map pin, which Lens's arrow
 -- and compass follow); Y on something to make puts what's missing on
 -- Signet's shopping list.
---   Almanac.lua   what the character has: professions, known spells, items
+--   Handbook.lua   what the character has: professions, known spells, items
 --   Spells.lua    the class's spells        Places.lua  trainers, the way
 --   Route.lua     what to make to level     Pages.lua   the pages' rows
 --   Window.lua    the window                Ways.lua    opening it
@@ -18,25 +18,25 @@
 -- worked out here from those and from prices, never copied from a guide.
 local IMF = ImmersedForever
 
-local A = IMF.Component({ key = "almanac", title = "Almanac", addon = "ImmersedForever_Almanac",
+local A = IMF.Component({ key = "handbook", title = "Handbook", addon = "ImmersedForever_Handbook",
     icon = 133741, about = "The guide: what to train, what to make, where trainers are.",   -- (INV_Misc_Book_09)
     notes = "A guide on the pad: spells to train, what to make to level a profession, and where the trainers are." })
-IMF.Almanac = A
+IMF.Handbook = A
 
 IMF.RegisterDefaults({
-    almanac = { enabled = true, professions = true, trainers = true, hint = true, tip = true, page = "now", ahead = 10, chars = {} },
+    handbook = { enabled = true, professions = true, trainers = true, hint = true, tip = true, page = "now", ahead = 10, chars = {} },
 })
 -- (each character's picks and trainers are data, not settings)
-if IMF.Profiles and IMF.Profiles.KeepOut then IMF.Profiles.KeepOut("almanac", { "chars", "page" }) end
+if IMF.Profiles and IMF.Profiles.KeepOut then IMF.Profiles.KeepOut("handbook", { "chars", "page" }) end
 
 A.ICON = "Interface\\Icons\\INV_Misc_Book_09"
 
-function A.On() return IMF.DB("almanac").enabled end
+function A.On() return IMF.DB("handbook").enabled end
 
 -- This character's own: hidden = { [spell] = true }, picks = { [line] = {
 -- [spell] = true } }, trainers = { { name, map, x, y } }, line
 function A.Char()
-    local s = IMF.DB("almanac")
+    local s = IMF.DB("handbook")
     s.chars = s.chars or {}
     local key = IMF.Profiles and IMF.Profiles.CharKey and IMF.Profiles.CharKey()
         or (UnitName("player") or "?") .. "-" .. (GetRealmName() or "?")

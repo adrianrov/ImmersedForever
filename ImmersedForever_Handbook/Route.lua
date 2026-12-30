@@ -16,7 +16,7 @@
 -- counts by a guess (four times what a merchant pays for it) to compare
 -- recipes only: the window never shows a guess as a price.
 local IMF = ImmersedForever
-local A = IMF.Almanac
+local A = IMF.Handbook
 local R = {}
 A.Route = R
 

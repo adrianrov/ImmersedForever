@@ -164,7 +164,7 @@ IMF.Needs("ImmersedForever_Creel", "Creel", {
     { "cvar:Sound_SFXVolume", "the louder splash", opt = true },
 })
 
-IMF.Needs("ImmersedForever_Almanac", "Almanac", {
+IMF.Needs("ImmersedForever_Handbook", "Handbook", {
     { "GetProfessions", "your professions and their skill", any = { "GetProfessions", "C_SkillInfo.GetSkillLineInfoByID" } },
     { "C_SpellBook.IsSpellKnown", "the spells and recipes you know", any = { "C_SpellBook.IsSpellKnown", "IsPlayerSpell" } },
     { "C_Spell.GetSpellName", "names of spells and recipes" },

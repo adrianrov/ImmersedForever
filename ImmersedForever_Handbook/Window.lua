@@ -7,7 +7,7 @@
 --   L3       options             View  the tooltip     B  back, close
 -- Out of a fight only: the pad's presses are lent to it while it's up.
 local IMF = ImmersedForever
-local A = IMF.Almanac
+local A = IMF.Handbook
 local G = A.Pages
 
 A.ROWS = 10
@@ -24,7 +24,7 @@ local frame, buttons, rows, lines, tabs = nil, {}, {}, {}, {}
 local function Glyph(k, text) return IMF.Glyphs.Markup(k, text or 13) end
 local function Accent() return IMF.Color(IMF.DB("menu").accent, "gold") end
 local function Sound(kit, id) if PlaySound then PlaySound(SOUNDKIT and SOUNDKIT[kit] or id) end end
-local function S() return IMF.DB("almanac") end
+local function S() return IMF.DB("handbook") end
 
 local function NewFrame(kind, name, parent, template)
     if template then
@@ -587,7 +587,7 @@ local function Tabs()
 end
 
 local function Make()
-    frame = CreateFrame("Frame", "ImmersedForeverAlmanac", nil, "BackdropTemplate")
+    frame = CreateFrame("Frame", "ImmersedForeverHandbook", nil, "BackdropTemplate")
     frame:SetFrameStrata("FULLSCREEN_DIALOG")
     frame:SetSize(W, TITLE + HEAD + A.ROWS * ROW_H + FOOT + 8)
     frame:SetPoint("CENTER", 0, 30)
@@ -643,7 +643,7 @@ local function Make()
     frame.opts = o
     frame:Hide()
     for key, name in pairs(NAV) do
-        local b = CreateFrame("Button", "ImmersedForeverAlmanacKey" .. key, frame)
+        local b = CreateFrame("Button", "ImmersedForeverHandbookKey" .. key, frame)
         b:SetScript("OnClick", function() A.Press(name) end)
         buttons[key] = b
     end
@@ -662,8 +662,8 @@ end
 function A.IsOpen() return frame ~= nil and frame:IsShown() == true end
 
 function A.Open(page, line)
-    if not A.On() then IMF.Print("the Almanac is off (its settings page turns it on).") return false end
-    if IMF.InCombat() then IMF.Print("the Almanac opens out of a fight.") return false end
+    if not A.On() then IMF.Print("the Handbook is off (its settings page turns it on).") return false end
+    if IMF.InCombat() then IMF.Print("the Handbook opens out of a fight.") return false end
     if not frame then Make() end
     -- (no parent: the interface's own size by hand)
     local ok, scale = pcall(UIParent.GetEffectiveScale, UIParent)

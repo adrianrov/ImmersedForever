@@ -148,7 +148,7 @@ end
 local cache = { focus = nil, others = {} }
 local dirty = true
 
--- Your map pin, while you track it (the Almanac's "Show the way" sets one)
+-- Your map pin, while you track it (the Handbook's "Show the way" sets one)
 local function Pin()
     if not (C_SuperTrack and C_SuperTrack.IsSuperTrackingUserWaypoint and C_Map and C_Map.GetUserWaypoint) then return nil end
     local ok, on = pcall(C_SuperTrack.IsSuperTrackingUserWaypoint)

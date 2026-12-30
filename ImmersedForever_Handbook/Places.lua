@@ -3,7 +3,7 @@
 -- Class trainers aren't in that data: the ones you've visited are
 -- remembered, and QuestieDB is asked when it's installed.
 local IMF = ImmersedForever
-local A = IMF.Almanac
+local A = IMF.Handbook
 local P = {}
 A.Way = P
 
@@ -239,7 +239,7 @@ function P.Show(place)
     end
     local tomtom = _G.TomTom
     if type(tomtom) == "table" and tomtom.AddWaypoint and pcall(tomtom.AddWaypoint, tomtom, place.map, place.x / 100, place.y / 100,
-        { title = place.name, from = "Almanac" }) then
+        { title = place.name, from = "Handbook" }) then
         return true, "TomTom shows the way: " .. text
     end
     return false, "The game won't take a pin on that map. It's at " .. text

@@ -1,0 +1,5 @@
+<Bindings>
+    <Binding name="IMMERSEDFOREVER_HANDBOOK_TOGGLE" header="IMMERSEDFOREVER_HANDBOOK" category="ADDONS">
+        if ImmersedForever and ImmersedForever.Handbook then ImmersedForever.Handbook.Toggle() end
+    </Binding>
+</Bindings>

@@ -5,7 +5,7 @@
 --     place = function() -> where X leads, go = { page, line }, spell, item,
 --     step, line, hide = the spell Y hides }
 local IMF = ImmersedForever
-local A = IMF.Almanac
+local A = IMF.Handbook
 local G = {}
 A.Pages = G
 
@@ -164,7 +164,7 @@ function G.Class()
             rows[#rows + 1] = row
         end
     end
-    local ahead, beyond = A.Level() + (IMF.DB("almanac").ahead or 10), 0
+    local ahead, beyond = A.Level() + (IMF.DB("handbook").ahead or 10), 0
     for _, g in ipairs(cls.later) do
         if g.level <= ahead then
             if Head(rows, "Level " .. g.level, IMF.Money(g.cost), "level" .. g.level) then
@@ -252,7 +252,7 @@ function G.Professions()
         Head(rows, "Ranks")
         local r = A.NextRank(p)
         if r then rows[#rows + 1] = RankRow(p, r) else Note(rows, "You have the top rank.") end
-        Note(rows, "It goes up as you gather. Where to gather isn't in the Almanac yet.")
+        Note(rows, "It goes up as you gather. Where to gather isn't in the Handbook yet.")
         return rows
     end
     local plan = A.Route.Plan(p.line)
@@ -350,9 +350,9 @@ end
 function G.Title(page)
     if page == "professions" then
         local p = G.Line()
-        if p then return ("Almanac: %s %d / %d"):format(p.name, p.rank, p.max) end
+        if p then return ("Handbook: %s %d / %d"):format(p.name, p.rank, p.max) end
     elseif page == "class" then
-        return ("Almanac: %s, level %d"):format((A.Call(UnitClass, "player")) or "Class", A.Level())
+        return ("Handbook: %s, level %d"):format((A.Call(UnitClass, "player")) or "Class", A.Level())
     end
-    return "Almanac"
+    return "Handbook"
 end

@@ -1,8 +1,8 @@
--- The Almanac: the class's spells, the way to level a profession, the
+-- The Handbook: the class's spells, the way to level a profession, the
 -- places, the window's buttons
 local T = ...
 local W, IMF = T.W, T.IMF
-local A = IMF.Almanac
+local A = IMF.Handbook
 local R, G, P = A.Route, A.Pages, A.Way
 
 local KEEP = { "UnitLevel", "UnitClass", "UnitRace", "UnitFactionGroup", "IsPlayerSpell", "C_SpellBook", "C_SkillInfo", "GetProfessions",
@@ -51,13 +51,13 @@ local function Run(fn)
     end
     IMF.Game.Questie = function() return nil end
     P.ForgetQuestie()
-    IMF.DB("almanac").chars = {}
+    IMF.DB("handbook").chars = {}
     A.Forget()
     local ok, err = pcall(fn)
     P.Stop()
     IMF.ReagentPrice, IMF.CraftingRecipe, IMF.Game.Questie = reagent, recipe, questie
     for _, k in ipairs(KEEP) do rawset(_G, k, saved[k]) end
-    IMF.DB("almanac").chars, IMF.DB("almanac").page = {}, "now"
+    IMF.DB("handbook").chars, IMF.DB("handbook").page = {}, "now"
     P.ForgetQuestie()
     A.Forget()
     if not ok then error(err, 0) end
@@ -299,7 +299,7 @@ Test("the window: pages, folds, what else, your pick, hiding, back out", functio
     known[3756] = true
     A.Forget()
     T.ok(A.Open("now"), "opens")
-    local frame = _G.ImmersedForeverAlmanac
+    local frame = _G.ImmersedForeverHandbook
     rawset(frame, "IsShown", function() return true end)
     T.ok(#A.rows > 3, "rows")
     T.eq(A.Focused().kind, "row", "not on a heading")
@@ -359,10 +359,10 @@ Test("L3 waits for the window it belongs to, and goes with it", function()
     T.eq(bound, "PADLSTICK", "the professions window: L3")
     A.Ways.OnProfession(false)
     T.eq(bound, nil, "given back")
-    IMF.DB("almanac").professions = false
+    IMF.DB("handbook").professions = false
     A.Ways.OnProfession(true)
     T.eq(bound, nil, "the setting off")
-    IMF.DB("almanac").professions = true
+    IMF.DB("handbook").professions = true
     _G.SetOverrideBindingClick, _G.ClearOverrideBindings = set, clear
 end)
 
@@ -371,7 +371,7 @@ T.test("the settings page's headers fit their one line", function()
     O.Build()
     local seen = 0
     for _, tab in ipairs(O.tabs) do
-        if tab.name:find("Almanac") then
+        if tab.name:find("Handbook") then
             for _, page in ipairs(tab.pages) do
                 for _, item in ipairs(page.items) do
                     if item.kind == "header" then

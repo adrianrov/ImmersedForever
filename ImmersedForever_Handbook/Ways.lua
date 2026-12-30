@@ -1,15 +1,15 @@
 -- The ways in: the quick menu's Guide row, L3 while the game's professions
 -- window or a trainer's is open (straight to that profession, or your class),
--- the key binding "Open the Almanac", and /imf guide. L3 acts as it's let
+-- the key binding "Open the Handbook", and /imf handbook. L3 acts as it's let
 -- go, so L3 + R3 is still the quick menu. The game's own code gives L3
 -- nothing to do in either window.
 local IMF = ImmersedForever
-local A = IMF.Almanac
-local M = IMF.Module("AlmanacWays")
+local A = IMF.Handbook
+local M = IMF.Module("HandbookWays")
 A.Ways = M
 
 local at = nil           -- { page, line } while one of those windows is open
-local opener = CreateFrame("Button", "ImmersedForeverAlmanacOpen", UIParent)
+local opener = CreateFrame("Button", "ImmersedForeverHandbookOpen", UIParent)
 opener:SetSize(1, 1)
 opener:RegisterForClicks("AnyUp")
 
@@ -24,12 +24,12 @@ hint.bg:SetVertexColor(0.04, 0.035, 0.03, 0.85)
 hint.text = IMF.Text(hint, IMF.FONT_PLAIN, 13)
 hint.text:SetPoint("CENTER")
 
--- (a small word over the window's top right corner: L3 Almanac)
+-- (a small word over the window's top right corner: L3 Handbook)
 local function Hint(on)
-    local over = on and IMF.DB("almanac").hint and IMF.OnController() and (at.page == "professions" and _G.ProfessionsFrame or _G.ClassTrainerFrame)
+    local over = on and IMF.DB("handbook").hint and IMF.OnController() and (at.page == "professions" and _G.ProfessionsFrame or _G.ClassTrainerFrame)
     if over and at.trainer then over = _G.ClassTrainerFrame end
     if type(over) ~= "table" or not (over.IsShown and over:IsShown()) then hint:Hide() return end
-    hint.text:SetText(IMF.Glyphs.Markup("PADLSTICK", 13) .. " Almanac")
+    hint.text:SetText(IMF.Glyphs.Markup("PADLSTICK", 13) .. " Handbook")
     hint:SetWidth((hint.text:GetStringWidth() or 100) + 16)
     hint:ClearAllPoints()
     hint:SetPoint("BOTTOMRIGHT", over, "TOPRIGHT", -4, 2)
@@ -60,14 +60,14 @@ end
 
 function M.At() return at end
 function M.OnProfession(open)
-    if open and IMF.DB("almanac").professions then at = { page = "professions", line = OpenLine() }
+    if open and IMF.DB("handbook").professions then at = { page = "professions", line = OpenLine() }
     elseif at and not at.trainer then at = nil end
     M.Apply()
 end
 function M.OnTrainer(open)
     if open then
         local page, line = A.Way.Visit()
-        if page and IMF.DB("almanac").trainers then at = { page = page, line = line, trainer = true } end
+        if page and IMF.DB("handbook").trainers then at = { page = page, line = line, trainer = true } end
     elseif at and at.trainer then at = nil end
     M.Apply()
 end
@@ -91,24 +91,24 @@ ev:SetScript("OnEvent", function(_, event)
     elseif event == "PLAYER_REGEN_ENABLED" then M.Apply() end
 end)
 
-IMF.QuickAction({ key = "guide", order = 30, label = "Guide (Almanac)", close = true,
+IMF.QuickAction({ key = "handbook", order = 30, label = "Handbook", close = true,
     shown = function() return A.On() end,
     run = function() C_Timer.After(0, function() A.Open() end) end })
 
 local PAGES = { now = "now", class = "class", spells = "class", professions = "professions", profession = "professions", prof = "professions" }
-IMF.Command({ "guide", "almanac" }, function(rest)
+IMF.Command({ "handbook", "guide" }, function(rest)
     local word = type(rest) == "string" and rest:match("%a+")
     word = word and word:lower()
     if word == "probe" then return A.Probe() end
     if word == "stop" then return A.Way.Stop() end
     A.Toggle(word and PAGES[word])
-end, "/imf guide [now | class | professions | stop | probe] - the Almanac: what to train and make next (stop: takes its map pin off)")
+end, "/imf handbook [now | class | professions | stop | probe] - the Handbook: what to train and make next (stop: takes its map pin off)")
 
 -- What the game answered, for a bug report
 function A.Probe(say)
     say = say or IMF.Print
     local cls = A.ClassSpells()
-    say(("Almanac: level %d, side %s; %d spells ready, %d waiting, %d levels to come"):format(A.Level(), tostring(A.Side()),
+    say(("Handbook: level %d, side %s; %d spells ready, %d waiting, %d levels to come"):format(A.Level(), tostring(A.Side()),
         #cls.ready, #cls.waiting, #cls.later))
     for _, p in ipairs(A.Professions()) do
         local known, all = 0, 0
@@ -117,15 +117,15 @@ function A.Probe(say)
             if A.Knows(spell) then known = known + 1 end
         end
         local st = not A.GATHER[p.line] and A.Route.Next(p.line)
-        say(("Almanac: %s (%d) %d / %d, %d of %d recipes known, next: %s"):format(p.name, p.line, p.rank, p.max, known, all,
+        say(("Handbook: %s (%d) %d / %d, %d of %d recipes known, next: %s"):format(p.name, p.line, p.rank, p.max, known, all,
             st and ("%s x%d to %d"):format(A.SpellName(st.spell), st.n, st.to) or "none"))
     end
     local t = A.Way.ClassTrainer()
     local map = C_Map or {}
-    say(("Almanac: class trainer: %s; map pins: %s; Signet: %s; QuestieDB: %s"):format(t and A.Way.Text(t) or "none known",
+    say(("Handbook: class trainer: %s; map pins: %s; Signet: %s; QuestieDB: %s"):format(t and A.Way.Text(t) or "none known",
         type(map.SetUserWaypoint) == "function" and "yes" or "no", IMF.Signet and "yes" or "no", IMF.Game.HasQuestie() and "yes" or "no"))
 end
-if IMF.ReportPart then IMF.ReportPart("Almanac", function(say) A.Probe(say) end) end
+if IMF.ReportPart then IMF.ReportPart("Handbook", function(say) A.Probe(say) end) end
 
-BINDING_HEADER_IMMERSEDFOREVER_ALMANAC = "Immersed Forever: Almanac"
-BINDING_NAME_IMMERSEDFOREVER_ALMANAC_TOGGLE = "Open the Almanac"
+BINDING_HEADER_IMMERSEDFOREVER_HANDBOOK = "Immersed Forever: Handbook"
+BINDING_NAME_IMMERSEDFOREVER_HANDBOOK_TOGGLE = "Open the Handbook"

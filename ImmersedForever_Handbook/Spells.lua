@@ -1,7 +1,7 @@
 -- The class's trainer spells, in groups: ready now, waiting on something,
 -- by level to come, and the ones you've hidden
 local IMF = ImmersedForever
-local A = IMF.Almanac
+local A = IMF.Handbook
 
 local function Race()
     local _, _, id = A.Call(UnitRace, "player")

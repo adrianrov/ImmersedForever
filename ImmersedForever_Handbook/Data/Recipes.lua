@@ -8,7 +8,7 @@
 -- each recipe turns yellow and grey, and cooldowns, from the game's SkillLineAbility and
 -- SpellCooldowns tables (wago.tools, build 1.60.1.71619). Not edited by hand.
 local R, K, P = {}, {}, {}
-local A = ImmersedForever.Almanac
+local A = ImmersedForever.Handbook
 A.Recipes, A.Ranks, A.Places = R, K, P
 R[129] = {
 [3275]={1,30,60,0,"a",0,0},
