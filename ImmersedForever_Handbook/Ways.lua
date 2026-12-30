@@ -1,6 +1,6 @@
 -- The ways in. While the game's professions window or its spellbook is open:
--- a Handbook tab at the foot of its right side, L3, and in the professions
--- window R1 past its last tab. The Handbook then stands in for that window,
+-- a Handbook button in its title bar with L3 on it, a tab at the foot of its
+-- right side, and in the professions window R1 past its last tab. The Handbook then stands in for that window,
 -- in its place, and B gives it back. At a trainer, L3 opens it beside the
 -- trainer's window. From anywhere: the quick menu's Handbook row, the key
 -- binding "Open the Handbook", and /imf handbook. L3 acts as it's let go,
@@ -68,12 +68,16 @@ local function PlaceTab(spot)
     end
     local r, g, b = IMF.Color(IMF.DB("menu").accent, "gold")
     t:Set(A.ICON, false, r, g, b)
-    t:SetFrameStrata(book:GetFrameStrata() or "MEDIUM")
-    t:SetFrameLevel(Of(book, "GetFrameLevel", 1) + 20)
+    -- (over the whole window: the spellbook's own pieces sit up to 5,500
+    -- levels above it, and hid the tab when it had to go inside)
+    t:SetFrameStrata("HIGH")
+    t:SetFrameLevel(40)
     t:SetScale(Of(book, "GetEffectiveScale", 1) / Of(UIParent, "GetEffectiveScale", 1))
     t:ClearAllPoints()
-    -- (What's Training? has its tab in this corner: ours over it)
-    local other = spot.kind == "professions" and _G.WhatsTrainingCraftingTab
+    -- (What's Training? has its tab in this corner unless it's been moved,
+    -- drawn over everything and shown a moment after the window: ours over it)
+    local other = spot.kind == "professions" and _G.WT_ProfessionTabPosition ~= "top" and _G.WT_ProfessionTabPosition ~= "bottom"
+        and _G.WhatsTrainingCraftingTab
     if Shown(other) then t:SetPoint("BOTTOMLEFT", other, "TOPLEFT", 0, 2)
     elseif OnScreen(book) then t:SetPoint("BOTTOMLEFT", book, "BOTTOMRIGHT", 0, 10)
     else t:SetPoint("BOTTOMRIGHT", book, "BOTTOMRIGHT", -4, 40) end
@@ -150,26 +154,55 @@ local opener = CreateFrame("Button", "ImmersedForeverHandbookOpen", UIParent)
 opener:SetSize(1, 1)
 opener:RegisterForClicks("AnyUp")
 
-local hint = CreateFrame("Frame", nil, UIParent)
-hint:SetSize(120, 24)
-hint:SetFrameStrata("HIGH")
-hint:Hide()
-hint.bg = hint:CreateTexture(nil, "BACKGROUND")
-hint.bg:SetAllPoints()
-hint.bg:SetTexture(IMF.WHITE)
-hint.bg:SetVertexColor(0.04, 0.035, 0.03, 0.85)
-hint.text = IMF.Text(hint, IMF.FONT_PLAIN, 14)
-hint.text:SetPoint("CENTER")
+-- The button in words: the book, L3 and "Handbook". In the title bar of the
+-- professions window and the spellbook, left of the bar's own buttons; over
+-- a trainer's window, whose bar is too short for it.
+local plate = CreateFrame("Button", "ImmersedForeverHandbookButton", UIParent)
+M.plate = plate
+plate:SetSize(120, 20)
+plate:SetFrameStrata("HIGH")
+plate:SetFrameLevel(50)
+plate:SetClampedToScreen(true)
+plate:RegisterForClicks("AnyUp")
+plate:Hide()
+plate.edge = plate:CreateTexture(nil, "BACKGROUND", nil, 0)
+plate.edge:SetAllPoints()
+plate.edge:SetTexture(IMF.WHITE)
+plate.bg = plate:CreateTexture(nil, "BACKGROUND", nil, 1)
+plate.bg:SetPoint("TOPLEFT", 1, -1)
+plate.bg:SetPoint("BOTTOMRIGHT", -1, 1)
+plate.bg:SetTexture(IMF.WHITE)
+plate.bg:SetVertexColor(0.04, 0.035, 0.03, 1)
+plate.icon = plate:CreateTexture(nil, "ARTWORK")
+plate.icon:SetSize(16, 16)
+plate.icon:SetPoint("LEFT", 3, 0)
+plate.icon:SetTexture(A.ICON)
+if plate.icon.SetTexCoord then plate.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93) end
+plate.text = IMF.Text(plate, IMF.FONT_PLAIN, 14)
+plate.text:SetPoint("LEFT", 24, 0)
 
--- (over the trainer's window, which has no tab of ours: L3 Handbook)
+local BAR = { "CloseButton", "MaximizeMinimizeButton", "MaximizeMinimize" }   -- (what the title bar has of its own)
 local function Hint(on)
     local spot = on and M.At()
-    if not (spot and spot.beside and S().hint and IMF.OnController() and Shown(spot.frame)) then hint:Hide() return end
-    hint.text:SetText(IMF.Glyphs.Markup("PADLSTICK", 14) .. " Handbook")
-    hint:SetWidth((hint.text:GetStringWidth() or 100) + 16)
-    hint:ClearAllPoints()
-    hint:SetPoint("BOTTOMRIGHT", spot.frame, "TOPRIGHT", -4, 2)
-    hint:Show()
+    if not (spot and S().hint and Shown(spot.frame)) then plate:Hide() return end
+    local book = spot.frame
+    local r, g, b = IMF.Color(IMF.DB("menu").accent, "gold")
+    plate.edge:SetVertexColor(r, g, b, 0.8)
+    plate.text:SetText((IMF.OnController() and IMF.Glyphs.Markup("PADLSTICK", 14) .. " " or "") .. "Handbook")
+    plate:SetWidth((plate.text:GetStringWidth() or 90) + 32)
+    plate:SetScale(Of(book, "GetEffectiveScale", 1) / Of(UIParent, "GetEffectiveScale", 1))
+    plate:ClearAllPoints()
+    if spot.beside then plate:SetPoint("BOTTOMRIGHT", book, "TOPRIGHT", -4, 2)
+    else
+        local right = Of(book, "GetRight", 0)
+        local x = right - 6
+        for _, key in ipairs(BAR) do
+            local f = rawget(book, key)
+            if Shown(f) then x = math.min(x, Of(f, "GetLeft", x) - 2) end
+        end
+        plate:SetPoint("RIGHT", book, "TOPRIGHT", x - right, -11)
+    end
+    plate:Show()
 end
 
 local watch = CreateFrame("Frame")
@@ -177,11 +210,11 @@ watch:Hide()
 function M.Apply()
     DrawTabs()
     watch:SetShown(M.At() ~= nil and A.On() and not A.IsOpen())
+    local on = M.At() and A.On() and not A.IsOpen()
+    Hint(on and not InCombatLockdown())
     if InCombatLockdown() then return end
     ClearOverrideBindings(opener)
-    local on = M.At() and A.On() and not A.IsOpen()
     if on then SetOverrideBindingClick(opener, true, "PADLSTICK", opener:GetName()) end
-    Hint(on)
     if not A.On() and A.IsOpen() then A.Close() end
 end
 
@@ -191,6 +224,15 @@ function M.OpenAt()
     A.Open(spot.page, spot.line, spot.view)
 end
 opener:SetScript("OnClick", M.OpenAt)
+plate:SetScript("OnClick", M.OpenAt)
+
+-- (the windows are fitted to the screen, widened and joined by What's
+-- Training?'s tab after they open: ours are put in place again as they are)
+function M.Follow()
+    if not M.At() then return end
+    DrawTabs()
+    Hint(A.On() and not A.IsOpen() and not InCombatLockdown())
+end
 
 ---------------------------------------------------------------------------
 -- R1 past the professions window's last tab. Its tabs are only looked at;
@@ -213,7 +255,13 @@ function M.PastLast(down)
     M.last, was = now, down
     return false
 end
-watch:SetScript("OnUpdate", function()
+local since = 0
+watch:SetScript("OnUpdate", function(_, elapsed)
+    since = since + (elapsed or 0)
+    if since > 0.25 then
+        since = 0
+        M.Follow()
+    end
     M.PastLast(IsKeyDown and IsKeyDown("PADRSHOULDER") == true or false)
 end)
 
@@ -247,9 +295,9 @@ end
 function M.OnTrainer(open)
     Remove("trainer")
     if open then
-        local page, line = A.Way.Visit()
+        local page, line, view = A.Way.Visit()
         if page and S().trainers then
-            Add({ kind = "trainer", page = page, line = line, view = page == "professions" and "recipes" or nil,
+            Add({ kind = "trainer", page = page, line = line, view = page == "professions" and "recipes" or view,
                 frame = _G.ClassTrainerFrame, beside = true })
         end
     end
@@ -263,6 +311,20 @@ local function Hook(frame, fn)
     frame:HookScript("OnHide", function() fn(false) end)
     if Shown(frame) then fn(true) end
 end
+-- (and by the game's own word for it, which What's Training? goes by: both
+-- say the same thing, so either will do)
+local function Told(event, frame, fn)
+    if type(EventRegistry) ~= "table" or not EventRegistry.RegisterCallback then return end
+    pcall(EventRegistry.RegisterCallback, EventRegistry, event, function()
+        C_Timer.After(0, function() if Shown(frame()) and not A.dock then fn(true) end end)
+    end, M)
+end
+Told("ProfessionsFrame.Show", function() return _G.ProfessionsFrame end, function(on) M.OnProfession(on) end)
+Told("PlayerSpellsFrame.SpellBookFrame.Show", function()
+    local f = _G.PlayerSpellsFrame
+    return type(f) == "table" and f.SpellBookFrame
+end, function(on) M.OnSpellbook(on) end)
+
 local HOOKS = {
     Blizzard_Professions = function() Hook(_G.ProfessionsFrame, M.OnProfession) end,
     Blizzard_PlayerSpells = function()
@@ -297,7 +359,7 @@ ev:SetScript("OnEvent", function(_, event, name)
     elseif event == "PLAYER_REGEN_DISABLED" then
         -- (just before the fight locks the buttons: L3 given back)
         ClearOverrideBindings(opener)
-        hint:Hide()
+        plate:Hide()
     elseif event == "PLAYER_REGEN_ENABLED" then M.Apply() end
 end)
 
@@ -310,10 +372,11 @@ IMF.Command({ "handbook", "guide" }, function(rest)
     local word = type(rest) == "string" and rest:match("%a+")
     word = word and word:lower()
     if word == "recipes" then return A.Open("professions", nil, "recipes") end
+    if word == "weapons" then return A.Open("class", nil, "weapons") end
     if word == "probe" then return A.Probe() end
     if word == "stop" then return A.Quest.Stop() end
     A.Toggle(word and PAGES[word])
-end, "/imf handbook [now | class | professions | recipes | stop | probe] - the Handbook: what to train and make next (stop: takes its map pin off)")
+end, "/imf handbook [now | class | weapons | professions | recipes | stop | probe] - the Handbook: what to train and make next (stop: takes its map pin off)")
 
 -- What the game answered, for a bug report
 function A.Probe(say)
@@ -343,6 +406,12 @@ function A.Probe(say)
                 f:GetRight() or 0, UIParent:GetWidth() or 0))
         end
     end
+    for kind, tab in pairs(TABS) do
+        say(("Handbook: tab %s: %s at %.0f, %.0f, %s %d"):format(kind, tab:IsVisible() and "shown" or "hidden", Of(tab, "GetLeft", 0),
+            Of(tab, "GetBottom", 0), tostring(tab:GetFrameStrata()), Of(tab, "GetFrameLevel", 0)))
+    end
+    say(("Handbook: title bar button %s at %.0f, %.0f; What's Training? tab %s"):format(M.plate:IsVisible() and "shown" or "hidden",
+        Of(M.plate, "GetLeft", 0), Of(M.plate, "GetBottom", 0), Shown(_G.WhatsTrainingCraftingTab) and "shown" or "not there"))
     say(("Handbook: class trainer: %s; map pins: %s; Signet: %s; QuestieDB: %s"):format(t and A.Way.Text(t) or "none known",
         type(map.SetUserWaypoint) == "function" and "yes" or "no", IMF.Signet and "yes" or "no", IMF.Game.HasQuestie() and "yes" or "no"))
 end

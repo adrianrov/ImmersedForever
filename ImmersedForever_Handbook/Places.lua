@@ -152,13 +152,13 @@ function P.ClassTrainer()
 end
 function P.ForgetQuestie() fromQuestie = nil end
 
--- (whether the open trainer teaches your class's spells: a weapon master or
--- a riding trainer doesn't)
-function P.TeachesClass()
+-- (whether the open trainer teaches any of these: { level, spell }; a
+-- weapon master or a riding trainer teaches none of your class's spells)
+function P.Teaches(list)
     local n = A.Call(GetNumTrainerServices)
     if not IMF.Number(n) then return false end
     local names = {}
-    for _, e in ipairs(A.Spells[select(2, A.Call(UnitClass, "player"))] or {}) do names[A.SpellName(e[2])] = true end
+    for _, e in ipairs(list or {}) do names[A.SpellName(e[2])] = true end
     names["..."] = nil
     for i = 1, n do
         local name = A.Words((A.Call(GetTrainerServiceInfo, i)))
@@ -168,7 +168,8 @@ function P.TeachesClass()
 end
 
 -- (a trainer's window opened: a class trainer is remembered, with where
--- you stand; answers the profession of one who teaches one)
+-- you stand; answers the page they go with, the profession of one who
+-- teaches one, and the class page's list)
 function P.Visit()
     local name = A.Words(A.Call(UnitName, "npc"))
     if A.Call(IsTradeskillTrainer) == true then
@@ -182,13 +183,17 @@ function P.Visit()
         return "professions"
     end
     local me = P.Me()
-    if name and me and me.x and P.TeachesClass() then
+    local token = select(2, A.Call(UnitClass, "player")) or ""
+    local class = P.Teaches(A.Spells[token])
+    if class and name and me and me.x then
         local list = A.Char().trainers
         for i = #list, 1, -1 do if list[i].name == name then table.remove(list, i) end end
         table.insert(list, 1, { name = name, map = me.map, x = me.x * 100, y = me.y * 100 })
         while #list > 12 do table.remove(list) end
-        return "class"
     end
+    if class then return "class", nil, "spells" end
+    if P.Teaches(A.Spells.weapons) then return "class", nil, "weapons" end
+    if P.Teaches(A.Spells.pet[token]) then return "class", nil, "pet" end
 end
 
 ---------------------------------------------------------------------------

@@ -13,10 +13,14 @@ Handbook.lua
 Data\ClassSpells.lua
 Data\Recipes.lua
 Data\Quests.lua
+Data\Sources.lua
 Spells.lua
 Places.lua
+Weapons.lua
+Origin.lua
 Route.lua
 Quest.lua
+Train.lua
 Pages.lua
 Step.lua
 Window.lua

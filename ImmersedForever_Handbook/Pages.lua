@@ -33,9 +33,15 @@ function G.TabIndex(page)
     for i, t in ipairs(G.Tabs()) do if t.page == page and (not line or t.line == line) then return i end end
     return 1
 end
--- A profession's two lists (L2 / R2)
+-- A page's lists (L2 / R2): a profession's two; your class's spells, the
+-- weapon skills, and what your pet or demons learn
 G.VIEWS = { { "level", "Level it up" }, { "recipes", "Recipes to learn" } }
+local SPELLS, WEAPONS = { "spells", "Class spells" }, { "weapons", "Weapon skills" }
 function G.Views(page)
+    if page == "class" then
+        local _, token = A.Call(UnitClass, "player")
+        return { SPELLS, WEAPONS, A.HasPetSkills() and { "pet", token == "WARLOCK" and "Grimoires" or "Pet training" } or nil }
+    end
     local p = page == "professions" and G.Line()
     return p and next(A.Recipes[p.line] or {}) and G.VIEWS or nil
 end
@@ -65,12 +71,14 @@ end
 G.Where = Where
 
 -- (folds last until you log out)
-G.folds = { hidden = true, later = true, other = true }
+G.folds = { hidden = true, later = true, other = true, weaponsknown = true }
 local function Head(rows, text, right, fold, icon)
     local folded = fold and G.folds[fold] or false
     rows[#rows + 1] = { kind = "head", key = "h:" .. (fold or text), text = text, right = right, fold = fold, folded = folded, icon = icon }
     return not folded
 end
+-- (the open trainer's, all at once: first, when you're at one)
+local function TrainRow(rows, page, view) rows[#rows + 1] = A.Train.Row(page, view) end
 local function Note(rows, text) rows[#rows + 1] = { kind = "note", key = "n:" .. text, text = text } end
 
 ---------------------------------------------------------------------------
@@ -132,6 +140,13 @@ function G.Now()
         rows[#rows + 1] = { kind = "row", key = "class", icon = A.ICON, go = { "class" }, title = "No spells to train yet",
             sub = nextUp and ("next at level %d: %s, %s"):format(nextUp.level, Plural(#nextUp.rows, "spell"), IMF.Money(nextUp.cost))
                 or "you know them all", dim = true }
+    end
+    local w = A.Weapons()
+    if #w.ready > 0 then
+        local m = w.masters[1]
+        rows[#rows + 1] = { kind = "row", key = "weapons", icon = A.SpellIcon(w.ready[1].spell), go = { "class", nil, "weapons" },
+            title = Plural(#w.ready, "weapon skill") .. " to learn", sub = #m.teaches .. " from " .. Where(m),
+            right = IMF.Money(w.cost), color = w.cost > Purse() and ORANGE or GREEN, place = function() return m end }
     end
     for _, e in ipairs(cls.quests) do
         local st = e.level <= A.Level() and A.Quest.Next(e.spell)
@@ -214,6 +229,7 @@ function G.Class()
     local rows = {}
     local cls = A.ClassSpells()
     local trainer = A.Way.ClassTrainer()
+    TrainRow(rows, "class", "spells")
     if #cls.ready > 0 then
         Head(rows, "Ready to train", ("%s in all, you have %s"):format(IMF.Money(cls.cost), IMF.Money(Purse())))
         for _, e in ipairs(cls.ready) do
@@ -221,6 +237,8 @@ function G.Class()
             row.color = e.cost > Purse() and ORANGE or GREEN
             rows[#rows + 1] = row
         end
+        local cheaper = A.CheaperIn()
+        if #cheaper > 0 then Note(rows, "10% less at a trainer in " .. table.concat(cheaper, " or ") .. ": you're Honored there.") end
     else
         Head(rows, "Ready to train")
         Note(rows, "Nothing right now.")
@@ -256,6 +274,93 @@ function G.Class()
             row.dim = true
             rows[#rows + 1] = row
         end
+    end
+    return rows
+end
+
+-- The weapon skills: what you could learn, and which master teaches the
+-- most of it
+local function WeaponRow(e)
+    local near = A.Way.Nearest(e.places)
+    return { kind = "row", key = "w" .. e.spell, icon = A.SpellIcon(e.spell), spell = e.spell, hide = e.spell, hidden = e.hidden,
+        title = A.SpellName(e.spell), sub = near and Where(near) or nil, right = IMF.Money(e.cost), place = function() return near end }
+end
+function G.Weapons()
+    local rows, w = {}, A.Weapons()
+    TrainRow(rows, "class", "weapons")
+    if #w.ready > 0 then
+        Head(rows, "To learn", ("%s in all, you have %s"):format(IMF.Money(w.cost), IMF.Money(Purse())))
+        for _, e in ipairs(w.ready) do
+            local row = WeaponRow(e)
+            row.color = e.cost > Purse() and ORANGE or GREEN
+            rows[#rows + 1] = row
+        end
+        Head(rows, "Weapon masters")
+        for _, m in ipairs(w.masters) do
+            local names = {}
+            for _, spell in ipairs(m.teaches) do names[#names + 1] = A.SpellName(spell) end
+            rows[#rows + 1] = { kind = "row", key = "m" .. m.name, icon = A.SpellIcon(m.teaches[1]), title = Where(m), sub = table.concat(names, ", "),
+                right = #m.teaches .. " to learn", rightSub = m.honored and "10% less, Honored" or nil, place = function() return m end }
+        end
+    else
+        Head(rows, "To learn")
+        Note(rows, #w.later > 0 and "Nothing more at your level." or "You know every weapon your class can use.")
+    end
+    for _, e in ipairs(w.later) do
+        Head(rows, "Level " .. e.level)
+        local row = WeaponRow(e)
+        row.dim = true
+        rows[#rows + 1] = row
+    end
+    if #w.known > 0 and Head(rows, "You know", tostring(#w.known), "weaponsknown") then
+        for _, e in ipairs(w.known) do
+            rows[#rows + 1] = { kind = "row", key = "w" .. e.spell, icon = A.SpellIcon(e.spell), spell = e.spell, title = A.SpellName(e.spell), dim = true }
+        end
+    end
+    if #w.hidden > 0 and Head(rows, "Hidden", tostring(#w.hidden), "hidden") then
+        for _, e in ipairs(w.hidden) do
+            local row = WeaponRow(e)
+            row.dim = true
+            rows[#rows + 1] = row
+        end
+    end
+    return rows
+end
+
+-- What a hunter's pet learns, or the grimoires for a warlock's demons
+function G.Pet()
+    local rows, p = {}, A.PetSkills()
+    local tomes = p.kind == "tomes"
+    local trainer = A.Way.ClassTrainer()
+    local function Row(e, dim)
+        return { kind = "row", key = "p" .. e.spell, icon = e.item and A.ItemIcon(e.item) or A.SpellIcon(e.spell), spell = e.spell,
+            hide = e.spell, hidden = e.hidden, title = A.SpellName(e.spell), dim = dim,
+            sub = Join(A.SpellRank(e.spell), e.demon == "Succubus" and "Succubus or Incubus" or e.demon), right = IMF.Money(e.cost),
+            place = function() return trainer end }
+    end
+    TrainRow(rows, "class", "pet")
+    if #p.ready > 0 then
+        Head(rows, tomes and "To buy at a demon trainer" or "Ready at a pet trainer", ("%s in all, you have %s"):format(IMF.Money(p.cost), IMF.Money(Purse())))
+        Note(rows, tomes and "They stand near the warlock trainers. A demon's own are seen when it's out." or "They stand near the hunter trainers.")
+        for _, e in ipairs(p.ready) do
+            local row = Row(e)
+            row.color = e.cost > Purse() and ORANGE or GREEN
+            rows[#rows + 1] = row
+        end
+    else
+        Head(rows, tomes and "To buy at a demon trainer" or "Ready at a pet trainer")
+        Note(rows, "Nothing right now.")
+    end
+    local ahead, beyond = A.Level() + (IMF.DB("handbook").ahead or 10), 0
+    for _, g in ipairs(p.later) do
+        if g.level > ahead then beyond = beyond + #g.rows
+        elseif Head(rows, "Level " .. g.level, IMF.Money(g.cost), "pet" .. g.level) then
+            for _, e in ipairs(g.rows) do rows[#rows + 1] = Row(e, true) end
+        end
+    end
+    if beyond > 0 then Note(rows, ("And %d more after level %d."):format(beyond, ahead)) end
+    if #p.hidden > 0 and Head(rows, "Hidden", tostring(#p.hidden), "hidden") then
+        for _, e in ipairs(p.hidden) do rows[#rows + 1] = Row(e, true) end
     end
     return rows
 end
@@ -340,7 +445,12 @@ local FROM = { q = "from a quest", d = "dropped by enemies", f = "from fishing",
 local function LearnRow(p, e)
     local row = e.row
     local grey = row[3] <= p.rank
-    local from = e.how == "vendor" and "a merchant sells it" or e.how == "other" and FROM[row[5]:match("[qdfo]")] or nil
+    local from = e.how == "vendor" and "a merchant sells it" or nil
+    local spot
+    if e.how == "other" then
+        from, spot = A.Origin.Short(e.spell)
+        from = from or FROM[row[5]:match("[qdfo]")]
+    end
     local up = grey and "won't raise your skill any more" or row[1] <= p.rank and "raises your skill to " .. row[3] or nil
     local out = { kind = "row", key = "r" .. e.spell, icon = A.SpellIcon(e.spell), spell = e.spell, line = p.line, title = A.SpellName(e.spell),
         sub = Join(row[1] > p.rank and "skill " .. row[1] or nil, e.why, from, up),
@@ -348,7 +458,7 @@ local function LearnRow(p, e)
         step = { kind = "recipe", spell = e.spell, row = row, how = e.how, why = e.why, trainers = row[6], vendors = row[7],
             from = from },
         place = function()
-            if e.how == "other" then return nil end
+            if e.how == "other" then return spot end
             return A.Way.Near(e.how == "vendor" and row[7] or row[6])
         end }
     if out.right and row[1] <= p.rank and not e.why then out.color = row[4] > Purse() and ORANGE or GREEN end
@@ -359,6 +469,7 @@ function G.Recipes()
     local p = G.Line()
     if not p then return G.Level() end
     local all = A.Route.Learnable(p.line)
+    if (A.Ways.At() or {}).line == p.line then TrainRow(rows, "professions", "recipes") end
     local function List(text, list, fold, right)
         if #list > 0 and Head(rows, text, right or tostring(#list), fold) then
             for _, e in ipairs(list) do rows[#rows + 1] = LearnRow(p, e) end
@@ -432,7 +543,9 @@ function G.Detail(row)
             end
         end
         if st.how == "other" then
-            Add({ kind = "text", text = "The recipe: " .. (st.from or "not known") })
+            local lines = A.Origin.Lines(st.spell)
+            for _, l in ipairs(lines) do Add(l) end
+            if #lines == 0 then Add({ kind = "text", text = "The recipe: " .. (st.from or "not known") }) end
         else
             Add({ kind = "head", text = st.how == "vendor" and "Who sells it" or "Who teaches it" })
             for _, pl in ipairs(G.Closest(st.how == "vendor" and st.vendors or st.trainers, 3)) do
@@ -473,7 +586,7 @@ function G.Closest(set, n)
 end
 
 function G.Rows(page, view)
-    if page == "class" then return G.Class() end
+    if page == "class" then return view == "weapons" and G.Weapons() or view == "pet" and G.Pet() or G.Class() end
     if page == "professions" then
         return view == "recipes" and G.Views(page) and G.Recipes() or G.Level()
     end
@@ -483,7 +596,7 @@ end
 -- The top of the window, so it's plain whose page this is: { name, sub,
 -- icon, rank, max }
 local RANKS = { [75] = "Apprentice", [150] = "Journeyman", [225] = "Expert", [300] = "Artisan" }
-function G.Header(page)
+function G.Header(page, view)
     local class, token = A.Call(UnitClass, "player")
     class = A.Words(class) or "Class"
     if page == "professions" then
@@ -493,7 +606,8 @@ function G.Header(page)
         end
         return { name = "Professions", sub = "None yet", icon = A.ICON }
     elseif page == "class" then
-        return { name = class .. " spells", sub = ("Level %d, you have %s"):format(A.Level(), IMF.Money(Purse())), icon = G.ClassIcon(token) }
+        local name = view == "weapons" and "Weapon skills" or view == "pet" and (token == "WARLOCK" and "Grimoires for your demons" or "Pet training")
+        return { name = name or class .. " spells", sub = ("Level %d, you have %s"):format(A.Level(), IMF.Money(Purse())), icon = G.ClassIcon(token) }
     end
     return { name = "What to do now", sub = ("Level %d %s, you have %s"):format(A.Level(), class, IMF.Money(Purse())), icon = A.ICON }
 end

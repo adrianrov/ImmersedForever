@@ -299,10 +299,10 @@ quest areas and tracking all keep working.
   report), `/imf sextant reset` puts it back in the corner.
 
 ## Handbook: what's in it
-- **A tab in the game's own windows**: the professions window and the spellbook get a Handbook tab at the
-  foot of their right side. L3 or a click opens it (in the professions window, R1 past the last tab too). It
-  takes that window's place, on the same profession or your class, and B gives the window back. At a trainer,
-  L3 opens it beside the trainer's window.
+- **A button in the game's own windows**: the professions window and the spellbook get a Handbook button in
+  their title bar, with L3 on it, and a tab at the foot of their right side. L3 or a click opens it (in the
+  professions window, R1 past the last tab too). It takes that window's place, on the same profession or your
+  class, and B gives the window back. At a trainer or a weapon master, L3 opens it beside their window.
 - **Or from anywhere**: the quick menu (L3 + R3, **Handbook**), "Open the Handbook" (Keybindings > AddOns), or
   `/imf handbook`. Out of a fight only.
 - **Tabs down the right side** (L1 / R1): what to do now, your class, and one for each profession by its
@@ -310,6 +310,12 @@ quest areas and tracking all keep working.
 - **What to do now**: for your class and each profession, the spells, ranks and recipes ready to learn, what
   they cost, and the next thing to make.
 - **Your class**: every spell your trainer teaches, by level, with its cost; Y hides the ones you don't want.
+- **Weapon skills** (R2 on your class's page): the ones your class can still learn, what each costs, the level
+  it asks, the nearest weapon master who teaches it, and what each master has for you, so one trip does.
+- **Pet training and grimoires** (R2 again): what a hunter's pet learns, or the grimoires for a warlock's
+  demons. The game only says what the pet that's out knows, so the rest is remembered as it's seen.
+- **Everything at once**: at a trainer, the first row learns all they teach you now; A asks, A again pays.
+  What you've hidden is left out. It says too when a city you're Honored with charges 10% less.
 - **Spells from quests** (a rogue's poisons, a warlock's demons, a druid's forms...): the next quest, who starts
   it and where. A unfolds every step; X puts it on your map, and moves on to the next one as you take and hand
   them in. A quest in your log is followed in the game, so its own markers and Lens's arrow lead you. Most
@@ -318,7 +324,8 @@ quest areas and tracking all keep working.
   recipes and today's prices: about how many to make, what you have of what it needs and what else would do
   (A on one of those makes it your pick). **Recipes to learn** is every recipe you don't know: at a trainer
   now, soon, from merchants, waiting on something else (a level, a specialization, a standing), later, and
-  those from quests and enemies that your skill reaches. Gathering professions show their ranks, for now.
+  those from quests and enemies that your skill reaches, with which quest, who starts it, or what drops it and
+  where. Gathering professions show their ranks, for now.
 - **X shows the way** to the nearest trainer or merchant: a map pin, which Lens's arrow and compass follow.
   It comes off when you arrive. **Y** puts what's missing on Signet's shopping list.
 - **The next step on screen**: with Lens, a card on the sidebar says the next thing to do ("Train 3 spells",
@@ -451,7 +458,7 @@ both use that press.
   points at and why), `/imf tooltip` (what showed the last buff tooltip).
 - Signet: `/imf signet` (show or hide its panel at the auction house).
 - Sextant: `/imf sextant` (show or hide the minimap), `/imf sextant probe`, `/imf sextant reset`.
-- Handbook: `/imf handbook` (`now`, `class`, `professions`, `recipes`; `stop` takes its map pin off), `/imf handbook probe`.
+- Handbook: `/imf handbook` (`now`, `class`, `weapons`, `professions`, `recipes`; `stop` takes its map pin off), `/imf handbook probe`.
 - Creel: `/imf fish` (start or stop fishing), `/imf fish probe`.
 - Quill: `/imf quill` (quick replies), `/imf quill phrase add <text>`, `/imf quill im`, `/imf quill probe`, `/imf quill reset`.
 - Satchel: `/imf satchel full` (what it would throw away), `/imf satchel sort`, `/imf satchel source`

@@ -7,7 +7,8 @@ local R, G, P = A.Route, A.Pages, A.Way
 
 local KEEP = { "UnitLevel", "UnitClass", "UnitRace", "UnitFactionGroup", "IsPlayerSpell", "C_SpellBook", "C_SkillInfo", "GetProfessions",
     "GetProfessionInfo", "C_TradeSkillUI", "C_Item", "C_Spell", "C_Map", "C_SuperTrack", "UiMapPoint", "GetMoney", "TomTom",
-    "GetNumTrainerServices", "GetTrainerServiceInfo", "IsTradeskillTrainer", "UnitName", "CreateVector2D", "C_QuestLog", "GetLibQuestieDB" }
+    "GetNumTrainerServices", "GetTrainerServiceInfo", "GetTrainerServiceCost", "GetTrainerServiceStepIndex", "BuyTrainerService", "C_TooltipInfo",
+    "C_Trainer", "C_Reputation", "GetRealZoneText", "ClassTrainerFrame", "IsTradeskillTrainer", "UnitName", "CreateVector2D", "C_QuestLog", "GetLibQuestieDB" }
 local known, bags, price, prof, saved
 
 local function Point(x, y) return { x = x, y = y, GetXY = function() return x, y end } end
@@ -599,4 +600,145 @@ Test("QuestieDB's order and places come first, when it's there", function()
     local st = QQ.Next(POISONS)
     T.eq(st.quest, 900, "its first quest")
     T.eq(st.place.name .. st.place.map, "Someone" .. map, "its place")
+end)
+
+---------------------------------------------------------------------------
+-- Weapon skills, pets, where recipes come from, learning it all at once
+---------------------------------------------------------------------------
+local function Key(rows, key) for _, r in ipairs(rows) do if r.key == key then return r end end end
+
+T.test("weapon and source data: everyone in it is there", function()
+    local S = A.Spells
+    for _, w in ipairs(S.weapons) do
+        T.ok(w[3] > 0 and #w[5] > 0, "cost and masters of " .. w[2])
+        for _, i in ipairs(w[5]) do T.ok(S.masters[i], "master " .. i) end
+    end
+    for spell, e in pairs(A.Sources) do
+        for _, k in ipairs({ "drop", "pick", "chest", "inside" }) do
+            for _, i in ipairs(e[k] or {}) do T.ok(A.From[i], spell .. ": " .. i) end
+        end
+        for _, q in ipairs(e.quests or {}) do T.ok(q[5] == 0 or A.From[q[5]], spell .. ": who gives it") end
+    end
+end)
+
+Test("weapon skills: your class's, your side's masters, the level, known and hidden", function()
+    known[198] = true
+    local w = A.Weapons()
+    T.eq(Find(w.ready, 198), nil, "maces known")
+    T.ok(Find(w.known, 198), "and listed so")
+    T.ok(Find(w.ready, 196), "axes to learn")
+    T.eq(Find(w.ready, 264), nil, "no bows for a shaman")
+    for _, m in ipairs(w.masters) do T.ok(m.name ~= "Woo Ping", "not the Alliance's") end
+    T.ok(#w.masters[1].teaches >= #w.masters[#w.masters].teaches, "the one who teaches the most first")
+    A.SetHidden(196, true)
+    local after = A.Weapons()
+    T.eq(after.cost, w.cost - 1000, "hidden: out of the total")
+    T.eq(#after.hidden, 1, "but kept")
+    _G.UnitClass = function() return "Warrior", "WARRIOR", 1 end
+    _G.UnitLevel = function() return 19 end
+    T.eq(A.Weapons().later[1].spell, 200, "polearms wait for 20")
+    T.ok(Key(G.Now(), "weapons"), "among what to do now")
+end)
+
+Test("the class page's lists: L2 and R2, and a third for a pet", function()
+    local frame = A.Open("class") and _G.ImmersedForeverHandbook
+    T.eq(#G.Views("class"), 2, "a shaman has two")
+    A.Press("GROUPNEXT")
+    T.eq(A.classView, "weapons", "R2: weapon skills")
+    T.ok(Key(A.rows, "w196"), "its rows")
+    A.Press("GROUPNEXT")
+    T.eq(A.classView, "weapons", "no further")
+    A.Press("GROUPPREV")
+    T.eq(A.classView, "spells", "L2: back")
+    _G.UnitClass = function() return "Hunter", "HUNTER", 3 end
+    T.eq(#G.Views("class"), 3, "a hunter's pet")
+    _G.C_SpellBook = { IsSpellInSpellBook = function(spell, bank) return bank == 1 and spell == 4189 end }
+    A.SeePet()
+    _G.C_SpellBook = {}
+    _G.C_Spell = { GetSpellName = function(s) return (s == 4187 or s == 4188 or s == 4189) and "Armor" or "spell" .. s end }
+    local p = A.PetSkills()
+    T.eq(p.known, 3, "the third rank known, and the two before it")
+    T.ok(Find(p.ready, 24545), "another skill still to train")
+    A.Close()
+    A.classView = "spells"
+    frame:GetScript("OnHide")(frame)
+end)
+
+Test("a recipe from a quest or an enemy says which, and where", function()
+    local quest, drop
+    for spell, e in pairs(A.Sources) do
+        local q = e.quests and e.quests[1]
+        if q and q[4] ~= "A" and q[5] ~= 0 and A.From[q[5]][4] and A.From[q[5]][2] ~= "A" then quest = quest or spell end
+        if not e.quests and e.drop and #e.drop == 1 and A.From[e.drop[1]][4] then drop = drop or spell end
+    end
+    local words, place = A.Origin.Short(quest)
+    T.ok(words:find("^quest: "), words)
+    T.ok(place and place.map, "who gives it, on the map")
+    T.eq(A.Origin.Lines(quest)[1].text, "From a quest", "the right side")
+    words = A.Origin.Short(drop)
+    T.ok(words:find("^dropped by "), words)
+    T.eq(A.Origin.Lines(drop)[2].kind, "place", "X can lead there")
+end)
+
+Test("everything a trainer teaches, on the second A, hidden ones left out", function()
+    local bought, money = {}, 500
+    _G.GetMoney = function() return money end
+    local list = { { "spell1", "available", 100 }, { "spell2", "unavailable", 100 }, { "spell3", "available", 200 }, { "Mining", "available", 10, true }, { "spell5", "available", 50 } }
+    _G.GetNumTrainerServices = function() return #list end
+    _G.GetTrainerServiceInfo = function(i) return list[i][1], list[i][2] end
+    _G.GetTrainerServiceCost = function(i) return list[i][3], list[i][4] end
+    _G.GetTrainerServiceStepIndex = function() return nil end
+    _G.C_TooltipInfo = { GetTrainerService = function(i) return { id = i } end }
+    _G.BuyTrainerService = function(i) bought[#bought + 1] = i end
+    _G.ClassTrainerFrame = Book(338, 424)
+    local visit = P.Visit
+    P.Visit = function() return "class", nil, "spells" end
+    A.Ways.OnTrainer(true)
+    P.Visit = visit
+    A.SetHidden(5, true)
+    local ok, err = pcall(function()
+        local row = A.Train.Row("class", "spells")
+        T.ok(row.title:find("all 2"), row.title)
+        T.eq(A.Train.Row("class", "weapons"), nil, "only on their page")
+        A.Train.Press()
+        T.eq(#bought, 0, "the first A asks")
+        list[1][3] = 150
+        A.Train.Press()
+        T.eq(#bought, 0, "the price changed: asks again")
+        A.Train.Press()
+        T.eq(table.concat(bought, " "), "3 1", "both, from the last; no profession, nothing hidden")
+        money = 10
+        T.ok(A.Train.Press():find("more than you have"), "too dear: says so")
+        T.eq(#bought, 2, "and buys nothing")
+    end)
+    A.Ways.OnTrainer(false)
+    if not ok then error(err, 0) end
+end)
+
+Test("the way in shows over the game's window, wherever it ends up", function()
+    local M, was, wt = A.Ways, rawget(_G, "ProfessionsFrame"), rawget(_G, "WhatsTrainingCraftingTab")
+    local book = Book(673, 594)
+    book.CloseButton = Book(24, 24)
+    function book.CloseButton:GetLeft() return 676 end
+    _G.ProfessionsFrame, _G.WhatsTrainingCraftingTab = book, nil
+    M.OnProfession(true)
+    local tab, at, side = _G.ImmersedForeverHandbookDoorprofessions, nil, nil
+    rawset(tab, "SetPoint", function(_, _, to) at = to end)
+    rawset(M.plate, "SetPoint", function(_, _, _, _, x) side = x end)
+    local strata, shown
+    rawset(M.plate, "Show", function() shown = true end)
+    rawset(M.plate, "Hide", function() shown = false end)
+    rawset(tab, "SetFrameStrata", function(_, s) strata = s end)
+    M.Follow()
+    T.eq(at, book, "in the corner")
+    T.eq(strata, "HIGH", "over the window's own pieces")
+    T.eq(side, -26, "the button left of the close button")
+    T.eq(shown, true, "shown")
+    _G.WhatsTrainingCraftingTab = Book(45, 55)
+    M.Follow()
+    T.eq(at, _G.WhatsTrainingCraftingTab, "What's Training?'s tab came after: ours over it")
+    M.OnProfession(false)
+    T.eq(shown, false, "gone with the window")
+    for _, k in ipairs({ "SetPoint", "SetFrameStrata", "Show", "Hide" }) do rawset(tab, k, nil) rawset(M.plate, k, nil) end
+    _G.ProfessionsFrame, _G.WhatsTrainingCraftingTab = was, wt
 end)
