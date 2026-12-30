@@ -63,7 +63,7 @@ IMF.Needs("ImmersedForever_Lens", "Lens", {
     { "C_UnitAuras.GetAuraDuration", "aura sweeps in a fight" },
     { "IsPlayerSpell", "buff reminders: the spells you know", any = { "IsPlayerSpell", "C_SpellBook.IsSpellKnown" } },
     { "GetActionInfo", "buff reminders: the button a spell is on", opt = true },
-    { "GetWeaponEnchantInfo", "buff reminders: poisons and weapon spells", opt = true },
+    { "C_Item.GetWeaponEnchantInfo", "buff reminders: poisons and weapon spells", any = { "C_Item.GetWeaponEnchantInfo", "GetWeaponEnchantInfo" }, opt = true },
     { "AuraContainerSortMethod", "buff reminders in a fight", opt = true },
     { "C_ActionBar.GetActionCooldownDuration", "gamepad bar cooldowns" },
     { "C_QuestLog.GetNumQuestWatches", "sidebar quests" },

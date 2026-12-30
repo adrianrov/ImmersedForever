@@ -4,11 +4,11 @@
 -- the buff is on, with the pad button the spell is under.
 -- Out of a fight what's on you (and on your target) is read. In a fight
 -- Forever keeps auras secret from addons, so there the game draws the
--- answer: each reminder sits in a window its own size (it clips), hung on
--- the right edge of an aura container of the game's that looks only for that
--- buff. With the buff on, the container is as wide as the window and pushes
--- the diamond out of sight; without it, the container has no width and the
--- diamond shows. We never learn which. The idea is Prepped's (MIT, Excessive).
+-- answer: each reminder shows through a window (it clips) that starts at the
+-- right edge of an aura container of the game's that looks only for that
+-- buff. With the buff on, the container is as wide as the diamond's box and
+-- nothing is left of the window; without it, the container is a pixel wide
+-- and the diamond shows. We never learn which. The idea is Prepped's (MIT, Excessive).
 -- Without containers: what was missing as the fight began, until you cast it.
 -- A poison or a shaman's weapon spell can't be asked for in a fight: not said.
 local IMF = ImmersedForever
@@ -163,7 +163,8 @@ end
 ---------------------------------------------------------------------------
 -- Is it on? true, false, or nil (can't be read now)
 ---------------------------------------------------------------------------
--- Every aura's name and id on a unit; nil when they can't be read
+-- Every aura's name and id on a unit; nil when they can't be read at all,
+-- hidden = true when some of them can't
 local function Auras(unit, filter)
     local get = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
     if not get then return nil end
@@ -172,8 +173,8 @@ local function Auras(unit, filter)
         local ok, a = pcall(get, unit, i, filter)
         if not ok or Secret(a) then return nil end
         if not a then break end
-        if Secret(a.name) or Secret(a.spellId) then return nil end
-        list[#list + 1] = { name = Words(a.name), id = Num(a.spellId) }
+        if Secret(a.name) or Secret(a.spellId) then list.hidden = true
+        else list[#list + 1] = { name = Words(a.name), id = Num(a.spellId) } end
     end
     return list
 end
@@ -194,6 +195,8 @@ local function Meets(g, list)
             return true
         end
     end
+    -- (it may be one of the hidden ones)
+    if list.hidden then return nil end
     return false
 end
 
@@ -205,20 +208,42 @@ local function Poison()
             local it = Ask(c.GetContainerItemInfo, bag, slot)
             local id = type(it) == "table" and Num(it.itemID)
             for _, p in ipairs(POISONS) do if id == p then return it end end
+            -- (one not listed: by its name, in English)
+            local name = id and Words(it.itemName)
+            if name and (name:find("Poison$") or name:find("Poison [IVX]+$")) then return it end
         end
     end
 end
 
+-- A poison or a weapon spell on the main hand? nil when it can't be read.
+-- Forever keeps these ("Imbue") apart from stones and oils ("Temporary"),
+-- which can sit on the same weapon; the old GetWeaponEnchantInfo only tells
+-- of the second kind there, so it's asked only where the new one is missing.
+local MAIN_SLOT, TEMPORARY = 0, 2
+local function Imbued()
+    if C_Item and C_Item.GetWeaponEnchantInfo then
+        local ok, list = pcall(C_Item.GetWeaponEnchantInfo, MAIN_SLOT)
+        if not ok or Secret(list) or type(list) ~= "table" then return nil end
+        for _, e in ipairs(list) do
+            if Secret(e.hasEnchant) or Secret(e.enchantType) then return nil end
+            if e.hasEnchant and e.enchantType ~= TEMPORARY then return true end
+        end
+        return false
+    end
+    if not GetWeaponEnchantInfo then return nil end
+    local ok, has = pcall(GetWeaponEnchantInfo)
+    if not ok or Secret(has) then return nil end
+    return has and true or false
+end
+
 -- (nil also when there's nothing to put it on, or with: a fishing pole, no poison)
 local function OnWeapon(g)
-    if not GetWeaponEnchantInfo then return nil end
     local item = Ask(GetInventoryItemID, "player", MAIN_HAND)
     if not item or not (C_Item and C_Item.GetItemInfoInstant) then return nil end
     local okI, _, _, _, _, _, class, sub = pcall(C_Item.GetItemInfoInstant, item)
     if not okI or class ~= WEAPON or sub == FISHING_POLE then return nil end
-    local ok, has = pcall(GetWeaponEnchantInfo)
-    if not ok or Secret(has) then return nil end
-    if has then return true end
+    local has = Imbued()
+    if has ~= false then return has end
     if g.items then
         local it = Poison()
         if not it then return nil end
@@ -241,12 +266,14 @@ function R.Markable()
     return true
 end
 
--- Not the time to say anything
+-- Not the time to say anything: why, or nil
 function R.Quiet()
-    if Flag(UnitIsDeadOrGhost, "player") or Flag(UnitOnTaxi, "player") then return true end
-    if IMF.InCombat() then return false end
-    if Flag(IsMounted) or Flag(UnitInVehicle, "player") then return true end
-    return not IMF.DB("reminders").resting and Flag(IsResting) or false
+    if Flag(UnitIsDeadOrGhost, "player") then return "dead" end
+    if Flag(UnitOnTaxi, "player") then return "flying" end
+    if IMF.InCombat() then return nil end
+    if Flag(IsMounted) then return "mounted" end
+    if Flag(UnitInVehicle, "player") then return "in a vehicle" end
+    if not IMF.DB("reminders").resting and Flag(IsResting) then return "in an inn or city (a setting)" end
 end
 
 ---------------------------------------------------------------------------
@@ -385,16 +412,24 @@ local function Tile(g)
     t:EnableMouse(false)
     t.plain = Look(t)
     t.plain:SetPoint("TOPLEFT", t, "TOPLEFT")
-    if not g.weapon then
-        t.container = Container(t, g)
-        if t.container then
-            t.drawn = Look(t)
-            t.drawn:SetPoint("TOPLEFT", t.container, "TOPRIGHT")
-            t.drawn:Hide()
-        end
-    end
     t:Hide()
     tiles[g.key] = t
+    if not g.weapon then
+        -- (a client that won't have it: the plain diamond still works)
+        local ok, err = pcall(function()
+            local c = Container(t, g)
+            if not c then return end
+            local clip = CreateFrame("Frame", nil, t)
+            clip:SetClipsChildren(true)
+            clip:SetPoint("TOPLEFT", c, "TOPRIGHT", -1, 0)
+            clip:SetPoint("BOTTOMRIGHT", t, "BOTTOMRIGHT")
+            local look = Look(clip)
+            look:SetPoint("TOPLEFT", t, "TOPLEFT")
+            clip:Hide()
+            t.container, t.drawn, t.clip = c, look, clip
+        end)
+        if not ok then t.err = tostring(err) end
+    end
     return t
 end
 
@@ -447,7 +482,7 @@ local function Draw(list)
         Dress(t, g)
         t.plain:SetShown(not drawn)
         if t.drawn then
-            t.drawn:SetShown(drawn)
+            t.clip:SetShown(drawn)
             IMF.AuraShow(t.container, drawn and (g.target and "target" or "player") or nil,
                 drawn and g.target and newTarget or nil)
         end
@@ -484,11 +519,13 @@ local dirty, sinceStep, sinceScan = true, 0, 0
 function R.Refresh()
     local fight = IMF.InCombat()
     local list
-    if IMF.unlocked then list = Stand()
+    if IMF.unlocked or (R.testUntil and GetTime() < R.testUntil) then list = Stand()
     else
         if not fight then Prepare() end
         list = R.List(fight, CanDraw)
     end
+    if R.testUntil and GetTime() >= R.testUntil then R.testUntil = nil end
+    R.shown = #list
     Draw(list)
 end
 
@@ -505,7 +542,7 @@ holder:SetScript("OnUpdate", function(_, elapsed)
     if sinceStep < STEP then return end
     sinceStep = 0
     -- (something changed, one is about to be said, or it's been a while)
-    if dirty or R.pending or IMF.unlocked or sinceScan >= RESCAN then
+    if dirty or R.pending or R.testUntil or IMF.unlocked or sinceScan >= RESCAN then
         dirty, sinceScan = false, 0
         guard(R.Refresh)
     end
@@ -569,21 +606,51 @@ end
 ---------------------------------------------------------------------------
 -- /imf reminders: what each one sees, for a fight's check on the Deck
 ---------------------------------------------------------------------------
+local function Whole(fn, ...)
+    local v = Num(Ask(fn, ...))
+    return v and tostring(math.floor(v + 0.5)) or "?"
+end
 function R.Probe(say)
     say = say or IMF.Print
-    say(("reminders: %s, quiet now: %s, in a fight: %s"):format(IMF.DB("reminders").enabled and "on" or "off",
-        tostring(R.Quiet()), tostring(IMF.InCombat())))
+    local s = IMF.DB("reminders")
+    say(("buff reminders: %s, %s, in a fight: %s, showing now: %d"):format(s.enabled and "on" or "off",
+        R.Quiet() and ("quiet, you're " .. R.Quiet()) or "watching", tostring(IMF.InCombat()), R.shown or 0))
+    local stopped = IMF.stopped and IMF.stopped["The buff reminders"]
+    if stopped then say("stopped after an error: " .. stopped) end
+    say(("place: %s, %s from the left, %s up, size %s"):format(s.dock and "beside the player frame" or "where you put it",
+        Whole(holder.GetLeft, holder), Whole(holder.GetBottom, holder), tostring(s.scale)))
+    local list = Auras("player", "HELPFUL")
+    say(("your buffs: %s"):format(list and (#list .. " read" .. (list.hidden and ", others hidden" or "")) or "can't be read now"))
     local groups = R.Mine()
     if #groups == 0 then say("none for your class") end
     for _, g in ipairs(groups) do
         local i = info[g.key] or Study(g)
         local t = tiles[g.key]
-        local secret = i.offer and C_Secrets and Ask(C_Secrets.ShouldSpellAuraBeSecret, i.offer)
-        say(("%s: known %s, offers %s, last read %s, the game draws it in a fight: %s, kept secret now: %s"):format(
-            g.name, tostring(i.known), i.offer and ((SpellName(i.offer) or "?") .. " " .. i.offer) or "nothing",
-            on[g.key] == nil and "unknown" or (on[g.key] and "on" or "missing"),
-            tostring(t ~= nil and t.container ~= nil), tostring(secret)))
+        if g.weapon then
+            say(("%s: %s, learned %s, on your weapon: %s%s"):format(g.name, s[g.key] and "on" or "switched off",
+                tostring(i.known), tostring(Imbued()), g.items and (", carried: " .. tostring(Poison() ~= nil)) or ""))
+        else
+            say(("%s: %s, %s, last read %s, drawn by the game in a fight: %s%s"):format(g.name,
+                s[g.key] and "on" or "switched off",
+                i.offer and ("you know " .. (SpellName(i.offer) or "?") .. " " .. i.offer) or "not learned",
+                on[g.key] == nil and "unknown" or (on[g.key] and "there" or "missing"),
+                tostring(t ~= nil and t.container ~= nil), t and t.err and (" (" .. t.err .. ")") or ""))
+        end
     end
 end
-IMF.Command("reminders", function() R.Probe() end, "/imf reminders - what the buff reminders see")
+
+-- Every one of your class's, for 10 seconds, whatever is on you
+function R.Test()
+    R.testUntil = GetTime() + 10
+    dirty = true
+end
+IMF.Command("reminders", function(rest)
+    if (rest or ""):lower():find("test") then
+        if not IMF.DB("reminders").enabled then IMF.Print("the buff reminders are off (Lens page)") return end
+        R.Test()
+        IMF.Print("Every buff reminder of your class for 10 seconds.")
+        return
+    end
+    R.Probe()
+end, "/imf reminders - what the buff reminders see; /imf reminders test - show them all for 10 seconds")
 if IMF.ReportPart then IMF.ReportPart("Buff reminders", function(say) R.Probe(say) end) end
