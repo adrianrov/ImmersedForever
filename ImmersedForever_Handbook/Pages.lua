@@ -1,6 +1,6 @@
 -- The pages' rows, as words and pictures: the window (Window.lua) only
 -- draws them. A row:
---   { kind = "head", text, right, fold = its fold's name, folded }
+--   { kind = "head", text, icon, right, fold = its fold's name, folded }
 --   { kind = "row", key, icon, title, sub, right, rightSub, color, dim,
 --     place = function() -> where X leads, go = { page, line }, spell, item,
 --     step, line, hide = the spell Y hides }
@@ -11,7 +11,34 @@ A.Pages = G
 
 local GREEN, ORANGE, YELLOW = { 0.35, 1, 0.45 }, { 1, 0.62, 0.27 }, { 1, 0.88, 0.3 }
 G.GREEN, G.ORANGE, G.YELLOW = GREEN, ORANGE, YELLOW
-G.LIST = { { "now", "Now" }, { "class", "Class" }, { "professions", "Professions" } }
+
+-- The tabs down the window's side: what to do now, your class, then each
+-- profession by its own icon: { page, line, name, icon }
+function G.Tabs()
+    local out = { { page = "now", name = "What to do now", icon = A.ICON } }
+    local class, token = A.Call(UnitClass, "player")
+    out[2] = { page = "class", name = A.Words(class) or "Class", icon = G.ClassIcon(token) }
+    for _, p in ipairs(A.Professions()) do
+        out[#out + 1] = { page = "professions", line = p.line, name = p.name, icon = p.icon or A.LineIcon(p.line) }
+    end
+    return out
+end
+function G.ClassIcon(token)
+    if type(token) ~= "string" then return A.ICON end
+    return "Interface\\Icons\\ClassIcon_" .. token:sub(1, 1) .. token:sub(2):lower()
+end
+-- (which of them the window is on)
+function G.TabIndex(page)
+    local line = page == "professions" and G.Line() and G.Line().line
+    for i, t in ipairs(G.Tabs()) do if t.page == page and (not line or t.line == line) then return i end end
+    return 1
+end
+-- A profession's two lists (L2 / R2)
+G.VIEWS = { { "level", "Level it up" }, { "recipes", "Recipes to learn" } }
+function G.Views(page)
+    local p = page == "professions" and G.Line()
+    return p and next(A.Recipes[p.line] or {}) and G.VIEWS or nil
+end
 
 local function Plural(n, one, many) return n .. " " .. (n == 1 and one or many or one .. "s") end
 local function Join(...)
@@ -38,10 +65,10 @@ end
 G.Where = Where
 
 -- (folds last until you log out)
-G.folds = { hidden = true }
-local function Head(rows, text, right, fold)
+G.folds = { hidden = true, later = true, other = true }
+local function Head(rows, text, right, fold, icon)
     local folded = fold and G.folds[fold] or false
-    rows[#rows + 1] = { kind = "head", key = "h:" .. (fold or text), text = text, right = right, fold = fold, folded = folded }
+    rows[#rows + 1] = { kind = "head", key = "h:" .. (fold or text), text = text, right = right, fold = fold, folded = folded, icon = icon }
     return not folded
 end
 local function Note(rows, text) rows[#rows + 1] = { kind = "note", key = "n:" .. text, text = text } end
@@ -58,7 +85,7 @@ local function RankRow(p, r)
     local how
     if r.trainers == 0 then how = r.vendors ~= 0 and BOOK or "from a quest" end
     local row = { kind = "row", key = "rank" .. p.line .. ":" .. r.cap, icon = p.icon or A.SpellIcon(r.spell),
-        title = ("%s: %s (to %d)"):format(p.name, r.name, r.cap), place = function() return place end,
+        title = ("Learn %s: skill up to %d"):format(r.name, r.cap), place = function() return place end,
         spell = r.spell, line = p.line, step = r }
     if #need > 0 then
         row.sub = "needs " .. table.concat(need, " and ")
@@ -78,54 +105,62 @@ G.RankRow = RankRow
 ---------------------------------------------------------------------------
 -- Now
 ---------------------------------------------------------------------------
+-- (one line for all the recipes a trainer would teach you now)
+local function RecipesRow(p)
+    local all = A.Route.Learnable(p.line)
+    if #all.ready == 0 then return nil end
+    local place = A.Way.Near(all.ready[1].row[6])
+    return { kind = "row", key = "recipes" .. p.line, icon = A.SpellIcon(all.ready[1].spell), line = p.line,
+        go = { "professions", p.line, "recipes" }, title = Plural(#all.ready, "recipe") .. " ready to learn",
+        sub = place and Where(place) or "at a trainer", right = IMF.Money(all.cost),
+        color = all.cost > Purse() and ORANGE or GREEN, place = function() return place end }
+end
+
 function G.Now()
     local rows = {}
     local cls = A.ClassSpells()
-    Head(rows, "Train now")
+    local class, token = A.Call(UnitClass, "player")
+    Head(rows, A.Words(class) or "Class", "level " .. A.Level(), nil, G.ClassIcon(token))
     local place = A.Way.ClassTrainer()
     if #cls.ready > 0 then
         rows[#rows + 1] = { kind = "row", key = "class", icon = A.SpellIcon(cls.ready[1].spell), go = { "class" },
-            title = Plural(#cls.ready, "class spell") .. " ready at your trainer",
+            title = Plural(#cls.ready, "spell") .. " ready to train",
             sub = place and Where(place) or "I'll remember your trainer when you visit one",
-            right = IMF.Money(cls.cost), rightSub = "you have " .. IMF.Money(Purse()),
-            color = cls.cost > Purse() and ORANGE or GREEN, place = function() return place end }
+            right = IMF.Money(cls.cost), color = cls.cost > Purse() and ORANGE or GREEN, place = function() return place end }
     else
         local nextUp = cls.later[1]
-        rows[#rows + 1] = { kind = "row", key = "class", icon = A.ICON, go = { "class" }, title = "Class spells: nothing to train",
+        rows[#rows + 1] = { kind = "row", key = "class", icon = A.ICON, go = { "class" }, title = "No spells to train yet",
             sub = nextUp and ("next at level %d: %s, %s"):format(nextUp.level, Plural(#nextUp.rows, "spell"), IMF.Money(nextUp.cost))
                 or "you know them all", dim = true }
     end
     local profs = A.Professions()
-    local soon = {}
+    if #profs == 0 then
+        Head(rows, "Professions")
+        Note(rows, "None yet: a trainer in any city teaches them.")
+    end
     for _, p in ipairs(profs) do
+        Head(rows, p.name, ("%d / %d"):format(p.rank, p.max), nil, p.icon or A.LineIcon(p.line))
+        local start = #rows
         local r = A.NextRank(p)
-        if r then
+        local full = p.rank >= p.max
+        if r and (r.ready or full) then
             local row = RankRow(p, r)
-            row.go = not A.GATHER[p.line] and { "professions", p.line } or nil
-            if r.ready then rows[#rows + 1] = row else soon[#soon + 1] = row end
+            row.go = { "professions", p.line, "level" }
+            rows[#rows + 1] = row
         end
-    end
-    Head(rows, "Next for your professions")
-    if #profs == 0 then Note(rows, "No professions yet: a trainer in any city teaches them.") end
-    for _, p in ipairs(profs) do
-        if not A.GATHER[p.line] then
-            local st = A.Route.Next(p.line)
-            if st and p.rank < p.max then
-                local row = G.MakeRow(p, st)
-                row.title = ("%s %d: make %s"):format(p.name, p.rank, A.SpellName(st.spell))
-                row.key, row.go, row.step = "make" .. p.line, { "professions", p.line }, st
-                rows[#rows + 1] = row
-            elseif p.rank >= p.max and A.NextRank(p) then
-                local r = A.NextRank(p)
-                rows[#rows + 1] = { kind = "row", key = "full" .. p.line, icon = p.icon, go = { "professions", p.line },
-                    title = ("%s %d: full until you learn %s"):format(p.name, p.rank, r.name), dim = true,
-                    sub = A.Level() < r.level and ("at level " .. r.level) or nil }
-            end
+        rows[#rows + 1] = RecipesRow(p)
+        local st = not A.GATHER[p.line] and not full and A.Route.Next(p.line)
+        if st then
+            local row = G.MakeRow(p, st)
+            row.title = "Make " .. row.title
+            row.key, row.go = "make" .. p.line, { "professions", p.line, "level" }
+            rows[#rows + 1] = row
         end
-    end
-    if #soon > 0 then
-        Head(rows, "Ranks to come")
-        for _, row in ipairs(soon) do rows[#rows + 1] = row end
+        if #rows == start then
+            rows[#rows + 1] = { kind = "row", key = "none" .. p.line, icon = p.icon or A.LineIcon(p.line), dim = true,
+                go = { "professions", p.line, "level" }, title = full and "At the top" or "Nothing to learn yet",
+                sub = r and ("%s at %d skill%s"):format(r.name, r.skill, A.Level() < r.level and ", level " .. r.level or "") or nil }
+        end
     end
     return rows
 end
@@ -190,7 +225,8 @@ function G.Class()
 end
 
 ---------------------------------------------------------------------------
--- Professions: the way on the left, the picked step on the right
+-- A profession: the way to level it, or every recipe you could learn, on the
+-- left; the picked one on the right
 ---------------------------------------------------------------------------
 function G.Line()
     local c = A.Char()
@@ -198,15 +234,6 @@ function G.Line()
     return A.Professions()[1]
 end
 function G.SetLine(line) A.Char().line = line end
-function G.NextLine(dir)
-    local list, now = A.Professions(), G.Line()
-    if #list < 2 then return false end
-    local i = 1
-    for n, p in ipairs(list) do if p == now then i = n end end
-    G.SetLine(list[(i - 1 + dir) % #list + 1].line)
-    return true
-end
-
 -- (what a "make" step says of itself; Now shows it too)
 function G.MakeRow(p, st)
     local needs, can = A.Route.Needs(st)
@@ -241,7 +268,7 @@ local function StepRow(p, st, first)
     return row
 end
 
-function G.Professions()
+function G.Level()
     local rows = {}
     local p = G.Line()
     if not p then
@@ -269,6 +296,49 @@ function G.Professions()
             end
         end
     end
+    return rows
+end
+
+-- Every recipe you don't know
+local FROM = { q = "from a quest", d = "dropped by enemies", f = "from fishing", o = "found in the world" }
+local function LearnRow(p, e)
+    local row = e.row
+    local grey = row[3] <= p.rank
+    local from = e.how == "vendor" and "a merchant sells it" or e.how == "other" and FROM[row[5]:match("[qdfo]")] or nil
+    local up = grey and "won't raise your skill any more" or row[1] <= p.rank and "raises your skill to " .. row[3] or nil
+    local out = { kind = "row", key = "r" .. e.spell, icon = A.SpellIcon(e.spell), spell = e.spell, line = p.line, title = A.SpellName(e.spell),
+        sub = Join(row[1] > p.rank and "skill " .. row[1] or nil, e.why, from, up),
+        right = e.how == "trainer" and row[4] > 0 and IMF.Money(row[4]) or nil, dim = grey or row[1] > p.rank or e.why ~= nil,
+        step = { kind = "recipe", spell = e.spell, row = row, how = e.how, why = e.why, trainers = row[6], vendors = row[7],
+            from = from },
+        place = function()
+            if e.how == "other" then return nil end
+            return A.Way.Near(e.how == "vendor" and row[7] or row[6])
+        end }
+    if out.right and row[1] <= p.rank and not e.why then out.color = row[4] > Purse() and ORANGE or GREEN end
+    return out
+end
+function G.Recipes()
+    local rows = {}
+    local p = G.Line()
+    if not p then return G.Level() end
+    local all = A.Route.Learnable(p.line)
+    local function List(text, list, fold, right)
+        if #list > 0 and Head(rows, text, right or tostring(#list), fold) then
+            for _, e in ipairs(list) do rows[#rows + 1] = LearnRow(p, e) end
+        end
+    end
+    if #all.ready == 0 then
+        Head(rows, "At a trainer now")
+        Note(rows, "Nothing new for your skill right now.")
+    end
+    List("At a trainer now", all.ready, nil, ("%d for %s, you have %s"):format(#all.ready, IMF.Money(all.cost), IMF.Money(Purse())))
+    List("Soon, up to skill " .. p.rank + A.Route.SOON, all.soon, "soon")
+    List("From a merchant now", all.sold, "sold")
+    List("Waiting on something else", all.missing, "missing")
+    List("Later", all.later, "later")
+    List("From quests, enemies and chests", all.other, "other")
+    if all.count == 0 then Note(rows, "You know every recipe there is for your skill.") end
     return rows
 end
 
@@ -309,6 +379,30 @@ function G.Detail(row)
                             or "learn it for " .. IMF.Money(e.learn)) })
             end
         end
+    elseif st.kind == "recipe" then
+        local row = st.row
+        d.sub = row[1] <= p.rank and not st.why and "your skill is enough" or ("asks %d skill, you have %d"):format(row[1], p.rank)
+        if st.why then Add({ kind = "text", text = st.why:sub(1, 1):upper() .. st.why:sub(2) }) end
+        if row[3] > 0 and row[3] > row[1] then
+            Add({ kind = "text", text = ("Raises your skill until %d"):format(row[3]) })
+        end
+        local cost = A.Route.Cost(p.line, st.spell)
+        if cost and #cost.parts > 0 then
+            Add({ kind = "head", text = "One takes" })
+            for _, part in ipairs(cost.parts) do
+                local have = A.Have(part.id)
+                Add({ kind = "need", item = part.id, text = A.ItemName(part.id), right = ("%d / %d"):format(have, part.count),
+                    color = have >= part.count and GREEN or have > 0 and YELLOW or ORANGE })
+            end
+        end
+        if st.how == "other" then
+            Add({ kind = "text", text = "The recipe: " .. (st.from or "not known") })
+        else
+            Add({ kind = "head", text = st.how == "vendor" and "Who sells it" or "Who teaches it" })
+            for _, pl in ipairs(G.Closest(st.how == "vendor" and st.vendors or st.trainers, 3)) do
+                Add({ kind = "place", text = pl.name, sub = Join(A.Way.Zone(pl.map), Yards(pl)), place = pl })
+            end
+        end
     else
         local vendor = st.kind == "rank" and st.trainers == 0 or st.how == "vendor"
         local set = vendor and st.vendors or st.trainers
@@ -342,17 +436,28 @@ function G.Closest(set, n)
     return out
 end
 
-function G.Rows(page)
+function G.Rows(page, view)
     if page == "class" then return G.Class() end
-    if page == "professions" then return G.Professions() end
+    if page == "professions" then
+        return view == "recipes" and G.Views(page) and G.Recipes() or G.Level()
+    end
     return G.Now()
 end
-function G.Title(page)
+
+-- The top of the window, so it's plain whose page this is: { name, sub,
+-- icon, rank, max }
+local RANKS = { [75] = "Apprentice", [150] = "Journeyman", [225] = "Expert", [300] = "Artisan" }
+function G.Header(page)
+    local class, token = A.Call(UnitClass, "player")
+    class = A.Words(class) or "Class"
     if page == "professions" then
         local p = G.Line()
-        if p then return ("Handbook: %s %d / %d"):format(p.name, p.rank, p.max) end
+        if p then
+            return { name = p.name, sub = RANKS[p.max] or "Your skill", icon = p.icon or A.LineIcon(p.line), rank = p.rank, max = p.max }
+        end
+        return { name = "Professions", sub = "None yet", icon = A.ICON }
     elseif page == "class" then
-        return ("Handbook: %s, level %d"):format((A.Call(UnitClass, "player")) or "Class", A.Level())
+        return { name = class .. " spells", sub = ("Level %d, you have %s"):format(A.Level(), IMF.Money(Purse())), icon = G.ClassIcon(token) }
     end
-    return "Handbook"
+    return { name = "What to do now", sub = ("Level %d %s, you have %s"):format(A.Level(), class, IMF.Money(Purse())), icon = A.ICON }
 end

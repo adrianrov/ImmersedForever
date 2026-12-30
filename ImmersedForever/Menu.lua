@@ -374,14 +374,12 @@ local function Cat(i)
 end
 
 -- A tab down the right side: the game's side tab (as its character and bank
--- windows have), the component's icon filling it. Its pieces are sized here
--- rather than by the game's template, which goes by what its art says.
-local function Tab(i)
-    local t = tabs[i]
-    if t then return t end
-    t = CreateFrame("Button", "ImmersedForeverMenuTab" .. i, frame.rail)
+-- windows have), an icon filling it. Its pieces are sized here rather than
+-- by the game's template, which goes by what its art says. The Handbook's
+-- window has them too, and its tab on the game's own windows.
+function IMF.SideTab(name, parent)
+    local t = CreateFrame("Button", name, parent)
     t:SetSize(TAB_W, TAB_STEP)
-    t:SetPoint("TOPLEFT", 0, -RAIL_GLYPH - (i - 1) * TAB_STEP)
     t:RegisterForClicks("AnyUp")
     local function Art(layer, sub, atlas)
         local tex = t:CreateTexture(nil, layer, nil, sub)
@@ -413,6 +411,23 @@ local function Tab(i)
     local hover
     hover, found = Art("HIGHLIGHT", 0, "common-sidetab-hover")
     if not found then hover:SetColorTexture(1, 1, 1, 0.12) end
+    function t:Set(icon, on, r, g, b)
+        Icon(self.icon, icon)
+        -- (the icon is square, its place taller: its sides cut, not squeezed)
+        self.icon:SetTexCoord(0.16, 0.84, 0.07, 0.93)
+        self.shade:SetShown(not on)
+        self.glow:SetShown(on and true or false)
+        Tint(self.glow, r, g, b)
+    end
+    return t
+end
+IMF.SIDE_TAB_STEP, IMF.SIDE_TAB_WIDTH = TAB_STEP, TAB_W
+
+local function Tab(i)
+    local t = tabs[i]
+    if t then return t end
+    t = IMF.SideTab("ImmersedForeverMenuTab" .. i, frame.rail)
+    t:SetPoint("TOPLEFT", 0, -RAIL_GLYPH - (i - 1) * TAB_STEP)
     t:SetScript("OnClick", function(self)
         M.ClearSearch()
         state.tab, state.page, state.row, state.scroll = self.index, 1, 1, 0
@@ -518,13 +533,7 @@ Render = function()
     for i, t in ipairs(O.tabs) do
         local b = Tab(i)
         b.index = i
-        Icon(b.icon, t.icon)
-        -- (the icon is square, its place taller: its sides cut, not squeezed)
-        b.icon:SetTexCoord(0.16, 0.84, 0.07, 0.93)
-        local on = i == state.tab and not search.results
-        b.shade:SetShown(not on)
-        b.glow:SetShown(on)
-        Tint(b.glow, ar, ag, ab)
+        b:Set(t.icon, i == state.tab and not search.results, ar, ag, ab)
         b:Show()
     end
     for i = count + 1, #tabs do tabs[i]:Hide() end
