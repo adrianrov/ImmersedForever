@@ -444,7 +444,9 @@ local function Level(p, unit, full)
 end
 
 -- What there is to do with it: the target frame's own icons (Signs.lua)
-local function Signs(p, unit)
+-- (its skull, for an enemy far over your level, is in the level's place on
+-- the bar already: only the tag shows it here)
+local function Signs(p, unit, full)
     local S = IMF.Signs
     if not (S and S.Read and IMF.DB("plates").signs) then
         if p.signs then
@@ -457,7 +459,14 @@ local function Signs(p, unit)
         p.signs = S.Row(p)
         p.layoutKey = nil
     end
-    return p.signs:Set(S.Read(unit), ICON, IMF.FONT_PLAIN, WORD_SIZE, 1) > 0
+    local signs = S.Read(unit)
+    if full and signs[1] and signs[1].kind == "danger" then
+        -- (a copy: the list is the reader's own)
+        local rest = {}
+        for i = 2, #signs do rest[i - 1] = signs[i] end
+        signs = rest
+    end
+    return p.signs:Set(signs, ICON, IMF.FONT_PLAIN, WORD_SIZE, 1) > 0
 end
 
 -- It's on you: you're the one it attacks
@@ -532,7 +541,7 @@ local function Refresh(p)
     on.cast = full and p.cast:IsShown()
     on.elite = Elite(p, unit)
     on.level = Level(p, unit, full)
-    on.signs = Signs(p, unit)
+    on.signs = Signs(p, unit, full)
     Auras(p, unit, full and CanAttack(unit) and (target or s.othersDebuffs))
     Layout(p, full, target, on)
     Try(p.name.SetText, p.name, UnitName(unit))

@@ -161,6 +161,30 @@ Case("elite and rare have the dragon, others don't", function(w)
     T.eq(p.level.says, "30+", "and a + on the level")
 end)
 
+Case("far over your level: one skull on the plate, beside the sword", function(w)
+    local real, read = rawget(IMF, "Signs"), { { kind = "danger" }, { kind = "kill", text = "3/8" } }
+    local drawn
+    IMF.Signs = { Read = function() return read end, Row = function()
+        local row = CreateFrame("Frame")
+        rawset(row, "Set", function(_, list)
+            drawn = {}
+            for i, sign in ipairs(list) do drawn[i] = sign.kind end
+            return 20
+        end)
+        return row
+    end }
+    local ok, err = pcall(function()
+        w.Add()
+        T.eq(table.concat(drawn, " "), "danger kill", "the tag: both")
+        w.target = true
+        w.Again()
+        T.eq(table.concat(drawn, " "), "kill", "the plate: the skull is on the bar")
+        T.eq(#read, 2, "the reader's list left alone")
+    end)
+    IMF.Signs = real
+    if not ok then error(err, 0) end
+end)
+
 Case("hidden health and an odd answer never stop them", function(w)
     w.combat, w.secret, w.kind = true, true, SECRET
     local p = w.Add()
