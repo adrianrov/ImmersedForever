@@ -19,7 +19,7 @@
 local IMF = ImmersedForever
 
 local A = IMF.Component({ key = "almanac", title = "Almanac", addon = "ImmersedForever_Almanac",
-    icon = 133741, about = "What to train, what to make to level, and where the trainers are",
+    icon = 133741, about = "The guide: what to train, what to make, where trainers are.",   -- (INV_Misc_Book_09)
     notes = "A guide on the pad: spells to train, what to make to level a profession, and where the trainers are." })
 IMF.Almanac = A
 

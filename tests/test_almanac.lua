@@ -365,3 +365,23 @@ Test("L3 waits for the window it belongs to, and goes with it", function()
     IMF.DB("almanac").professions = true
     _G.SetOverrideBindingClick, _G.ClearOverrideBindings = set, clear
 end)
+
+T.test("the settings page's headers fit their one line", function()
+    local O = T.IMF.Options
+    O.Build()
+    local seen = 0
+    for _, tab in ipairs(O.tabs) do
+        if tab.name:find("Almanac") then
+            for _, page in ipairs(tab.pages) do
+                for _, item in ipairs(page.items) do
+                    if item.kind == "header" then
+                        seen = seen + 1
+                        -- (about 590 wide, at some 6.5 a letter)
+                        T.ok(#item.label <= 85, item.label)
+                    end
+                end
+            end
+        end
+    end
+    T.ok(seen > 0, "headers found")
+end)
