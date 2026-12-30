@@ -6,8 +6,8 @@ local TF = IMF.TargetFrame
 T.test("target plate: on by default, the player frame's look and numbers", function()
     local s = IMF.DB("target")
     T.eq(s.plate, "band", "plate")
-    T.eq(s.plateAlpha, 0.6, "plateAlpha")
-    T.eq(s.numberSize, 11, "numberSize (smaller than the player's, so the Wide row fits)")
+    T.eq(s.plateAlpha, 0.8, "plateAlpha")
+    T.eq(s.numberSize, 13, "numberSize")
 end)
 
 T.test("target plate (stacked): from over the health line to under the name and kind", function()
@@ -34,7 +34,7 @@ end)
 T.test("target frame: wide by default, and wider", function()
     local s = IMF.DB("target")
     T.eq(s.layout, "wide", "layout")
-    T.eq(s.width, 420, "width")
+    T.eq(s.width, 460, "width")
 end)
 
 T.test("target plate (wide): over the name's row, under one row of numbers", function()
@@ -59,4 +59,41 @@ end)
 
 T.test("quest arrow: steps out for a target by default", function()
     T.eq(IMF.DB("arrow").withTarget, false, "withTarget")
+end)
+
+local P = IMF.UnitPlate
+T.test("readable colours: every word on the target frame reaches Lc 75 over snow", function()
+    T.ok(P.Contrast(1, 0, 0) < 45, "plain red does not read")
+    for what, c in pairs({ hostile = { 1, 0, 0 }, aggro = { 1, 0.1, 0.1 }, neutral = { 1, 1, 0 }, friendly = { 0, 1, 0 },
+        player = { 0, 0, 1 }, shaman = { 0, 0.44, 0.87 }, mana = { 0.25, 0.55, 1 }, rage = { 1, 0.2, 0.2 },
+        dead = { 0.5, 0.5, 0.5 }, threat = { 1, 0.6, 0.1 } }) do
+        T.ok(P.Contrast(P.Readable(c[1], c[2], c[3])) >= P.LC, what)
+    end
+    T.ok(P.Contrast(0.88, 0.88, 0.88) >= P.LC, "the kind line")
+    T.ok(P.Contrast(1, 0.82, 0.45) >= P.LC, "Target: YOU")
+end)
+
+T.test("readable colours: keep their hue, and stay put when they already read", function()
+    local r, g, b = P.Readable(1, 0, 0)
+    T.eq(r, 1, "red stays full")
+    T.ok(g < 0.85 and b < 0.85, "still red, not white")
+    r, g, b = P.Readable(1, 1, 0)
+    T.ok(r == 1 and g == 1 and b == 0, "yellow untouched")
+end)
+
+T.test("target frame: names white by default, tinted on request", function()
+    T.eq(select(2, TF.WordColor("white", 1, 0, 0)), 1, "white")
+    T.ok(select(2, TF.WordColor("tint", 1, 0, 0)) < 0.85, "tint")
+end)
+
+T.test("target frame: old defaults move up once, hand-set ones stay", function()
+    local s = { width = 420, nameSize = 20, plateAlpha = 0.6, outline = "" }
+    TF.Upgrade(s)
+    T.eq(s.width, 460, "width")
+    T.eq(s.nameSize, 20, "nameSize set by hand")
+    T.eq(s.plateAlpha, 0.8, "plateAlpha")
+    T.eq(s.outline, "OUTLINE", "outline")
+    s.width = 420
+    TF.Upgrade(s)
+    T.eq(s.width, 420, "not moved twice")
 end)

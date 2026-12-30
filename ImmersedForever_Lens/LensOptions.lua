@@ -301,6 +301,9 @@ function IMF.Lens.Options(root, rootLayout)
     Dropdown(cat, "target", "outline", "Outline", { { "", "None (shadow only)" }, { "OUTLINE", "Thin" },
         { "THICKOUTLINE", "Thick" } })
     Slider(cat, "target", "nameSize", "Name size", 10, 24, 1)
+    Dropdown(cat, "target", "nameColor", "Name colour", { { "white", "White (easiest to read)" },
+        { "tint", "Friend or foe, lightened" } },
+        "The health line always shows friend or foe. Lightened: the name does too, in a paler shade that still reads.")
     Position(cat, layout, "target")
 
     -- Player and pet

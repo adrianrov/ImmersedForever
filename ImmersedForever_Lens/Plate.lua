@@ -90,3 +90,43 @@ function Plate:Place(style, alpha, x1, x2, top, bottom, fadeL, fadeR)
     Edge(e[4], x2 - 1, -top, 1, h)
 end
 IMF.UnitPlate = Plate
+
+---------------------------------------------------------------------------
+-- Readable colours for words on the plate. Contrast is APCA's lightness
+-- contrast (Lc, github.com/Myndex/SAPC-APCA): unlike WCAG 2's ratio it holds
+-- for light words on dark. Pure red on the plate is Lc 31-37 and nearly gone
+-- for a red-blind player; Lc 75 is its level for text you read.
+---------------------------------------------------------------------------
+Plate.LC = 75
+-- the lightest the plate gets: 0.8 dark over snow
+local GROUND = { 0.2, 0.2, 0.224 }
+
+local function Luminance(r, g, b)
+    local y = 0.2126729 * r ^ 2.4 + 0.7151522 * g ^ 2.4 + 0.0721750 * b ^ 2.4
+    return y < 0.022 and y + (0.022 - y) ^ 1.414 or y
+end
+
+-- (light words on a darker ground only: 0 for the other way round)
+function Plate.Contrast(r, g, b, ground)
+    ground = ground or GROUND
+    local text, back = Luminance(r, g, b), Luminance(ground[1], ground[2], ground[3])
+    local c = (text ^ 0.62 - back ^ 0.65) * 1.14
+    return c > 0.1 and (c - 0.027) * 100 or 0
+end
+
+-- r, g, b mixed with just enough white to read on the plate (its hue kept;
+-- a colour that already reads comes back as it is)
+local readable = {}
+function Plate.Readable(r, g, b)
+    local key = ("%.3f %.3f %.3f"):format(r, g, b)
+    local c = readable[key]
+    if not c then
+        local mix = 0
+        while mix < 1 and Plate.Contrast(r + (1 - r) * mix, g + (1 - g) * mix, b + (1 - b) * mix) < Plate.LC do
+            mix = math.min(1, mix + 0.02)
+        end
+        c = { r + (1 - r) * mix, g + (1 - g) * mix, b + (1 - b) * mix }
+        readable[key] = c
+    end
+    return c[1], c[2], c[3]
+end

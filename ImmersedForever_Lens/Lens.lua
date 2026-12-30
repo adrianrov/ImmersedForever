@@ -57,18 +57,20 @@ IMF.RegisterDefaults({
         markSize = 24,   -- (the game's raid marker beside the name)
     },
     target = {
-        enabled = true, x = 0, y = 170, scale = 1.0, width = 420, showFor = "all", hideGame = true,
+        enabled = true, x = 0, y = 170, scale = 1.0, width = 460, showFor = "all", hideGame = true,
         -- "wide": the name, kind and numbers beside the diamond, low;
         -- "stacked": the name and kind hung under it
         layout = "wide",
-        font = "friz", outline = "", nameSize = 13, lineHeight = 5, compactInCombat = true, shimmer = true,
+        -- (sized for the Deck: nothing under 12. The names white; the colour
+        -- is on the health line, where it needs less contrast than words do)
+        font = "friz", outline = "OUTLINE", nameSize = 16, nameColor = "white", lineHeight = 8, compactInCombat = true, shimmer = true,
         nameFormat = "first",
         healthNumbers = true, healthPercent = true, showPower = true, powerNumbers = true, showCast = true,
         showToT = true, showThreat = true,
         debuffs = true, debuffsMineOnly = false, buffs = true, auraSize = 22, auraMax = 8,
-        -- the player frame's backing (Plate.lua); its numbers a little
-        -- smaller, so health and percent fit side by side in the Wide row
-        plate = "band", plateAlpha = 0.6, numberSize = 11,
+        -- the player frame's backing (Plate.lua), darker: at 0.6 snow and
+        -- sand still showed through enough to wash the words out
+        plate = "band", plateAlpha = 0.8, numberSize = 13,
     },
     pet = { x = -560, y = -380, scale = 1.0 },
     player = {
@@ -456,6 +458,7 @@ IMF.OnLogin(function()
         tg.auraSize = tg.debuffSize
         tg.debuffSize, tg.buffSize = nil, nil
     end
+    if tg and IMF.TargetFrame then IMF.TargetFrame.Upgrade(tg) end
     -- (0.8.0's bar had a smaller D-pad and tight tiles: 0.8.1's even layout)
     local bar = db.bar
     if bar and (bar.layout or 1) < 2 then
