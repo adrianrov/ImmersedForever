@@ -1190,12 +1190,11 @@ end
 ---------------------------------------------------------------------------
 -- When
 ---------------------------------------------------------------------------
-local shown = false
 function W.OnMail()
     atMail, aside = true, false
     D.Note()
     if not (S.On() and DB().mail) then return end
-    W.page, W.side, W.message, W.search, shown = "inbox", 1, nil, "", false
+    W.page, W.side, W.message, W.search = "inbox", 1, nil, ""
     -- (a moment later: after the game's own window and bags are up)
     C_Timer.After(0.1, function() if atMail and not W.IsOpen() then W.Open() end end)
 end
@@ -1227,11 +1226,6 @@ ev:SetScript("OnEvent", function(_, event)
         C_Timer.After(0.05, function()
             soon = false
             if not W.IsOpen() or W.over then return end
-            -- (an empty inbox, first thing: you're here to send)
-            if event == "MAIL_INBOX_UPDATE" and not shown then
-                shown = true
-                if M.Count() == 0 and W.page == "inbox" then W.Page("send") end
-            end
             W.Refresh()
         end)
     end
