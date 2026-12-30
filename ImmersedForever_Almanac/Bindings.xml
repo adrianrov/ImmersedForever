@@ -1,0 +1,5 @@
+<Bindings>
+    <Binding name="IMMERSEDFOREVER_ALMANAC_TOGGLE" header="IMMERSEDFOREVER_ALMANAC" category="ADDONS">
+        if ImmersedForever and ImmersedForever.Almanac then ImmersedForever.Almanac.Toggle() end
+    </Binding>
+</Bindings>

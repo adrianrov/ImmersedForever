@@ -2,7 +2,7 @@
 -- the repository's root; CI runs both before a release.
 std = "lua51"
 max_line_length = false
-exclude_files = { "ImmersedForever/Data/Recipes.lua", "dist/" }
+exclude_files = { "ImmersedForever/Data/Recipes.lua", "ImmersedForever_Almanac/Data/", "dist/" }
 
 ignore = {
     "212",          -- unused arguments (self, event, ... in handlers)
@@ -27,11 +27,13 @@ globals = {
     "BINDING_NAME_IMMERSEDFOREVER_QUILL_BOTTOM",
     "BINDING_HEADER_IMMERSEDFOREVER_CREEL", "BINDING_NAME_IMMERSEDFOREVER_CREEL_TOGGLE",
     "ImmersedForeverCreelChar",
+    "BINDING_HEADER_IMMERSEDFOREVER_ALMANAC", "BINDING_NAME_IMMERSEDFOREVER_ALMANAC_TOGGLE",
 }
 
 -- What they read: the game's API and other addons'. A name the game doesn't
 -- have is a typo; add one here only once it's checked against the client.
 read_globals = {
+    "C_SkillInfo", "GetNumTrainerServices", "GetTrainerServiceInfo", "IsTradeskillTrainer", "UiMapPoint", "SetPortraitToTexture",
     table = { fields = { "unpack", "wipe" } },
     "GetActionInfo", "C_SpellBook", "C_Secrets", "UnitInVehicle",
     "GetPetActionInfo", "GetPetActionSlotUsable", "GetPetActionCooldown", "SecureHandlerSetFrameRef",

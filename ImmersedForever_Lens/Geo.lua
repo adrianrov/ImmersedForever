@@ -136,15 +136,30 @@ end
 
 -- (inside the quest's area, as the map draws it: nothing more to point at)
 function Geo.InQuestArea(q)
+    if not q then return false end
     if not (C_Minimap and C_Minimap.IsInsideQuestBlob) then return false end
     local ok, inside = pcall(C_Minimap.IsInsideQuestBlob, q)
     return ok and not Secret(inside) and inside == true
 end
 
--- The focused quest and the other tracked ones, located; read again only when
+-- The focused quest (or your map pin, while you track that: { pin = true, no
+-- quest }) and the other tracked ones, located; read again only when
 -- the quest log, the focus or the zone changes
 local cache = { focus = nil, others = {} }
 local dirty = true
+
+-- Your map pin, while you track it (the Almanac's "Show the way" sets one)
+local function Pin()
+    if not (C_SuperTrack and C_SuperTrack.IsSuperTrackingUserWaypoint and C_Map and C_Map.GetUserWaypoint) then return nil end
+    local ok, on = pcall(C_SuperTrack.IsSuperTrackingUserWaypoint)
+    if not ok or on ~= true then return nil end
+    local okP, point = pcall(C_Map.GetUserWaypoint)
+    local at = okP and type(point) == "table" and point.position
+    if type(at) ~= "table" or not Number(point.uiMapID) or not Number(at.x) or not Number(at.y) then return nil end
+    local c, wx, wy = World(point.uiMapID, at.x, at.y)
+    if not c then return nil end
+    return { pin = true, name = IMF.WayName and IMF.WayName() or "Your map pin", continent = c, wx = wx, wy = wy }
+end
 
 local function Rebuild()
     dirty = false
@@ -158,7 +173,8 @@ local function Rebuild()
         local id = C_QuestLog.GetQuestIDForQuestWatchIndex(i)
         if Number(id) and id ~= focus then watched[#watched + 1] = id end
     end
-    if focus then cache.focus = Locate(focus) end
+    cache.focus = Pin()
+    if focus and not cache.focus then cache.focus = Locate(focus) end
     for _, id in ipairs(watched) do
         local t = Locate(id)
         if t then
@@ -205,7 +221,8 @@ function Geo.Refresh() dirty = true end
 
 local events = CreateFrame("Frame")
 for _, e in ipairs({ "SUPER_TRACKING_CHANGED", "QUEST_LOG_UPDATE", "QUEST_POI_UPDATE", "ZONE_CHANGED_NEW_AREA",
-    "ZONE_CHANGED", "PLAYER_ENTERING_WORLD", "QUEST_WATCH_LIST_CHANGED", "QUEST_ACCEPTED", "QUEST_REMOVED" }) do
+    "ZONE_CHANGED", "PLAYER_ENTERING_WORLD", "QUEST_WATCH_LIST_CHANGED", "QUEST_ACCEPTED", "QUEST_REMOVED",
+    "USER_WAYPOINT_UPDATED" }) do
     pcall(events.RegisterEvent, events, e)
 end
 events:SetScript("OnEvent", function() dirty = true end)
