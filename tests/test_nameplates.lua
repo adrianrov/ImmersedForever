@@ -277,3 +277,56 @@ T.test("an old default width moves up once, your own stays", function()
     N.Upgrade(mine)
     T.eq(mine.width, 200, "yours")
 end)
+
+T.test("friendly NPCs' nameplates turned on, and put back", function()
+    local NPCS, ALWAYS = "nameplateShowFriendlyNpcs", "nameplateShowAll"
+    local w = { cvars = { [NPCS] = "0", [ALWAYS] = "0" } }
+    local globals = {
+        C_CVar = { GetCVar = function(n) return w.cvars[n] end, SetCVar = function(n, v) w.cvars[n] = v end },
+        InCombatLockdown = function() return w.combat or false end,
+        IsInInstance = function() return w.instance or false end,
+    }
+    local saved = {}
+    for k, v in pairs(globals) do saved[k] = { rawget(_G, k) } rawset(_G, k, v) end
+    local s, db = IMF.DB("plates"), _G.ImmersedForeverDB
+    db.plateCVars = nil
+    local function Are(npcs, always, why)
+        T.eq(w.cvars[NPCS], npcs, why .. ": NPCs")
+        T.eq(w.cvars[ALWAYS], always, why .. ": always")
+    end
+    local ok, err = pcall(function()
+        w.combat = true
+        N.FriendlyNpcs()
+        Are("0", "0", "not in a fight")
+        w.combat = false
+        T.W.Fire("PLAYER_REGEN_ENABLED")
+        Are("1", "1", "after it")
+        w.instance = true
+        N.FriendlyNpcs()
+        Are("0", "1", "a dungeon")
+        w.instance = false
+        N.FriendlyNpcs()
+        Are("1", "1", "outside")
+        s.friendlyNpcs = false
+        N.FriendlyNpcs()
+        Are("0", "0", "turned off")
+        w.cvars[NPCS], w.cvars[ALWAYS] = "1", "1"
+        s.friendlyNpcs = true
+        N.FriendlyNpcs()
+        s.friendlyNpcs = false
+        N.FriendlyNpcs()
+        Are("1", "1", "on by your own hand")
+    end)
+    s.friendlyNpcs = true
+    db.plateCVars = nil
+    for k in pairs(globals) do rawset(_G, k, saved[k][1]) end
+    if not ok then error(err, 0) end
+end)
+
+Case("a friendly NPC has the tag, with what they do", function(w)
+    w.attack, w.combat = false, true
+    rawset(_G, "C_TooltipInfo", { GetUnit = function() return { lines = { {}, { leftText = "Innkeeper" } } } end })
+    local p = w.Add()
+    T.eq(p.health.on_, false, "no health bar")
+    T.eq(p.title.says, "<Innkeeper>", "what they do")
+end)

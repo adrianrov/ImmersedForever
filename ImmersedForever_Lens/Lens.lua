@@ -57,6 +57,7 @@ IMF.RegisterDefaults({
         healthText = true, cast = true, signs = true, onYou = true,
         debuffs = true, debuffsMineOnly = true, othersDebuffs = false,
         classColors = true, friendlyBars = false, apart = true,
+        friendlyNpcs = true,   -- (turns the game's own setting for them on)
         font = "friz", nameFormat = "full",   -- (players': with the last name)
         markSize = 24,   -- (the game's raid marker beside the name)
     },

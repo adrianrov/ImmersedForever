@@ -76,6 +76,8 @@ IMF.Needs("ImmersedForever_Lens", "Lens", {
     { "C_Map.GetPlayerMapPosition", "quest arrow, compass" },
     { "C_NamePlate.GetNamePlates", "nameplates" },
     { "C_NamePlate.GetNamePlateForUnit", "nameplates, your party tags" },
+    { "cvar:nameplateShowFriendlyNpcs", "nameplates on friendly NPCs" },
+    { "cvar:nameplateShowAll", "nameplates outside a fight" },
     { "cvar:nameplateShowFriendlyPlayers", "your party tags: friendly nameplates" },
     { "C_TooltipInfo.GetUnit", "nameplate titles, quest icons (target frame)" },
     { "UnitHasLootInteraction", "target frame: the loot icon" },

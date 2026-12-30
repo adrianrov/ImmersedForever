@@ -735,6 +735,44 @@ events:SetScript("OnEvent", function(_, event, unit)
     end
 end)
 
+---------------------------------------------------------------------------
+-- The game's settings for who gets a nameplate
+---------------------------------------------------------------------------
+-- Friendly NPCs have none to start with, and with "Always Show Nameplates"
+-- off nobody has one outside a fight. Both are turned on for the NPCs' names,
+-- and put back when that's turned off. In dungeons and raids addons can't
+-- touch friendly nameplates, so the NPCs' are put back there.
+local NPC_CVAR, ALWAYS_CVAR = "nameplateShowFriendlyNpcs", "nameplateShowAll"
+
+local function HoldOn(were, name, want)
+    local ok, now = pcall(C_CVar.GetCVar, name)
+    if not ok or now == nil then return end
+    if want and tostring(now) == "0" then
+        were[name] = "0"
+        pcall(C_CVar.SetCVar, name, "1")
+    elseif not want and were[name] then
+        pcall(C_CVar.SetCVar, name, were[name])
+        were[name] = nil
+    end
+end
+
+function N.FriendlyNpcs()
+    local db = _G.ImmersedForeverDB
+    if type(db) ~= "table" or not C_CVar then return end
+    if InCombatLockdown and InCombatLockdown() then return end   -- (asked again after the fight)
+    if type(db.plateCVars) ~= "table" then db.plateCVars = {} end
+    local s = IMF.DB("plates")
+    local want = s.enabled and s.friendlyNpcs
+    HoldOn(db.plateCVars, ALWAYS_CVAR, want)
+    HoldOn(db.plateCVars, NPC_CVAR, want and not (IsInInstance and Flag(IsInInstance)))
+end
+
+local settings = CreateFrame("Frame")
+for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED" }) do
+    pcall(settings.RegisterEvent, settings, e)
+end
+settings:SetScript("OnEvent", function() Safe(N.FriendlyNpcs) end)
+
 local since = 0
 events:SetScript("OnUpdate", function(_, elapsed)
     since = since + elapsed
@@ -764,6 +802,7 @@ end
 -- Settings changed: every plate in play taken again
 function N.Apply()
     if _G.ImmersedForeverDB then N.Upgrade(IMF.DB("plates")) end
+    Safe(N.FriendlyNpcs)
     local units = {}
     for u in pairs(active) do units[#units + 1] = u end
     for _, u in ipairs(units) do Safe(Release, u) end
