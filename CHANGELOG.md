@@ -3,6 +3,19 @@
 From 1.0.0 the whole suite (the core and every component) has one version and one release.
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
+## 1.27.0
+- **Quit the game and start it again after this update.** A `/reload` isn't enough: the game only finds new files (the Handbook's weapon skills, the interact button over characters) when it starts.
+- **Handbook: a button you can see in the spellbook and the professions window.** The book, L3 and "Handbook" sit in the window's title bar. The tab on its side could be hidden behind the window's own pieces or What's Training?'s tab; it's drawn over them now and follows the window when it changes size.
+- **Handbook: weapon skills.** R2 on your class's page lists the ones you can still learn, what each costs, the level it asks and the nearest weapon master, then what each master has for you. L3 at a weapon master opens it.
+- **Handbook: pet training and grimoires.** A hunter's pet skills and the grimoires for a warlock's demons have their own list.
+- **Handbook: where the other recipes come from.** A recipe from a quest or an enemy says which quest and who starts it, or what drops it and where; X leads there.
+- **Handbook: learn everything at a trainer at once.** The first row does it: A asks, A again pays. What you've hidden is left out. The page also says when a city you're Honored with charges 10% less.
+- **Lens: the interact button is back over characters.** Lens's nameplates hid the game's own. Now what your interact button would act on has the button in your glyph style, the game's icon for it, and a word: Talk, Shop, Train, Loot, Mine... Too far away it's the icon alone. Ore, herbs, chests and mailboxes have it too. Two new settings in Lens > Nameplates.
+- **Lens: coloured names on nameplates.** Friends green, neutral yellow, enemies red, a creature someone else has grey, lightened until they read. Coloured names (Lens > Nameplates) turns them white again.
+- **Lens: bigger words on nameplates.** Names went from 14 to 18 and the rest from 12 to 15, on wider plates.
+- **Lens: arrows on the enemy your next attack goes to** while you have no target.
+- **Lens: crowd control and damage shields on nameplates.** A stun, fear or sheep on an enemy, anyone's, is beside its plate with the time left; a shield that absorbs damage is a pale strip over the health. Both can be turned off in Lens > Nameplates.
+
 ## 1.26.0
 - **Quit the game and start it again after this update.** A `/reload` isn't enough: the game only finds new files (the mailbox, the Handbook's next step) when it starts.
 - **Handbook: the next step on screen.** A small card on Lens's sidebar says what to do next: train, learn a rank or recipe, or make something, with what you have of what it needs. In town or near the trainer, Lens's arrow leads there, then goes back to your quest. The quick menu picks what the card follows (whatever's first, your class, one profession, or off).
