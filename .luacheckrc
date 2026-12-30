@@ -35,7 +35,7 @@ globals = {
 read_globals = {
     "C_SkillInfo", "GetNumTrainerServices", "GetTrainerServiceInfo", "IsTradeskillTrainer", "UiMapPoint", "SetPortraitToTexture",
     table = { fields = { "unpack", "wipe" } },
-    "GetActionInfo", "C_SpellBook", "C_Secrets", "UnitInVehicle",
+    "UnitIsPVP", "UnitIsPVPFreeForAll", "UnitPlayerControlled", "GetActionInfo", "C_SpellBook", "C_Secrets", "UnitInVehicle",
     "GetPetActionInfo", "GetPetActionSlotUsable", "GetPetActionCooldown", "SecureHandlerSetFrameRef",
     "GetWeaponEnchantInfo", "IsFishingLoot", "IsMounted", "GetBindingKey",
     "ATTACHMENTS_MAX_RECEIVE", "AbbreviateLargeNumbers", "AuraContainerSortDirection",
