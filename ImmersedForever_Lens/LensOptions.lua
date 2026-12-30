@@ -315,6 +315,9 @@ function IMF.Lens.Options(root, rootLayout)
     Checkbox(cat, "player", "castInFrame", "Show your casts on this frame",
         "A cast line over your health, the spell's icon rising from your portrait. The separate cast bar steps aside.")
     Header(layout, "Numbers")
+    Dropdown(cat, "player", "textStyle", "Text", { { "full", "Full (HP 814 / 814, XP 450 / 9,000)" },
+        { "short", "Short (HP 814  100%, MP 620, XP 5%)" } },
+        "Short leaves out the most you can have, the rested and the to-level numbers. The lines still show them.")
     Checkbox(cat, "player", "healthNumbers", "Health numbers")
     Checkbox(cat, "player", "healthPercent", "Health percent")
     Dropdown(cat, "player", "hpPctPos", "Health percent goes", { { "numbers", "Beside the health numbers" },

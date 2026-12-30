@@ -84,6 +84,9 @@ IMF.RegisterDefaults({
         -- your buffs and debuffs: auraPerLine icons a line, auraRows lines
         -- (as the game's own: past that they're left out)
         debuffs = true, buffs = true, auraSize = 22, auraRows = 2,
+        -- the words: "full" ("HP 814 / 814") or "short" ("HP 814  100%",
+        -- "MP 620", "XP 45%")
+        textStyle = "full",
         numberLabels = "short", xpText = "both", showRested = true, restedColor = "teal", xpToGo = true,
         namePos = "top", nameFormat = "first",
         auraSides = "buffsLeft", auraAt = "top", auraOrder = "debuffsNear", hideGameAuras = false,

@@ -209,7 +209,12 @@ function Block.New(parent, tileSize, opts)
     b.hpNum, b.hpPct = Words(11, "OUTLINE"), Words(11, "OUTLINE")
     b.ppNum, b.extra = Words(10, "OUTLINE"), Words(10, "OUTLINE")
     -- (a line under the experience: rested, what's left to the level)
-    if opts.xp then b.more = Words(10, "OUTLINE") end
+    if opts.xp then
+        b.more = Words(10, "OUTLINE")
+        -- (never shown: words are measured on it, so a secret never is)
+        b.ruler = Words(10, "OUTLINE")
+        b.ruler:Hide()
+    end
     for _, fs in ipairs({ b.extra, b.more }) do
         if fs.SetWordWrap then fs:SetWordWrap(false) end
     end
@@ -253,7 +258,7 @@ end
 function Block:Layout(side, W, s, top, nameLift)
     local key = table.concat({ side, W, tostring(nameLift), tostring(s.font), tostring(s.outline), tostring(s.showPower),
         tostring(s.showXP), tostring(s.namePos), top or 0, tostring(s.showName), tostring(s.plate),
-        tostring(s.plateAlpha), tostring(s.numberSize), tostring(self:MoreLine(s)) }, "|")
+        tostring(s.plateAlpha), tostring(s.numberSize), tostring(s.textStyle), tostring(self:MoreLine(s)) }, "|")
     if self.key == key then return end
     self.key = key
     local a = self.across
@@ -304,18 +309,34 @@ function Block:Layout(side, W, s, top, nameLift)
         self.extra:SetPoint("TOPRIGHT", self.hpPct, "BOTTOMRIGHT", 0, -2)
     end
     -- (the experience's words never run into the diamond: in the middle
-    -- they keep to their half, at a side to the far part of the line, the
-    -- power's numbers have the near part; too long, a shorter text is used)
-    self.textW = side == "center" and math.floor(W / 2 - self.radius - 4) or math.floor((W - a / 2 - r) * 0.62)
+    -- they keep to their half. At a side the health has the first row alone,
+    -- the experience shares the power's row and takes what that leaves
+    -- (Refresh), and its second line has a whole row; too long, a shorter
+    -- text is used. The rows are laid from the axis there: hung from the
+    -- percent, empty while it's beside the numbers, the experience slid up
+    -- over the health's words)
+    self.lineW = side ~= "center" and self.xp and math.floor(W - a / 2 - r) or nil
+    self.textW = self.lineW or math.floor(W / 2 - self.radius - 4)
+    self.fontFile, self.hs, self.ps = file, hs, ps
+    if self.lineW then
+        local row2 = under - hs - 2
+        if side == "left" then
+            At(self.ppNum, "TOPLEFT", r, row2, "LEFT")
+            At(self.extra, "TOPRIGHT", W - a / 2, row2, "RIGHT")
+        else
+            At(self.ppNum, "TOPRIGHT", -r, row2, "RIGHT")
+            At(self.extra, "TOPLEFT", -(W - a / 2), row2, "LEFT")
+        end
+    end
     local moreLine = self:MoreLine(s)
     for _, fs in ipairs({ self.extra, self.more }) do fs:SetWidth(self.textW) end
     if self.more then
         self.more:ClearAllPoints()
         self.more:SetShown(moreLine)
-        if side == "right" then
-            self.more:SetPoint("TOPLEFT", self.extra, "BOTTOMLEFT", 0, -2)
-            self.more:SetJustifyH("LEFT")
-        else
+        local row3 = under - hs - 2 - ps - 2
+        if self.lineW and side == "left" then At(self.more, "TOPRIGHT", W - a / 2, row3, "RIGHT")
+        elseif self.lineW then At(self.more, "TOPLEFT", -(W - a / 2), row3, "LEFT")
+        else   -- (in the middle)
             self.more:SetPoint("TOPRIGHT", self.extra, "BOTTOMRIGHT", 0, -2)
             self.more:SetJustifyH("RIGHT")
         end
@@ -335,8 +356,9 @@ function Block:Layout(side, W, s, top, nameLift)
         else At(self.name, "BOTTOM", 0, math.max(a / 2 + 2, nameLift or 0), "CENTER") end
     elseif bottom then
         self.name:ClearAllPoints()
-        if side == "left" then self.name:SetPoint("TOPLEFT", self.ppNum, "BOTTOMLEFT", 0, -3)
-        else self.name:SetPoint("TOPRIGHT", self.ppNum, "BOTTOMRIGHT", 0, -3) end
+        -- (under the experience's second line too, when it's there)
+        if side == "left" then self.name:SetPoint("TOPLEFT", self.ppNum, "BOTTOMLEFT", 0, -3 - moreH)
+        else self.name:SetPoint("TOPRIGHT", self.ppNum, "BOTTOMRIGHT", 0, -3 - moreH) end
     else
         if side == "left" then At(self.name, "BOTTOMLEFT", r, lh / 2 + 6, "LEFT")
         else At(self.name, "BOTTOMRIGHT", -r, lh / 2 + 6, "RIGHT") end
@@ -367,9 +389,10 @@ function Block:Layout(side, W, s, top, nameLift)
 end
 
 -- Whether the experience has its second line: it's showing, and there's
--- rested or what's left to say (set by Refresh; a change lays it out again)
+-- rested or what's left to say (set by Refresh; a change lays it out again).
+-- The short words have none: the line's colour and paler stretch tell rested
 function Block:MoreLine(s)
-    return (self.more and self.xpOn and s.showXP and (s.showRested or s.xpToGo)) and true or false
+    return (self.more and s.textStyle ~= "short" and self.xpOn and s.showXP and (s.showRested or s.xpToGo)) and true or false
 end
 
 local Fit
@@ -380,7 +403,12 @@ local function Short(v)
     if v >= 1e4 then return ("%.1fK"):format(v / 1e3) end
     return tostring(v)
 end
-local function Numbers(fs, value, max, label)
+-- (`short`: the value alone)
+local function Numbers(fs, value, max, label, short)
+    if short then
+        if not Try(fs.SetFormattedText, fs, label and (label .. " %s") or "%s", Short(value)) then fs:SetText("") end
+        return
+    end
     local fmt = label and (label .. " %s / %s") or "%s / %s"
     if not Try(fs.SetFormattedText, fs, fmt, Short(value), Short(max)) then fs:SetText("") end
 end
@@ -397,7 +425,8 @@ end
 -- The health's words: the numbers, and the percent beside them ("numbers")
 -- or at the line's far end ("end"); one string when together (the values
 -- can be secret: SetFormattedText takes them as they are)
-local function HealthText(self, unit, value, max, s, label)
+-- (`tight`: no room for the percent at the far end, it goes beside them)
+local function HealthText(self, unit, value, max, s, label, short, tight)
     local pct
     local curve = CurveConstants and CurveConstants.ScaleTo100
     if curve and UnitHealthPercent then
@@ -405,15 +434,17 @@ local function HealthText(self, unit, value, max, s, label)
         if ok then pct = v end
     end
     if pct == nil and Number(value) and Number(max) and max > 0 then pct = value / max * 100 end
-    local together = s.hpPctPos ~= "end"
+    local together = tight or s.hpPctPos ~= "end"
     if s.healthNumbers and together and s.healthPercent and pct ~= nil then
-        local fmt = (label and (label .. " ") or "") .. "%s / %s   %.0f%%"
-        if Try(self.hpNum.SetFormattedText, self.hpNum, fmt, Short(value), Short(max), pct) then
+        local lead, ok = label and (label .. " ") or "", nil
+        if short then ok = Try(self.hpNum.SetFormattedText, self.hpNum, lead .. "%s  %.0f%%", Short(value), pct)
+        else ok = Try(self.hpNum.SetFormattedText, self.hpNum, lead .. "%s / %s   %.0f%%", Short(value), Short(max), pct) end
+        if ok then
             self.hpPct:SetText("")
             return
         end
     end
-    if s.healthNumbers then Numbers(self.hpNum, value, max, label)
+    if s.healthNumbers then Numbers(self.hpNum, value, max, label, short)
     elseif together and s.healthPercent then
         -- (no numbers: the percent takes their place, by the diamond)
         if not (pct ~= nil and Try(self.hpNum.SetFormattedText, self.hpNum, "%.0f%%", pct)) then self.hpNum:SetText("") end
@@ -429,6 +460,7 @@ function P.XPTexts(s, cur, top)
     local both = ("XP %s / %s (%d%%)"):format(Short(cur), Short(top), pct)
     local numbers = ("XP %s / %s"):format(Short(cur), Short(top))
     local percent = ("XP %d%%"):format(pct)
+    if s.textStyle == "short" then return { percent } end
     if s.xpText == "numbers" then return { numbers, percent } end
     if s.xpText == "percent" then return { percent } end
     return { both, numbers, percent }
@@ -463,10 +495,45 @@ Fit = function(fs, width, texts)
     end
 end
 
-local function Label(s, short, long)
-    if s.numberLabels == "short" then return short end
+-- (the short words keep to the two letters: "HP", never "Health")
+local function Label(s, short, long, brief)
+    if s.numberLabels == "short" or (brief and s.numberLabels == "long") then return short end
     if s.numberLabels == "long" then return long end
     return nil
+end
+
+-- How wide a text would be at a size (nil when it can't be told)
+function Block:Measure(text, size)
+    IMF.SetFont(self.ruler, self.fontFile, size, "OUTLINE")
+    self.ruler:SetText(text)
+    local ok, w = pcall(self.ruler.GetUnboundedStringWidth or self.ruler.GetStringWidth, self.ruler)
+    return ok and Number(w) and w or nil
+end
+
+-- Whether a value's words ("HP 814 / 814") are cut to the value alone: asked
+-- for (textStyle "short"), or at a side where the whole wouldn't leave `rest`
+-- (a text on the same row) its room. Judged at the fullest the value can be,
+-- so it doesn't flip as it changes; while the most is secret, as it last was.
+-- Also the width it may take, and whether even the value alone leaves `rest`
+-- no room.
+local ROW_GAP = 10
+function Block:Brief(key, s, max, label, short, rest, size)
+    if not self.lineW then return s.textStyle == "short" end
+    self.brief = self.brief or {}
+    local last = self.brief[key] or { short = s.textStyle == "short", width = self.lineW * 0.45 }
+    if not Number(max) then return s.textStyle == "short" or last.short, last.width, last.tight end
+    local most = tostring(Short(max))
+    local id = table.concat({ most, tostring(label), tostring(short), rest, size, self.lineW,
+        tostring(self.fontFile), tostring(s.textStyle) }, "|")
+    if last.id == id then return last.short, last.width, last.tight end
+    local lead, brief = label and (label .. " ") or "", s.textStyle == "short"
+    local width = self:Measure(lead .. most .. " / " .. most, size) or last.width
+    local others = ROW_GAP + (self:Measure(rest, size) or 0)
+    if not brief and width + others > self.lineW then brief = true end
+    if brief then width = self:Measure((short and (short .. " ") or "") .. most, size) or last.width end
+    local tight = width + others > self.lineW
+    self.brief[key] = { id = id, short = brief, width = width, tight = tight }
+    return brief, width, tight
 end
 
 function Block:Refresh(unit, s)
@@ -489,11 +556,14 @@ function Block:Refresh(unit, s)
         self.hpNum:SetText("")
         if s.healthPercent then Percent(self.hpPct, unit) else self.hpPct:SetText("") end
     else
-        HealthText(self, unit, value, max, s, Label(s, "HP", "Health"))
+        local short, _, tight = self:Brief("health", s, max, Label(s, "HP", "Health"), Label(s, "HP", "Health", true),
+            s.healthPercent and "100%" or "", self.hs)
+        HealthText(self, unit, value, max, s, Label(s, "HP", "Health", short), short, tight)
         self.hpNum:SetTextColor(r, g, b)
     end
     -- power
     local hasPower = false
+    local powerW = 0   -- (at a side: what its words take of the row)
     if s.showPower or pet then
         local ok, token = pcall(function()
             local _, t = UnitPowerType(unit)
@@ -509,7 +579,10 @@ function Block:Refresh(unit, s)
                 ColorLine(self.power, c[1], c[2], c[3])
                 if s.powerNumbers and not pet then
                     local names = ok and token and POWER_LABEL[token] or POWER_LABEL.MANA
-                    Numbers(self.ppNum, pv, pmax, Label(s, names[1], names[2]))
+                    local short, width = self:Brief("power", s, pmax, Label(s, names[1], names[2]),
+                        Label(s, names[1], names[2], true), s.showXP and self.xp and "XP 100%" or "", self.ps)
+                    powerW = width or 0
+                    Numbers(self.ppNum, pv, pmax, Label(s, names[1], names[2], short), short)
                     self.ppNum:SetTextColor(c[1], c[2], c[3])
                 else
                     self.ppNum:SetText("")
@@ -541,7 +614,15 @@ function Block:Refresh(unit, s)
                     Try(h.rested.SetValue, h.rested, upTo)
                 end
             end
-            Fit(self.extra, self.textW, P.XPTexts(s, cur, top))
+            local texts, room = P.XPTexts(s, cur, top), self.textW
+            if self.lineW then
+                -- (at a side: what the power's words leave; no room for even
+                -- the percent, none: the line still shows it)
+                room = math.max(1, self.lineW - (powerW > 0 and powerW + ROW_GAP or 0))
+                self.extra:SetWidth(room)
+                texts[#texts + 1] = ""
+            end
+            Fit(self.extra, room, texts)
             self.extra:SetTextColor(c[1], c[2], c[3])
             Fit(self.more, self.textW, P.MoreTexts(s, cur, top, isRested and rested or 0))
             self.more:SetTextColor(c[1], c[2], c[3])
