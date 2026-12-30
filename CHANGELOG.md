@@ -3,6 +3,22 @@
 From 1.0.0 the whole suite (the core and every component) has one version and one release.
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
+## 1.26.0
+- **Quit the game and start it again after this update.** A `/reload` isn't enough: the game only finds new files (the mailbox, the Handbook's next step) when it starts.
+- **Handbook: the next step on screen.** A small card on Lens's sidebar says what to do next: train, learn a rank or recipe, or make something, with what you have of what it needs. In town or near the trainer, Lens's arrow leads there, then goes back to your quest. The quick menu picks what the card follows (whatever's first, your class, one profession, or off).
+- **Handbook: the way through quests that teach a spell** (a rogue's poisons, a warlock's demons, a druid's forms...). It names the next quest, who starts it and where, and lists every step. X puts it on your map and moves on to the next step as you take, finish and hand in each quest. Quests in your log are followed in the game. Some of this game's new quests have no place yet, unless QuestieDB is installed.
+- **Handbook: a tab in the professions window and the spellbook.** Opened there (L3, a click, or R1 past the professions window's last tab), it takes that window's place, and B gives the window back. At a trainer it stands beside the trainer's window. Each tab can be turned off.
+- **Handbook: every recipe you can learn.** Each profession has a second list (L2 / R2): at a trainer now, soon, from merchants, waiting on a level, specialization or standing, later, and from quests and enemies. Before, only the ones on the cheapest way to level were shown.
+- **Handbook: a clearer window.** Tabs down the right side, one for each profession, its name, icon and skill along the top, and recipes pictured by what they make.
+- **Handbook: the way to level no longer uses recipes of a specialization you don't have.**
+- **Lens: last names on nameplates.** Players' nameplates show the last name too, on a plate that widens for it. Player names (Lens > Nameplates) sets it back to the first name or an initial.
+- **Lens: nameplates go behind the target frame.** They, and your party tags, are drawn under the rest of the HUD instead of over it.
+- **Lens: nameplates on friendly NPCs.** Vendors, guards and quest givers get the name tag too, with what they do under it. Lens turns on the game's settings for it (Friendly NPC Nameplates, Always Show Nameplates) outside dungeons and raids, and puts them back when you turn off Friendly NPCs too (Lens > Nameplates).
+- **Lens: the target's name has room.** On the target frame's wide layout the quest and loot icons are now at the right end, and the name has the whole left side. Who your target is targeting sits under the kind of creature, beside the threat. Power numbers moved to the left end of the numbers' row. A name that's still too long gets a little smaller before it's cut.
+- **Satchel: the mailbox on the pad.** Your mail in one window, in the bank's style. The inbox is grouped (cash on delivery, people, the auction house, the rest), with the letter or the auction's bill beside it. A takes a mail, Y takes everything, R3 only the auction house's. Cash on delivery always asks before it pays.
+- **Satchel: sending mail.** L1 or R1 opens the Send page: pick who, press A on what goes in, then Send. It can send part of a stack, money or cash on delivery, and more than 12 stacks go as several mails. It remembers who you write to and what you usually send them.
+- **Satchel and Signet work together at the mailbox.** Writing to one of your characters, the things on their Signet shopping list come first and Y puts them in. Things their professions use and things worth selling have groups of their own. The gold you take from a sale tells Signet's sales history what it really sold for.
+
 ## 1.25.0
 - **Quit the game and start it again after this update.** A `/reload` isn't enough: the game only finds the new Handbook folder and the new icons (Signet's market tags, the nameplates' arrows) when it starts.
 - **Satchel: the bank window wears the game's own bank frame.** The same metal border, the banker's portrait in the corner, the title along the top and a **close button** that closes the bank, as the game's bank window does. What's inside stays the same.
