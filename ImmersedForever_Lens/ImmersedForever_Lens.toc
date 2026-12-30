@@ -23,6 +23,7 @@ PartyTags.lua
 Nameplates.lua
 Plate.lua
 Signs.lua
+Prompt.lua
 TargetFrame.lua
 PlayerFrame.lua
 PartyFrames.lua

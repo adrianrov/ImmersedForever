@@ -77,7 +77,7 @@ read_globals = {
     "UIParent", "UISpecialFrames", "UnitAffectingCombat", "UnitCanAttack", "UnitCastingInfo",
     "UnitChannelInfo", "UnitClass", "UnitClassBase", "UnitClassification", "UnitCreatureType",
     "UnitDetailedThreatSituation", "UnitExists", "UnitFactionGroup", "UnitFullName", "UnitGUID",
-    "UnitGroupRolesAssigned", "UnitHasIncomingResurrection", "UnitHasLootInteraction",
+    "UnitGroupRolesAssigned", "UnitHasIncomingResurrection", "UnitHasLootInteraction", "UnitGetTotalAbsorbs",
     "UnitHealth", "UnitHealthMax", "UnitHealthPercent", "UnitInParty", "UnitInRaid", "UnitInRange",
     "UnitIsConnected", "UnitIsDead", "UnitIsDeadOrGhost", "UnitIsFriend", "UnitIsGameObject",
     "UnitIsGhost", "UnitIsGroupAssistant", "UnitIsGroupLeader", "UnitIsInInteractRange",

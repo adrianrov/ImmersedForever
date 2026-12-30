@@ -26,7 +26,7 @@ local MARKS = "Interface\\TargetingFrame\\UI-RaidTargetingIcons"
 local HEART = "Interface\\AddOns\\ImmersedForever_Lens\\Media\\Heart"
 local PLATES_CVAR = "nameplateShowFriendlyPlayers"
 local RETRY = 0.25        -- a plate the game wouldn't name yet is asked again
-local LIFT = 6            -- the tag's foot over the plate's centre
+local LIFT = 14           -- the tag's foot over the plate's centre
 
 -- (the game's eight, in its order: their place on its sheet follows from it)
 PT.SYMBOLS = { "heart", "star", "circle", "diamond", "triangle", "moon", "square", "cross", "skull" }

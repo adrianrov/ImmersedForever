@@ -50,13 +50,15 @@ IMF.RegisterDefaults({
     },
     plates = {
         enabled = true, combatLook = "combat",  -- "combat", "always", "never"
-        width = 150, scale = 1.0, targetSize = 1.25,
+        width = 180, scale = 1.0, targetSize = 1.25,
         -- (up or down from the game's own place, over the head)
         lift = 0,
         backing = 0.8, palette = "standard",   -- "standard", "safe" (colour-blind)
         healthText = true, cast = true, signs = true, onYou = true,
-        debuffs = true, debuffsMineOnly = true, othersDebuffs = false,
-        classColors = true, friendlyBars = false, apart = true,
+        debuffs = true, debuffsMineOnly = true, othersDebuffs = false, crowd = true, shields = true,
+        classColors = true, nameColors = true,   -- (the game's: friends green...)
+        prompt = true, promptWord = true,        -- (the interact button over what it's for)
+        friendlyBars = false, apart = true,
         friendlyNpcs = true,   -- (turns the game's own setting for them on)
         font = "friz", nameFormat = "full",   -- (players': with the last name)
         markSize = 24,   -- (the game's raid marker beside the name)
@@ -441,6 +443,7 @@ IMF.Command({ "banner", "banners" }, function()
 end, "/imf banner - one of each banner, and a breath bar")
 IMF.Command({ "softicon", "prompt" }, function()
     if IMF.SoftTarget and IMF.SoftTarget.Probe then IMF.SoftTarget.Probe() end
+    if IMF.Prompt then IMF.Prompt.Probe() end
 end, "/imf softicon - the game's interact prompt over a target, and ours")
 IMF.Command({ "signs", "sign" }, function()
     if IMF.Signs and IMF.Signs.Probe then IMF.Signs.Probe() end
