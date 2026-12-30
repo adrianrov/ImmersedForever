@@ -164,6 +164,19 @@ IMF.Needs("ImmersedForever_Creel", "Creel", {
     { "cvar:Sound_SFXVolume", "the louder splash", opt = true },
 })
 
+IMF.Needs("ImmersedForever_Handbook", "Handbook", {
+    { "GetProfessions", "your professions and their skill", any = { "GetProfessions", "C_SkillInfo.GetSkillLineInfoByID" } },
+    { "C_SpellBook.IsSpellKnown", "the spells and recipes you know", any = { "C_SpellBook.IsSpellKnown", "IsPlayerSpell" } },
+    { "C_Spell.GetSpellName", "names of spells and recipes" },
+    { "C_Item.GetItemCount", "what you have for a recipe" },
+    { "C_Map.SetUserWaypoint", "show the way: the map pin" },
+    { "C_SuperTrack.SetSuperTrackedUserWaypoint", "show the way: following the pin" },
+    { "GetNumTrainerServices", "remembering your class trainer" },
+    { "SetOverrideBindingClick", "the buttons while it's open" },
+    { "event:TRADE_SKILL_SHOW", "L3 in the professions window" },
+    { "event:TRAINER_SHOW", "L3 at a trainer" },
+})
+
 IMF.Needs("ImmersedForever_Sextant", "Sextant", {
     { "Minimap:SetZoom", "the minimap itself" },
     { "Minimap:SetMaskTexture", "the round or square map" },

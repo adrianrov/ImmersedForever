@@ -1,0 +1,21 @@
+## Interface: 16001, 16002, 16003, 16100, 16101, 16200
+## Title: Immersed Forever: Handbook
+## Notes: A guide on the pad: the class spells you can train and what they cost, what to make next to level a profession with what it needs and what else would do, and the way to the right trainer.
+## Author: adrianrov
+## Version: 1.24.0
+## Dependencies: ImmersedForever
+## OptionalDeps: ImmersedForever_Lens, ImmersedForever_Signet, QuestieDB
+## X-License: MIT
+## X-Website: https://github.com/adrianrov/ImmersedForever
+## X-AddonProvider: github
+
+Handbook.lua
+Data\ClassSpells.lua
+Data\Recipes.lua
+Spells.lua
+Places.lua
+Route.lua
+Pages.lua
+Window.lua
+Ways.lua
+HandbookOptions.lua

@@ -78,7 +78,7 @@ local function Read()
     local inside = Geo.InQuestArea(t.quest)
     if probe then
         probe = nil
-        IMF.Print(("Arrow: quest %d (%s), %d yds, turn %.0f deg, in its area: %s"):format(t.quest,
+        IMF.Print(("Arrow: quest %s (%s), %d yds, turn %.0f deg, in its area: %s"):format(tostring(t.quest or "none, map pin"),
             t.name or "?", yd, math.deg(Geo.Turn(east, north)), tostring(inside)))
     end
     if yd < ARRIVED or inside then return end
@@ -205,7 +205,7 @@ function QA.Probe()
     Read()
     if probe then
         probe = nil
-        IMF.Print(("Arrow: quest %d (%s) is on another continent or can't be reached from here.")
-            :format(t.quest, t.name or "?"))
+        IMF.Print(("Arrow: quest %s (%s) is on another continent or can't be reached from here.")
+            :format(tostring(t.quest or "none, map pin"), t.name or "?"))
     end
 end
