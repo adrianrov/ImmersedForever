@@ -5,7 +5,7 @@
 --   the name over a health bar with the percent and level on it, and the cast
 --   bar under it, on one dark panel. Your target's is bigger, in a white
 --   frame between two arrows, with your debuffs over it.
--- Made to be read on the Deck: white words on the panel, never under 12 of
+-- Made to be read on the Deck: words on the panel, never under 15 of
 -- the screen's own pixels however far the enemy, and nothing told by colour
 -- alone ("!" on what attacks you, a shield on a cast you can't stop, a white
 -- line where the health ends).
@@ -29,17 +29,18 @@ local TITLE_COLOR = { 0.85, 0.82, 0.7 }
 local DARK = { 0.02, 0.02, 0.03 }
 local TRACK = { 0.04, 0.04, 0.04, 1 }
 -- (sizes at scale 1, where a unit is never less than a pixel: N.Floor)
-local PAD, NAME_ROW, HEALTH_H, CAST_H, GAP = 4, 19, 14, 14, 3
-local NAME_SIZE, WORD_SIZE = 14, 12
+local PAD, NAME_ROW, HEALTH_H, CAST_H, GAP = 4, 24, 18, 18, 3
+local NAME_SIZE, WORD_SIZE = 18, 15
 local BODY_H = PAD + NAME_ROW + HEALTH_H + PAD
 local CAST_ROOM = GAP + CAST_H
 local RIM = 2                  -- the target's frame
-local ICON = 16
+local ICON = 20
 local OTHER_ALPHA = 0.9
 local FADE_SPEED = 8
 local STEP = 0.1
 local CAST_HOLD = 0.6
-local DEBUFF_SIZE, DEBUFF_MAX = 24, 6
+local DEBUFF_SIZE, DEBUFF_MAX = 26, 6
+local CROWD_SIZE, CROWD_MAX = 32, 2
 local ARROW = "Interface\\AddOns\\ImmersedForever_Lens\\Media\\Arrow"
 local ON_YOU = "Interface\\AddOns\\ImmersedForever_Lens\\Media\\OnYou"
 -- Bars dark enough for white words on them. "safe" keeps apart for red- and
@@ -52,12 +53,18 @@ local PALETTES = {
 }
 N.PALETTES = PALETTES
 local GREY = { 0.42, 0.42, 0.42 }
+-- The game's own colours for what a unit is to you, for its name (lightened
+-- until they read: Plate.Readable)
+local SIDES = {
+    standard = { friendly = { 0, 1, 0 }, neutral = { 1, 1, 0 }, hostile = { 1, 0, 0 } },
+    safe = { friendly = { 0, 0.62, 0.45 }, neutral = { 0.95, 0.9, 0.25 }, hostile = { 0.84, 0.37, 0 } },
+}
 local function Palette() return PALETTES[IMF.DB("plates").palette] or PALETTES.standard end
 
 local function Same(other)
     return function(unit) return UnitIsUnit(unit, other) end
 end
-local IsTarget, IsSoft = Same("target"), Same("softinteract")
+local IsTarget, IsSoft, IsNext = Same("target"), Same("softinteract"), Same("softenemy")
 
 local function CanAttack(unit)
     return Flag(function(u) return UnitCanAttack("player", u) end, unit)
@@ -126,14 +133,22 @@ local function Build()
         t:SetTexture(ARROW)
         t:SetSize(16, 16)
         if i == 2 then t:SetTexCoord(1, 0, 0, 1) end
-        t:SetPoint(i == 1 and "RIGHT" or "LEFT", p, side, i == 1 and -5 or 5, 0)
-        p.arrows[i] = t
+                p.arrows[i] = t
     end
     p.health = Bar(p)
     p.health:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", PAD, PAD)
     p.health:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -PAD, PAD)
     p.health:SetHeight(HEALTH_H)
     EndLine(p.health, "RIGHT")
+    -- (a shield that takes the damage first: a pale strip along the top of the
+    -- health, as long as the shield is against the whole of its health)
+    p.shield = Bar(p)
+    p.shield.track:Hide()
+    p.shield:SetStatusBarColor(0.55, 0.9, 1, 1)
+    p.shield:SetPoint("BOTTOMLEFT", p.health, "TOPLEFT", 0, 0)
+    p.shield:SetPoint("BOTTOMRIGHT", p.health, "TOPRIGHT", 0, 0)
+    p.shield:SetHeight(4)
+    p.shield:Hide()
     p.pct = IMF.Text(p.health, IMF.FONT_PLAIN, WORD_SIZE, "OUTLINE")
     p.pct:SetPoint("LEFT", p.health, "LEFT", 4, 0)
     p.level = IMF.Text(p.health, IMF.FONT_PLAIN, WORD_SIZE, "OUTLINE")
@@ -150,7 +165,7 @@ local function Build()
     p.elite:SetSize(ICON + 2, ICON + 2)
     p.onYou = p.health:CreateTexture(nil, "OVERLAY", nil, 5)
     p.onYou:SetTexture(ON_YOU)
-    p.onYou:SetSize(20, 20)
+    p.onYou:SetSize(24, 24)
     p.onYou:SetPoint("CENTER", p, "TOPRIGHT", 0, 0)
     p.onYou:Hide()
     p.mark = p:CreateTexture(nil, "OVERLAY", nil, 5)
@@ -168,7 +183,7 @@ local function Build()
     cb.shield:SetAlpha(0)
     cb.lock = cb:CreateTexture(nil, "OVERLAY")
     pcall(cb.lock.SetAtlas, cb.lock, "nameplates-InterruptShield")
-    cb.lock:SetSize(11, 13)
+    cb.lock:SetSize(13, 15)
     cb.lock:SetPoint("RIGHT", cb, "RIGHT", -3, 0)
     cb.lock:SetAlpha(0)
     EndLine(cb, "RIGHT")
@@ -179,7 +194,7 @@ local function Build()
     cb:Hide()
     p.cast = cb
     p.alpha, p.goalAlpha, p.scale, p.goalScale, p.seen, p.size = 0, 1, 1, 1, 1, 1
-    p.on, p.signs = {}, false
+    p.on, p.signs, p.crowd, p.crowdAsked = {}, false, false, false
     return p
 end
 
@@ -252,7 +267,17 @@ local function NameColor(unit)
             if r then return Plate.Readable(r, g, b) end
         end
     end
-    return 1, 1, 1
+    if not IMF.DB("plates").nameColors then return 1, 1, 1 end
+    if Flag(UnitIsTapDenied, unit) then return Plate.Readable(0.6, 0.6, 0.6) end
+    local sides = SIDES[IMF.DB("plates").palette] or SIDES.standard
+    local side
+    if Flag(function(u) return UnitIsFriend("player", u) end, unit) then side = "friendly"
+    elseif Flag(function(u) return UnitThreatSituation("player", u) ~= nil end, unit) then side = "hostile"
+    else
+        local ok, r, g = pcall(UnitSelectionColor, unit, true)
+        side = ok and IMF.Number(r) and IMF.Number(g) and r > 0.8 and g > 0.7 and "neutral" or "hostile"
+    end
+    return Plate.Readable(unpack(sides[side]))
 end
 
 local function Width() return math.max(110, math.min(300, IMF.DB("plates").width)) end
@@ -273,7 +298,7 @@ end
 local function Layout(p, full, target, on, width)
     local s = IMF.DB("plates")
     local key = table.concat({ full and "f" or "t", target and 1 or 0, on.title and 1 or 0, on.cast and 1 or 0,
-        on.level and 1 or 0, on.elite and 1 or 0, on.signs and 1 or 0, width, s.lift, s.backing,
+        on.level and 1 or 0, on.elite and 1 or 0, on.signs and 1 or 0, on.next and 1 or 0, width, s.lift, s.backing,
         tostring(s.font), tostring(s.healthText) }, "|")
     if p.layoutKey == key then return end
     p.layoutKey = key
@@ -321,22 +346,43 @@ local function Layout(p, full, target, on, width)
     p.titleBack:SetShown(on.title and true or false)
     p.elite:SetShown(on.elite and true or false)
     p.health:SetShown(full)
+    if not full then p.shield:Hide() end
     p.pct:SetShown(s.healthText and true or false)
     for _, t in ipairs(p.rim) do t:SetShown(full and target) end
-    for _, t in ipairs(p.arrows) do t:SetShown(full and target) end
+    -- (your target's; smaller on who your next attack goes to when you have none)
+    for i, t in ipairs(p.arrows) do
+        local side = i == 1 and "LEFT" or "RIGHT"
+        t:ClearAllPoints()
+        t:SetPoint(i == 1 and "RIGHT" or "LEFT", full and p or p.back, side, i == 1 and -5 or 5, 0)
+        t:SetSize(on.next and 12 or 18, on.next and 12 or 18)
+        t:SetShown((full and target) or on.next or false)
+    end
     if p.debuffs then
         p.debuffs:ClearAllPoints()
         p.debuffs:SetPoint("TOPLEFT", p, "TOPLEFT", 0, DEBUFF_SIZE + 5)
+    end
+    -- (beside the plate, past the arrow and the "!")
+    if p.crowd then
+        p.crowd:ClearAllPoints()
+        p.crowd:SetPoint("TOPLEFT", p, "BOTTOMRIGHT", (target or on.next) and 28 or 16, CROWD_SIZE + 2)
     end
 end
 
 ---------------------------------------------------------------------------
 -- Auras
 ---------------------------------------------------------------------------
-local function Auras(p, unit, wanted)
+local function Auras(p, unit, wanted, foe)
     local s = IMF.DB("plates")
+    -- What holds it (a stun, a fear, a sheep), anyone's, with the time left
+    local hold = unit and foe and s.crowd
+    if hold and not p.crowdAsked then
+        p.crowdAsked = true
+        p.crowd = IMF.AuraRow(p, "HARMFUL|CROWD_CONTROL", CROWD_SIZE, CROWD_MAX, nil, WORD_SIZE) or false
+        p.layoutKey = nil
+    end
+    IMF.AuraShow(p.crowd or nil, hold and unit or nil)
     local want = unit and wanted and s.debuffs
-    local filter = s.debuffsMineOnly and "HARMFUL|PLAYER" or "HARMFUL"
+    local filter = (s.debuffsMineOnly and "HARMFUL|PLAYER" or "HARMFUL") .. (s.crowd and "|!CROWD_CONTROL" or "")
     if want and (p.debuffs == nil or p.debuffFilter ~= filter) then
         if p.debuffs then IMF.AuraShow(p.debuffs, nil) end
         p.debuffs = IMF.AuraRow(p, filter, DEBUFF_SIZE, DEBUFF_MAX, nil, WORD_SIZE) or false
@@ -520,7 +566,7 @@ local function Percent(p, unit)
 end
 
 -- The least a plate may be drawn at: a unit of ours no smaller than one of
--- the screen's own pixels, so 12-point words are never under 12 of them
+-- the screen's own pixels, so 15-point words are never under 15 of them
 function N.Floor()
     local ok, f = pcall(function()
         local _, high = GetPhysicalScreenSize()
@@ -552,10 +598,11 @@ local function Refresh(p)
     local on = p.on
     on.title = not full and p.titleText ~= false
     on.cast = full and p.cast:IsShown()
+    on.next = not target and Flag(IsNext, unit) and not (Flag(UnitExists, "target") and not Flag(UnitIsDead, "target"))
     on.elite = Elite(p, unit)
     on.level = Level(p, unit, full)
     on.signs = Signs(p, unit, full)
-    Auras(p, unit, full and CanAttack(unit) and (target or s.othersDebuffs))
+    Auras(p, unit, full and CanAttack(unit) and (target or s.othersDebuffs), full and CanAttack(unit))
     Try(p.name.SetText, p.name, IMF.DisplayName(unit, s.nameFormat))
     Layout(p, full, target, on, Fit(p, unit, full, on))
     p.name:SetTextColor(NameColor(unit))
@@ -569,10 +616,12 @@ local function Refresh(p)
             p.health:SetValue(0)
         end
         p.health:SetStatusBarColor(BarColor(unit))
+        p.shield:SetShown(s.shields and UnitGetTotalAbsorbs ~= nil and Try(p.shield.SetMinMaxValues, p.shield, 0, max)
+            and Try(function(u) p.shield:SetValue(UnitGetTotalAbsorbs(u)) end, unit) or false)
         if s.healthText then Percent(p, unit) end
         p.onYou:SetShown(s.onYou and OnYou(unit))
     end
-    p.goalAlpha = target and 1 or OTHER_ALPHA
+    p.goalAlpha = (target or on.next) and 1 or OTHER_ALPHA
     if IMF.PartyTags.Stranger(unit) then p.goalAlpha = 0 end
     p.goalScale = target and math.max(1, math.min(2, s.targetSize)) or 1
 end
@@ -735,6 +784,13 @@ events:SetScript("OnEvent", function(_, event, unit)
     end
 end)
 
+-- Our plate on one of the game's, or nil (the interact prompt stands on it)
+function N.On(game)
+    for _, a in pairs(active) do
+        if a.game == game then return a.ours end
+    end
+end
+
 ---------------------------------------------------------------------------
 -- The game's settings for who gets a nameplate
 ---------------------------------------------------------------------------
@@ -794,9 +850,15 @@ end)
 -- The redesign after 1.24: settings saved with the old look's default width
 -- move up to the new one, once
 function N.Upgrade(s)
-    if s.panel then return end
-    if s.width == 130 then s.width = 150 end
-    s.panel = true
+    if not s.panel then
+        if s.width == 130 then s.width = 150 end
+        s.panel = true
+    end
+    -- (bigger words after 1.26: the default width once more)
+    if not s.words then
+        if s.width == 150 then s.width = 180 end
+        s.words = true
+    end
 end
 
 -- Settings changed: every plate in play taken again

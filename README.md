@@ -54,10 +54,12 @@ and extract it into `World of Warcraft/_forever_/Interface/AddOns`: it holds eve
 - **Cast bar**: Immersion's look (a line filling out from a diamond with the spell's icon), placed
   higher by default so it clears the gamepad buttons.
 - **Nameplates**: over the head, in white words on a dark panel that read on any ground and never
-  shrink under 12 pixels. A small name tag while you walk around; **in a fight** a health bar with
+  shrink under 15 pixels. A small name tag while you walk around; **in a fight** a health bar with
   its percent and level, and the cast bar (grey with a shield: you can't stop it). Your target's is
   bigger, in a white frame with your debuffs over it; "!" marks what attacks you, a dragon the elites.
   Friendly NPCs have the tag too (Lens turns the game's setting for it on, outside dungeons).
+  Names keep the game's colours (friends green, neutral yellow, enemies red). What your interact
+  button would act on has the button in your glyph style, its icon and a word: Talk, Shop, Loot, Mine.
   Size, height, backing and a colour-blind safe set of colours are in the settings.
 - **Target frame**: everything about your target, readable: health numbers and %, power, the cast
   bar with an interrupt shield, debuffs and buffs, who it's targeting, threat, elite / rare, level,
