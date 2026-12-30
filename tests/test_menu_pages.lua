@@ -5,8 +5,8 @@ local M = T.IMF.Menu
 local O = T.IMF.Options
 
 O.Build()
--- (the box's height in the window: 560 less the title, search and footer)
-local BOX = 400
+-- (the box's height in the window: 560 less the top and the footer)
+local BOX = 394
 
 T.test("every component's pages fit without scrolling", function()
     for _, tab in ipairs(O.tabs) do
@@ -43,4 +43,22 @@ T.test("every page of every tab draws", function()
     end)
     rawset(frame, "IsShown", function() return false end)
     T.ok(ok, tostring(err))
+end)
+
+T.test("every tab has its own icon and a line on what it's for", function()
+    local seen = {}
+    for _, tab in ipairs(O.tabs) do
+        T.eq(type(tab.icon), "number", tab.name .. "'s icon")
+        T.ok(not seen[tab.icon], tab.name .. "'s icon is only its own")
+        seen[tab.icon] = true
+        T.ok(type(tab.about) == "string" and #tab.about <= 70, tab.name .. "'s line fits beside the search box")
+    end
+end)
+
+T.test("the side tabs always fit the window's height", function()
+    T.eq(M.FitTabs(8), 1, "eight at full size")
+    for count = 1, 14 do
+        -- (560 less where they start; 57 a tab, a glyph's 28 over and under)
+        T.ok((count * 57 + 56) * M.FitTabs(count) <= 560 - 26 + 1e-6, count .. " tabs")
+    end
 end)
