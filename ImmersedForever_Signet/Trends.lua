@@ -5,11 +5,12 @@
 -- It rests on what sold between full scans (IMF.Prices.Sold: worked out, the
 -- game doesn't tell), the price from day to day (IMF.Prices.Trend) and your
 -- own sales (History.lua).
---   Trends.Of(id, price) -> { rank, tag, color, why }
+--   Trends.Of(id, price) -> { rank, tag, color, sign, why }
 --       rank  3 selling, 2 for sale (or not known yet), 1 not trading
+--       sign  which of IMF.TAGS goes with the tag (the panel draws both as a
+--             coloured capsule, like Top pick)
 --       price what it's priced at here: selling for far less than that
 --             doesn't count as selling at it
---   Trends.Tag(t) -> the tag, coloured, or nil
 --   Trends.Hint() -> while there's nothing to go by yet, how to get it
 -- The tags:
 --   Trending    selling, and its price is up 15% or more on last week's
@@ -38,7 +39,10 @@ local ORANGE = { 1, 0.65, 0.2 }
 local GREEN = { 0.4, 1, 0.5 }
 local PALE = { 0.7, 0.95, 0.75 }
 local RED = { 1, 0.45, 0.4 }
-local GREY = { 0.7, 0.7, 0.7 }
+local LILAC = { 0.8, 0.65, 0.95 }
+local BLUE = { 0.5, 0.7, 1 }
+
+local SIGNS = { Trending = 1, ["Sells fast"] = 2, Falling = 3, Selling = 4, Slow = 5, Quiet = 6 }
 
 local kept, keptAt, keptScan = {}, 0, nil
 function T.Dirty() kept = {} end
@@ -80,12 +84,12 @@ local function Work(id, price)
     end
     local _, seen = IMF.Prices.Get(id)
     if listed == 0 and (not seen or scan - seen > GAP) then
-        return { rank = 1, tag = "Quiet", color = GREY,
+        return { rank = 1, tag = "Quiet", color = BLUE,
             why = seen and ("Nobody has listed it for %s"):format(Days(time() - seen)) or "Nobody lists it" }
     end
     local t = { rank = 2 }
     if own and own.back >= 2 and own.sold == 0 then
-        t.tag, t.color, t.why = "Slow", GREY, ("Yours came back unsold %d times"):format(own.back)
+        t.tag, t.color, t.why = "Slow", LILAC, ("Yours came back unsold %d times"):format(own.back)
     elseif listed and listed > 0 and watched > 0 then
         t.why = ("%d for sale, none seen selling this week"):format(listed)
     end
@@ -97,15 +101,11 @@ function T.Of(id, price)
     local _, scan = IMF.Prices.Count()
     if scan ~= keptScan or GetTime() - keptAt > KEEP then kept, keptAt, keptScan = {}, GetTime(), scan end
     local k = id .. ":" .. (IMF.Number(price) and math.floor(price) or "")
-    kept[k] = kept[k] or Work(id, price)
+    if not kept[k] then
+        kept[k] = Work(id, price)
+        kept[k].sign = SIGNS[kept[k].tag or ""]
+    end
     return kept[k]
-end
-
-function T.Tag(t)
-    if not (t and t.tag) then return nil end
-    local c = t.color
-    return ("|cff%02x%02x%02x%s|r"):format(math.floor(c[1] * 255), math.floor(c[2] * 255),
-        math.floor(c[3] * 255), t.tag)
 end
 
 function T.Hint()

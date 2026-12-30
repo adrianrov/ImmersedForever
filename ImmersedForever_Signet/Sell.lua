@@ -509,7 +509,6 @@ function T.Rows()
                 local unit = sale and sale.unit
                 local listed = sale and sale.searchedAt and (Lowest(sale) and ("lowest " .. SG.Money((Lowest(sale)))) or "none listed")
                     or (n == 2 and "no price yet" or nil)
-                local tag = SG.Trends.Tag(it.market)
                 if not unit then
                     unit = SG.History and SG.History.Price(it.id) or SG.AuctionPrice(it.link)
                 end
@@ -518,7 +517,7 @@ function T.Rows()
                     text = it.name .. (it.total > 1 and (" |cffaaaaaax" .. it.total .. "|r") or ""),
                     right = unit and ((unit < MinEach(it, sale and Qty(it, sale) or it.total) and "|cffff6650" or "")
                         .. SG.Money(unit) .. "|r") or "?",
-                    sub = tag and listed and (tag .. "  ·  " .. listed) or tag or listed,
+                    sub = listed, market = it.market,
                 }
             end
         end

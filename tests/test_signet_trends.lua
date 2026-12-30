@@ -148,7 +148,7 @@ Case("Sell lists what sells first, what isn't trading apart", function()
     local got = {}
     for _, r in ipairs(rows) do got[#got + 1] = r.kind == "header" and "-" or tostring(r.item.id) end
     T.eq(table.concat(got, " "), "- 22 20 21 - 23", "selling, then by worth, then the quiet one")
-    T.ok(rows[2].sub:find("Sell"), "tagged")
+    T.ok(rows[2].market.tag and rows[2].market.sign, "tagged, with its sign")
 end)
 
 Case("Crafting: selling before a bigger profit nobody pays, losses last", function()
@@ -168,6 +168,12 @@ Case("Crafting: selling before a bigger profit nobody pays, losses last", functi
     Scan({ { 30, 100, 50 }, { 32, 3000, 5 }, { 33, 500, 1 }, { 34, 50, 1 } })
     C.Dirty()
     local ok, rows = pcall(C.Rows)
+    -- (drawn too: the rows with a tag and the ones without)
+    local P = SG.Panel
+    rawset(P.frame, "IsShown", function() return true end)
+    local drawn, err = pcall(P.Go, C)
+    rawset(P.frame, "IsShown", function() return false end)
+    T.ok(drawn, tostring(err))
     IMF.Data.Recipes.recipes, IMF.Game.Professions, _G.C_TradeSkillUI = recipes, prof, ui
     s.craftKnown = {}
     C.Dirty()
