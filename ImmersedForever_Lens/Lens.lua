@@ -50,11 +50,14 @@ IMF.RegisterDefaults({
     },
     plates = {
         enabled = true, combatLook = "combat",  -- "combat", "always", "never"
-        width = 130, scale = 1.0, nameSize = 15,
-        healthText = true, power = true, cast = true,
-        debuffs = true, debuffsMineOnly = true, buffs = true,
-        classColors = true, friendlyBars = false,
-        font = "friz", outline = "OUTLINE",
+        width = 150, scale = 1.0, targetSize = 1.25,
+        -- (up or down from the game's own place, over the head)
+        lift = 0,
+        backing = 0.8, palette = "standard",   -- "standard", "safe" (colour-blind)
+        healthText = true, cast = true, signs = true, onYou = true,
+        debuffs = true, debuffsMineOnly = true, othersDebuffs = false,
+        classColors = true, friendlyBars = false, apart = true,
+        font = "friz",
         markSize = 24,   -- (the game's raid marker beside the name)
     },
     target = {
@@ -209,7 +212,7 @@ end
 local BORDER_OUT = 40 / 30
 IMF.auraButtons = {}
 IMF.ownAura = {}
-local function StyleAura(size, harmful)
+local function StyleAura(size, harmful, textSize)
     return function(b)
         b:SetSize(size, size)
         -- (known as ours: its tooltip hidden while you play on the controller,
@@ -226,7 +229,7 @@ local function StyleAura(size, harmful)
         local count = b:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
         count:SetPoint("BOTTOMRIGHT", 2, -1)
         local time = b:CreateFontString(nil, "OVERLAY")
-        time:SetFont(STANDARD_TEXT_FONT, math.max(8, math.floor(size * 0.45)), "OUTLINE")
+        time:SetFont(STANDARD_TEXT_FONT, textSize or math.max(8, math.floor(size * 0.45)), "OUTLINE")
         time:SetPoint("CENTER", b, "CENTER", 0, 0)
         -- (the time left as a dark sweep, as the game's own buttons show it)
         pcall(function()
@@ -256,7 +259,8 @@ local function StyleAura(size, harmful)
     end
 end
 
-function IMF.AuraRow(p, filter, size, max, spacing)
+-- (textSize: the time left's, else from the icon's size)
+function IMF.AuraRow(p, filter, size, max, spacing, textSize)
     if not (AuraContainerSortMethod and AuraContainerSortDirection) then return nil end
     local ok, c = pcall(CreateFrame, "AuraContainer", nil, p, "CustomAuraContainerTemplate")
     if not (ok and c) then return nil end
@@ -266,7 +270,7 @@ function IMF.AuraRow(p, filter, size, max, spacing)
         sortDirection = AuraContainerSortDirection.Reverse,
         layout = { elementSpacing = spacing or 2, lineSpacing = spacing or 2, groupSpacing = 0,
             elementWidth = size, elementHeight = size },
-        initializeFrame = StyleAura(size, filter:find("HARMFUL") ~= nil),
+        initializeFrame = StyleAura(size, filter:find("HARMFUL") ~= nil, textSize),
     })
     c:Hide()
     return c
@@ -468,6 +472,7 @@ IMF.OnLogin(function()
         tg.auraSize = tg.debuffSize
         tg.debuffSize, tg.buffSize = nil, nil
     end
+    if db.plates and IMF.Nameplates then IMF.Nameplates.Upgrade(db.plates) end
     if tg and IMF.TargetFrame then IMF.TargetFrame.Upgrade(tg) end
     -- (0.8.0's bar had a smaller D-pad and tight tiles: 0.8.1's even layout)
     local bar = db.bar

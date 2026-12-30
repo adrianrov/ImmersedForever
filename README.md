@@ -53,10 +53,11 @@ and extract it into `World of Warcraft/_forever_/Interface/AddOns`: it holds eve
   the compass when they're far. Unlike the game's markers, nothing sits over your own head.
 - **Cast bar**: Immersion's look (a line filling out from a diamond with the spell's icon), placed
   higher by default so it clears the gamepad buttons.
-- **Nameplates**: calm and pretty while you walk around; **in a fight** they switch to a detailed look
-  with health %, mana/rage/energy, a cast bar with icon, your debuffs over the name and the
-  enemy's buffs at the side.
-
+- **Nameplates**: over the head, in white words on a dark panel that read on any ground and never
+  shrink under 12 pixels. A small name tag while you walk around; **in a fight** a health bar with
+  its percent and level, and the cast bar (grey with a shield: you can't stop it). Your target's is
+  bigger, in a white frame with your debuffs over it; "!" marks what attacks you, a dragon the elites.
+  Size, height, backing and a colour-blind safe set of colours are in the settings.
 - **Target frame**: everything about your target, readable: health numbers and %, power, the cast
   bar with an interrupt shield, debuffs and buffs, who it's targeting, threat, elite / rare, level,
   and icons for a quest kill, a quest drop, loot waiting on it, or a creature someone else has.
