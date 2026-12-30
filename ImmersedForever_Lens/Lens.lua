@@ -74,6 +74,8 @@ IMF.RegisterDefaults({
         nameFormat = "first",
         healthNumbers = true, healthPercent = true, showPower = true, powerNumbers = true, showCast = true,
         showToT = true, showThreat = true,
+        -- the health's words: "short" ("1,240 · 62%") or "full" ("1,240 / 2,000 · 62%")
+        textStyle = "short",
         -- what there is to do with it (Signs.lua): quest kill or drop, loot,
         -- someone else's; their counts and words; the PvP shield
         signs = true, signWords = true, signPvP = true,

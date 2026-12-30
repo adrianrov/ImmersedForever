@@ -280,6 +280,8 @@ function IMF.Lens.Options(root, rootLayout)
     Dropdown(cat, "target", "showFor", "Show for", { { "all", "Every target" }, { "enemies", "Enemies only" } })
     Checkbox(cat, "target", "hideGame", "Hide the game's target frame", "Only while ours shows.")
     Header(layout, "What it shows")
+    Dropdown(cat, "target", "textStyle", "Text", { { "short", "Short (1,240, 62%)" }, { "full", "Full (1,240 / 2,000, 62%)" } },
+        "The health's numbers. Mana shows what's left either way (MP 540).")
     Checkbox(cat, "target", "healthNumbers", "Health numbers")
     Checkbox(cat, "target", "healthPercent", "Health percent")
     Checkbox(cat, "target", "showPower", "Mana / rage / energy bar")
