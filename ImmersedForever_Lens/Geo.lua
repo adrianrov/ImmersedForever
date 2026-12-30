@@ -161,6 +161,15 @@ local function Pin()
     return { pin = true, name = IMF.WayName and IMF.WayName() or "Your map pin", continent = c, wx = wx, wy = wy }
 end
 
+-- The Handbook's next step, while it's the arrow's to show
+local function Step()
+    local at = IMF.StepWay and IMF.StepWay()
+    if not at then return nil end
+    local c, wx, wy = World(at.map, at.x, at.y)
+    if not c then return nil end
+    return { step = true, name = at.name, text = at.text, continent = c, wx = wx, wy = wy }
+end
+
 local function Rebuild()
     dirty = false
     cache.focus, cache.others = nil, {}
@@ -173,8 +182,12 @@ local function Rebuild()
         local id = C_QuestLog.GetQuestIDForQuestWatchIndex(i)
         if Number(id) and id ~= focus then watched[#watched + 1] = id end
     end
-    cache.focus = Pin()
-    if focus and not cache.focus then cache.focus = Locate(focus) end
+    cache.focus = Pin() or Step()
+    local quest = focus and not (cache.focus and cache.focus.pin) and Locate(focus)
+    -- (the step has the arrow: your quest stays on the compass)
+    if quest then
+        if cache.focus then cache.others[1] = quest else cache.focus = quest end
+    end
     for _, id in ipairs(watched) do
         local t = Locate(id)
         if t then

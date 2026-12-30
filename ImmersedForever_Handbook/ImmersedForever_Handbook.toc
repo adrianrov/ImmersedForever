@@ -16,6 +16,7 @@ Spells.lua
 Places.lua
 Route.lua
 Pages.lua
+Step.lua
 Window.lua
 Ways.lua
 HandbookOptions.lua

@@ -135,6 +135,7 @@ function P.Step()
     scan = nil
     stepper:Hide()
     if A.Redraw then A.Redraw() end
+    if A.Step then A.Step.Soon() end
     return false
 end
 stepper:SetScript("OnUpdate", function() if scan then P.Step() end end)

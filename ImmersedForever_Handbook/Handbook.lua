@@ -12,6 +12,7 @@
 --   Handbook.lua   what the character has: professions, known spells, items
 --   Spells.lua    the class's spells        Places.lua  trainers, the way
 --   Route.lua     what to make to level     Pages.lua   the pages' rows
+--   Step.lua      the next step, for Lens's sidebar
 --   Window.lua    the window                Ways.lua    opening it, its tab in the game's windows
 -- The class spells, the recipes' skills and costs and the trainers' places
 -- come from What's Training? (MIT, fusionpit and contributors); where a
@@ -25,7 +26,11 @@ local A = IMF.Component({ key = "handbook", title = "Handbook", addon = "Immerse
 IMF.Handbook = A
 
 IMF.RegisterDefaults({
-    handbook = { enabled = true, professions = true, trainers = true, spellbook = true, hint = true, tip = true, page = "now", view = "level", ahead = 10, chars = {} },
+    handbook = { enabled = true, professions = true, trainers = true, spellbook = true, hint = true, tip = true, page = "now", view = "level", ahead = 10,
+        -- the next step on Lens's sidebar; when the arrow turns to its trainer:
+        -- "town" (or close by), "always", "ask" (from the quick menu)
+        step = true, stepArrow = "town", stepFight = true,
+        chars = {} },
 })
 -- (each character's picks and trainers are data, not settings)
 if IMF.Profiles and IMF.Profiles.KeepOut then IMF.Profiles.KeepOut("handbook", { "chars", "page", "view" }) end
@@ -35,7 +40,8 @@ A.ICON = "Interface\\Icons\\INV_Misc_Book_09"
 function A.On() return IMF.DB("handbook").enabled end
 
 -- This character's own: hidden = { [spell] = true }, picks = { [line] = {
--- [spell] = true } }, trainers = { { name, map, x, y } }, line
+-- [spell] = true } }, trainers = { { name, map, x, y } }, line, follow =
+-- what the step on screen is of ("class", a skill line, nil: the first)
 function A.Char()
     local s = IMF.DB("handbook")
     s.chars = s.chars or {}
@@ -181,6 +187,7 @@ function A.NextRank(p)
 end
 
 -- (the game told us something changed: worked out again when next asked)
+function A.Reread() profs = nil end
 function A.Forget()
     profs = nil
     if A.Route then A.Route.Forget() end
