@@ -1,1 +1,0 @@
-- **Signet: Buy's categories open with the same plus and minus buttons as the other tabs.** They replace the + and - typed before the names, and the names line up whether or not a category opens.

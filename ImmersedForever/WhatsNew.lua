@@ -11,9 +11,37 @@ local N = {}
 IMF.WhatsNew = N
 
 N.entries = {
-    { version = "Unreleased", notes = {
+    { version = "1.25.0", notes = {
+        { "Restart the game once after this update",
+            "If the Handbook or an icon is missing, quit the game and start it again. A /reload isn't enough for the game to find new files." },
         { "Satchel: the bank in the game's frame",
             "The bank window has the game's own border, the banker's portrait, the title and a close button that closes the bank." },
+        { "Button glyphs in one size",
+            "Every button glyph beside text is now the same size, in Signet, Satchel, Lens, Creel, Quill, Sextant and the settings. The gamepad bar's own glyphs still follow their Glyph size setting." },
+        { "Settings window: nothing overlaps at the bottom",
+            "Every Lens section fits in the list on the left, and the description of the picked setting sits above the button hints instead of over them." },
+        { "Settings window: icon tabs down the side",
+            "Each component is now an icon on the right (L1 / R1 to switch), with its name and what it's for at the top. The window has a new look made from the game's own art; every button does what it did before." },
+        { "Handbook: what to train and make next",
+            "A guide window for the pad: class spells ready to train and their cost, what to make to level each profession with what it needs and what else would do, and X to show the way to the trainer. Quick menu (L3 + R3) > Handbook, or L3 in the professions window or at a trainer." },
+        { "Lens: the arrow follows your map pin",
+            "Put a pin on the map and track it, or press X in the Handbook, and the arrow and compass lead there." },
+        { "Lens: nameplates you can read",
+            "They stand over the head now, white on a dark panel, and your target's is bigger with a white frame. \"!\" means it's attacking you, a shield that you can't stop its cast. Too high or low? Nameplates, Height over the head." },
+        { "Lens: short text for your frame",
+            "Player and pet, Text, \"Short\": health and its percent, your mana, and your experience's percent, nothing else. The long text also no longer overlaps when your portrait is at the left or right." },
+        { "Lens: check your buff reminders",
+            "/imf reminders test shows them all for 10 seconds, so you see where they sit. Poisons and shaman weapon spells are read the right way now." },
+        { "Lens: kill it, loot it, or leave it",
+            "Your target frame now shows a sword for a quest kill, a skull for an enemy far above your level, a bag for a quest drop or loot waiting on it, and a lock when someone else has it. Counts show how many you have. To turn them off: Target frame, Quest and loot icons." },
+        { "Lens: a target frame you can read",
+            "Names are white and bigger, on a darker backing. The health line still shows friend or foe, and Aggro is white on red. To colour names again: Target frame, Name colour." },
+        { "Sextant: the Tracking list tidied",
+            "It shows one banker instead of two, and closes when you click anywhere outside it. The Add-ons list closes the same way." },
+        { "Signet: listings load during a scan",
+            "Open a search result while a scan runs and its auctions come in as soon as the auction house answers, or by themselves when the scan is done." },
+        { "Signet: market tags with icons",
+            "Trending, Sells fast, Selling, Falling, Slow and Quiet are rounded, coloured tags now, each with its own icon." },
     } },
     { version = "1.24.0", notes = {
         { "Signet: what's selling comes first",
