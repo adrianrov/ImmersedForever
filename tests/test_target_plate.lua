@@ -97,3 +97,35 @@ T.test("target frame: old defaults move up once, hand-set ones stay", function()
     TF.Upgrade(s)
     T.eq(s.width, 420, "not moved twice")
 end)
+
+T.test("target frame (wide): a long name gets smaller before it's cut, never under 12", function()
+    T.eq(TF.NameSize(16, 150, 197), 16, "fits")
+    T.eq(TF.NameSize(16, 220, 197), 14, "a bit long")
+    T.eq(TF.NameSize(16, 900, 197), 12, "far too long")
+    T.eq(TF.NameSize(10, 900, 197), 10, "set smaller by hand")
+end)
+
+T.test("target frame: draws a target, wide and stacked, without an error", function()
+    local names = { "UnitExists", "UnitHealth", "UnitHealthMax", "UnitPower", "UnitPowerMax", "UnitPowerType",
+        "UnitClassification", "AbbreviateLargeNumbers" }
+    local saved = {}
+    for _, n in ipairs(names) do saved[n] = rawget(_G, n) end
+    _G.UnitExists = function() return true end
+    _G.UnitHealth, _G.UnitHealthMax = function() return 1240 end, function() return 2000 end
+    _G.UnitPower, _G.UnitPowerMax = function() return 540 end, function() return 1000 end
+    _G.UnitPowerType = function() return 0, "MANA" end
+    _G.UnitClassification = function() return "elite" end
+    _G.AbbreviateLargeNumbers = tostring
+    local s, f = IMF.DB("target"), _G.ImmersedForeverTarget
+    local layout = s.layout
+    local ok, err = pcall(function()
+        for _, look in ipairs({ "wide", "stacked", "wide" }) do
+            s.layout = look
+            f:GetScript("OnUpdate")(f, 1)
+            T.eq(IMF.stopped["The target frame"], nil, look)
+        end
+    end)
+    s.layout = layout
+    for _, n in ipairs(names) do _G[n] = saved[n] end
+    if not ok then error(err, 0) end
+end)

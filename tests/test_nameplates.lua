@@ -164,7 +164,7 @@ end)
 Case("far over your level: one skull on the plate, beside the sword", function(w)
     local real, read = rawget(IMF, "Signs"), { { kind = "danger" }, { kind = "kill", text = "3/8" } }
     local drawn
-    IMF.Signs = { Read = function() return read end, Row = function()
+    IMF.Signs = { Forget = function() end, Read = function() return read end, Row = function()
         local row = CreateFrame("Frame")
         rawset(row, "Set", function(_, list)
             drawn = {}

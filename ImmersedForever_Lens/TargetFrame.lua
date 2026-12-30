@@ -3,10 +3,10 @@
 -- "wide" (the default) keeps it low, everything beside the diamond:
 --
 --   [ debuffs ...........]  [ buffs ............]
---   [sword] 3/8  Name <portrait> Elite Beast   Target: YOU
+--                Name <portrait> Elite Beast   [sword] 3/8
 --   ============== <portrait> ==============          health, out from the middle
 --   ------------------ <portrait> ----------------          power, under it
---   12.3K / 20K        62% (12) 540 / 1000   Aggro 100%
+--   540 / 1000   12.3K / 20K · 62% (12) Target: YOU   Aggro 100%
 --        [icon] ----- Fireball ----- 1.4               cast
 --
 -- "stacked", the first look, hangs the words under it:
@@ -20,8 +20,9 @@
 --               Elite Beast
 --        [icon] ----- Fireball ----- 1.4               cast
 --
--- The icons at its left end (Signs.lua): far above your level; a quest wants it
--- killed, or what it drops; loot on it for you; taken by someone else; flagged for PvP.
+-- The icons (Signs.lua; at the right end, or stacked at the left): far above
+-- your level; a quest wants it killed, or what it drops; loot on it for you;
+-- taken by someone else; flagged for PvP.
 -- Behind the lines and the words, the player frame's backing (Plate.lua): a
 -- dark band fading out past both ends with a gold rule over and under it, or
 -- a box, or nothing (plate), so they read over any ground. In a fight its kind line steps aside (only the fight's). The diamond's rim takes
@@ -294,6 +295,7 @@ local function Layout()
     -- fonts
     local file, outline = IMF.FontFile(s.font), s.outline or ""
     IMF.SetFont(name, file, s.nameSize, outline)
+    name.key = nil   -- (LeftRow fits it again)
     local small = math.max(11, s.nameSize - 4)
     IMF.SetFont(kind, file, small, outline)
     IMF.SetFont(tot, file, small, outline)
@@ -309,7 +311,8 @@ local function Layout()
     local inner = RADIUS + 10   -- (the words' edge beside the diamond)
     for _, fs in ipairs({ hpLeft, hpRight, hpSep, threat, ppRight, name, kind, tot }) do fs:ClearAllPoints() end
     if wide then
-        -- one row under the line: health · percent | power, threat
+        -- one row under the line: power, health · percent | who it's
+        -- targeting, threat (the target placed with the kind: Beside)
         -- (the percent by the diamond, the dot and the health chained to its
         -- left, so long numbers grow away from it instead of over it)
         hpRight:SetPoint("TOPRIGHT", axis, "CENTER", -inner, under)
@@ -319,9 +322,9 @@ local function Layout()
         threat:SetJustifyH("RIGHT")
         threat:SetPoint("TOPRIGHT", axis, "CENTER", W / 2, under)
         ppRight:SetJustifyH("LEFT")
-        ppRight:SetPoint("TOPLEFT", axis, "CENTER", inner, under)
-        -- one row over it: the name left of the diamond, what it is and who
-        -- it's targeting right of it (the kind placed with its rank: Refresh)
+        ppRight:SetPoint("TOPLEFT", axis, "CENTER", -W / 2, under)
+        -- one row over it: the name has all of the left; what it is, then
+        -- the icons, right of the diamond (the kind placed with its rank: Beside)
         local over = lh / 2 + 3
         name:SetJustifyH("RIGHT")
         name:SetWidth(half - 10)
@@ -331,9 +334,8 @@ local function Layout()
         kind:SetWidth(half - 10)
         Try(kind.SetWordWrap, kind, false)
         kind:SetPoint("BOTTOMLEFT", axis, "CENTER", inner, over + 1)
-        tot:SetWidth(half - 10)
+        tot:SetJustifyH("LEFT")
         Try(tot.SetWordWrap, tot, false)
-        tot:SetPoint("BOTTOMRIGHT", axis, "CENTER", W / 2, over + 1)
     else
         hpLeft:SetJustifyH("LEFT")
         hpLeft:SetPoint("TOPLEFT", axis, "CENTER", -W / 2, under)
@@ -352,15 +354,16 @@ local function Layout()
         Try(kind.SetWordWrap, kind, true)
         kind:SetPoint("TOP", name, "BOTTOM", 0, -2)
         -- (who it's targeting: at the right end, under the power numbers)
+        tot:SetJustifyH("RIGHT")
         tot:SetWidth(W * 0.4)
         Try(tot.SetWordWrap, tot, true)
         tot:SetPoint("TOPRIGHT", ppRight, "BOTTOMRIGHT", 0, -2)
     end
-    -- what there is to do with it, at the left end: on the name's row (wide),
-    -- or under the threat
+    -- what there is to do with it: at the right end of the name's row (wide),
+    -- or at the left end, under the threat
     signs:ClearAllPoints()
     if wide then
-        signs:SetPoint("BOTTOMLEFT", axis, "CENTER", -W / 2, lh / 2 + 2)
+        signs:SetPoint("BOTTOMRIGHT", axis, "CENTER", W / 2, lh / 2 + 2)
     else
         signs:SetPoint("TOPLEFT", threat, "BOTTOMLEFT", 0, -2)
     end
@@ -397,29 +400,49 @@ local function Stack(showKind)
     end
 end
 
--- (wide: the kind clears the rank's dragon beside the diamond, and who it's
--- targeting gets the rest of the row)
-local DRAGON_EDGE = ACROSS / 2 - 6 + 28 + 4
-local function Beside(rank, showKind)
-    if not frame.wide then return end
-    local lh = math.max(2, math.min(12, IMF.DB("target").lineHeight or 5))
-    local x = rank and math.max(RADIUS + 10, DRAGON_EDGE) or (RADIUS + 10)
-    kind:ClearAllPoints()
-    kind:SetPoint("BOTTOMLEFT", axis, "CENTER", x, lh / 2 + 4)
-    local used = 0
-    if showKind then
-        local ok, w = pcall(kind.GetStringWidth, kind)
-        if ok and Number(w) then used = w + 12 end
-    end
-    local room = frame.half + RADIUS - x - used
-    kind:SetWidth(math.max(20, frame.half + RADIUS - x))
-    tot:SetWidth(math.max(30, room))
+-- (a text's width as drawn; 0 when the game won't say)
+local function Wide(fs)
+    local ok, w = pcall(fs.GetStringWidth, fs)
+    return ok and Number(w) and w or 0
 end
 
--- What there is to do with it. (Wide, the name shares the row: when it would
--- get too little of it, only the first icon keeps its count)
-local NAME_ROOM = 120
-local function Signs(unit)
+-- (a name too long for its row gets smaller before it's cut, never under 12)
+function T.NameSize(size, wide, room)
+    if wide <= room then return size end
+    return math.max(math.min(12, size), math.floor(size * room / wide))
+end
+
+-- Wide: the left half's words. The name has the whole row over the line;
+-- under it the power gives way to the health when both don't fit.
+local tightPower = false
+local function LeftRow(unit, said, hasPower)
+    if not frame.wide then return end
+    local s = IMF.DB("target")
+    local room = frame.half - 10
+    local key = not Secret(said) and (tostring(said) .. "|" .. tostring(frame.layoutKey)) or nil
+    if not key or name.key ~= key then
+        name.key = key
+        local file, outline = IMF.FontFile(s.font), s.outline or ""
+        IMF.SetFont(name, file, s.nameSize, outline)
+        name:SetWidth(room * 4)   -- (uncut, to measure it)
+        IMF.SetFont(name, file, T.NameSize(s.nameSize, Wide(name), room), outline)
+        name:SetWidth(room)
+    end
+    local pw, hw = Wide(ppRight), Wide(hpLeft) + Wide(hpRight) + 16
+    if pw > 0 and hw > 16 then tightPower = pw + hw > frame.half end
+    -- (hidden numbers in a fight can't be measured: what held before stays)
+    if tightPower and hasPower and s.powerNumbers then
+        Try(ppRight.SetFormattedText, ppRight, "%s", T.Short(UnitPower(unit)))
+    end
+end
+
+-- What there is to do with it (Signs.lua), then, wide, the right half's two
+-- rows: what it is and the icons over the line, who it's targeting and the
+-- threat under it. The kind and the target start at the same place, clear of
+-- the rank's dragon beside the diamond. When the first row gets too tight
+-- only the first count stays, then the kind is cut; the name never is for it.
+local DRAGON_EDGE = ACROSS / 2 - 6 + 28 + 4
+local function Beside(unit, rank, showKind)
     local s = IMF.DB("target")
     local list = NONE
     if s.signs then list = unit == "player" and IMF.Signs.SAMPLE or IMF.Signs.Read(unit, s.signPvP) end
@@ -427,9 +450,19 @@ local function Signs(unit)
     local words = not s.signWords and 0 or nil
     local w = signs:Set(list, size, file, hs, words)
     if not frame.wide then return end
-    local room = frame.half - 10
-    if w > 0 and not words and #list > 1 and room - w - 8 < NAME_ROOM then w = signs:Set(list, size, file, hs, 1) end
-    name:SetWidth(math.max(40, w > 0 and room - w - 8 or room))
+    local lh = math.max(2, math.min(12, s.lineHeight or 5))
+    local x = rank and math.max(RADIUS + 10, DRAGON_EDGE) or (RADIUS + 10)
+    local room = frame.half + RADIUS - x
+    kind:ClearAllPoints()
+    kind:SetPoint("BOTTOMLEFT", axis, "CENTER", x, lh / 2 + 4)
+    kind:SetWidth(room * 2)   -- (uncut, to measure it)
+    local said = showKind and Wide(kind) or 0
+    if w > 0 and not words and #list > 1 and said + 8 + w > room then w = signs:Set(list, size, file, hs, 1) end
+    kind:SetWidth(math.max(20, w > 0 and room - w - 8 or room))
+    local t = Wide(threat)
+    tot:ClearAllPoints()
+    tot:SetPoint("TOPLEFT", axis, "CENTER", x, -(lh / 2 + (s.showPower and 6 or 3)))
+    tot:SetWidth(math.max(30, t > 0 and room - t - 12 or room))
 end
 
 ---------------------------------------------------------------------------
@@ -475,6 +508,8 @@ local function Short(v)
     if v >= 1e4 then return ("%.1fK"):format(v / 1e3) end
     return tostring(v)
 end
+
+T.Short = Short
 
 local function Numbers(fs, value, max)
     if not Try(fs.SetFormattedText, fs, "%s / %s", Short(value), Short(max)) then fs:SetText("") end
@@ -700,6 +735,7 @@ local function Refresh()
     goal = 1
     if unit ~= shownUnit then
         shownUnit = unit
+        tightPower = false
         CastStart()
     end
     Auras(unit)
@@ -707,7 +743,8 @@ local function Refresh()
     local hasPower = Power(unit)
     for _, h in ipairs(power) do h.holder:SetShown(hasPower) end
     if not hasPower then ppRight:SetText("") end
-    Try(name.SetText, name, IMF.DisplayName(unit, s.nameFormat))
+    local said = IMF.DisplayName(unit, s.nameFormat)
+    Try(name.SetText, name, said)
     local r, g, b = ReactionColor(unit)
     name:SetTextColor(T.WordColor(s.nameColor, r, g, b))
     for _, h in ipairs(health) do h.bar:SetStatusBarColor(r, g, b) end
@@ -747,8 +784,8 @@ local function Refresh()
     local tint = t and { t[2], t[3], t[4] } or (rank and rank.tint) or GOLD
     rim:SetVertexColor(tint[1], tint[2], tint[3], (t or rank) and 1 or 0.5)
     Stack(not fight)
-    Beside(rank, not fight)
-    Signs(unit)
+    LeftRow(unit, said, hasPower)
+    Beside(unit, rank, not fight)
     local ok, index = pcall(GetRaidTargetIndex, unit)
     local set = ok and SetRaidTargetIconTexture and pcall(SetRaidTargetIconTexture, mark, index)
     mark:SetShown(set and true or false)
