@@ -33,6 +33,8 @@ IMF.RegisterDefaults({
         -- the next step on Lens's sidebar; when the arrow turns to its trainer:
         -- "town" (or close by), "always", "ask" (from the quick menu)
         step = true, stepArrow = "town", stepFight = true,
+        -- (your class's spells on it: ready to train, to save up for, to come)
+        stepSpells = true,
         chars = {} },
 })
 -- (each character's picks and trainers are data, not settings)

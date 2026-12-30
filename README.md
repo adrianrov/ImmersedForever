@@ -331,7 +331,8 @@ quest areas and tracking all keep working.
 - **The next step on screen**: with Lens, a card on the sidebar says the next thing to do ("Train 3 spells",
   "Make 12 more Linen Bandage" with what you have of what it needs, "Train at level 24"). In town, or close to
   the trainer, Lens's arrow leads there, then goes back to your quest. The quick menu picks what it follows
-  (whatever's first, your class, a profession, or off) and shows the way from anywhere.
+  (whatever's first, your class, a profession, or off) and shows the way from anywhere. "Spells to train on
+  the step card" in the settings (or L3's options in the Handbook) leaves your class's spells off it.
 - Your class trainer's place is remembered when you visit one; with QuestieDB installed it's known before.
 - Counts are "about": the game doesn't say how often a craft raises your skill. A price nobody has seen
   is "price unknown", never a guess.

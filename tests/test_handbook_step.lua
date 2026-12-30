@@ -90,6 +90,24 @@ Test("following one thing, from the quick menu", function(s)
     T.eq(s.step, true, "on")
 end)
 
+Test("your class's spells left off the card", function(s)
+    can = 3
+    Ready(100)
+    cls.quests = { { spell = 8, level = 1 } }
+    A.Char().follow = "class"
+    T.eq(Now().title, "Train 2 spells", "on")
+    s.stepSpells = false
+    local ok, err = pcall(function()
+        T.eq(Now().title, "Make 12 more spell2", "professions still show")
+        T.eq(M.Following(), "Whatever's first", "the class can't be followed")
+        profs = {}
+        T.eq(Now(), nil, "no profession: no card")
+        T.eq(IMF.StepWay(), nil, "nor the arrow")
+    end)
+    s.stepSpells = true
+    if not ok then error(err, 0) end
+end)
+
 Test("the arrow: in town or close by, never for what you can't learn", function(s)
     Ready(100)
     Now()
