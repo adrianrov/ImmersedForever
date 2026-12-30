@@ -254,6 +254,7 @@ function IMF.Lens.Options(root, rootLayout)
         for _, f in ipairs(IMF.FONTS) do list[#list + 1] = { f.key, f.name } end
         return list
     end)
+    Dropdown(cat, "plates", "nameFormat", "Player names", NAME_FORMATS)
     Checkbox(cat, "plates", "classColors", "Class colours for players")
     Header(layout, "What they show")
     Checkbox(cat, "plates", "healthText", "Health percent")

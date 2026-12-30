@@ -185,6 +185,28 @@ Case("far over your level: one skull on the plate, beside the sword", function(w
     if not ok then error(err, 0) end
 end)
 
+Case("players have their last name, on a plate wide enough for it", function(w, s)
+    local before = rawget(_G, "UnitFullName")
+    rawset(_G, "UnitFullName", function() return "Defias Pillager", "Brightwater" end)
+    local ok, err = pcall(function()
+        w.player, w.combat, s.classColors = true, true, false
+        local p, wide = w.Add(), nil
+        T.eq(p.name.says, "Defias Pillager Brightwater", "whole by default")
+        rawset(p, "SetSize", function(_, x) wide = x end)
+        rawset(p.name, "GetUnboundedStringWidth", function() return 180 end)
+        w.Again()
+        T.ok(wide >= 180 and wide <= 240, "wider for it")
+        rawset(p.name, "GetUnboundedStringWidth", function() return 900 end)
+        w.Again()
+        T.eq(wide, 240, "never without end")
+        s.nameFormat = "first"
+        w.Again()
+        T.eq(p.name.says, "Defias Pillager", "off when asked")
+    end)
+    rawset(_G, "UnitFullName", before)
+    if not ok then error(err, 0) end
+end)
+
 Case("hidden health and an odd answer never stop them", function(w)
     w.combat, w.secret, w.kind = true, true, SECRET
     local p = w.Add()

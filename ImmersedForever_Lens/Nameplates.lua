@@ -102,7 +102,7 @@ end
 
 local function Build()
     local p = CreateFrame("Frame", nil, UIParent)
-    p:SetFrameStrata("LOW")
+    p:SetFrameStrata("BACKGROUND")   -- (under the target frame and the rest of the HUD)
     p:EnableMouse(false)
     p:Hide()
     p.back, p.titleBack = Dark(p), Dark(p)
@@ -257,18 +257,30 @@ end
 
 local function Width() return math.max(110, math.min(300, IMF.DB("plates").width)) end
 
+-- The plate's width: yours, or as much wider as a player's whole name needs
+-- (up to 1.6 times; past that it's cut short)
+local WIDER = 1.6
+local function Fit(p, unit, full, on)
+    local w = Width()
+    if not (full and Flag(UnitIsPlayer, unit)) then return w end
+    local ok, words = pcall(p.name.GetUnboundedStringWidth, p.name)
+    if not ok or not IMF.Number(words) then return w end
+    local need = words + PAD * 2 + 6 + (on.elite and ICON + 3 or 0) + (on.signs and (p.signs.wide or 0) + 4 or 0)
+    return math.ceil(math.max(w, math.min(w * WIDER, need)))
+end
+
 -- Places the pieces for the look (only when the look or the pieces change)
-local function Layout(p, full, target, on)
+local function Layout(p, full, target, on, width)
     local s = IMF.DB("plates")
     local key = table.concat({ full and "f" or "t", target and 1 or 0, on.title and 1 or 0, on.cast and 1 or 0,
-        on.level and 1 or 0, on.elite and 1 or 0, on.signs and 1 or 0, s.width, s.lift, s.backing,
+        on.level and 1 or 0, on.elite and 1 or 0, on.signs and 1 or 0, width, s.lift, s.backing,
         tostring(s.font), tostring(s.healthText) }, "|")
     if p.layoutKey == key then return end
     p.layoutKey = key
     local file = IMF.FontFile(s.font)
     IMF.SetFont(p.name, file, NAME_SIZE, "OUTLINE")
     IMF.SetFont(p.title, file, WORD_SIZE, "OUTLINE")
-    p:SetSize(Width(), full and BODY_H or NAME_ROW)
+    p:SetSize(width, full and BODY_H or NAME_ROW)
     if p.game then
         p:ClearAllPoints()
         p:SetPoint("BOTTOM", p.game, "BOTTOM", 0, s.lift + (full and CAST_ROOM or on.title and WORD_SIZE + 3 or 0))
@@ -544,8 +556,8 @@ local function Refresh(p)
     on.level = Level(p, unit, full)
     on.signs = Signs(p, unit, full)
     Auras(p, unit, full and CanAttack(unit) and (target or s.othersDebuffs))
-    Layout(p, full, target, on)
-    Try(p.name.SetText, p.name, UnitName(unit))
+    Try(p.name.SetText, p.name, IMF.DisplayName(unit, s.nameFormat))
+    Layout(p, full, target, on, Fit(p, unit, full, on))
     p.name:SetTextColor(NameColor(unit))
     p.title:SetText(on.title and p.titleText or "")
     p.title:SetShown(on.title)
