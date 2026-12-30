@@ -40,10 +40,10 @@ local function CharKey()
     if IMF.Profiles and IMF.Profiles.CharKey then return IMF.Profiles.CharKey() end
     return (UnitName("player") or "?") .. "-" .. (GetRealmName() or "?")
 end
-local function Items()
+local function Items(char)
     local s = IMF.DB("signet")
     s.shopList = s.shopList or {}
-    local k = CharKey()
+    local k = char or CharKey()
     s.shopList[k] = s.shopList[k] or {}
     return s.shopList[k]
 end
@@ -99,6 +99,33 @@ function T.Remove(id)
     if i then table.remove(Items(), i) end
 end
 
+-- Another of your characters' list (Satchel's mail: what to send them), by
+-- their key (IMF.Profiles.CharKey's): { [itemID] = how many they still need },
+-- less what they carried when they last looked at it and what's on its way
+function T.NeedOf(char)
+    local out = {}
+    local all = IMF.DB("signet").shopList or {}
+    for _, e in ipairs(char and all[char] or {}) do
+        local have = { [e.id] = e.seen or 0 }
+        local n = Need(e) - have[e.id] - Mail(e, have)
+        if e.id and n > 0 then out[e.id] = n end
+    end
+    return out
+end
+-- (sent to them: on its way, as if they had bought it)
+function T.SentTo(char, id, n)
+    local all = IMF.DB("signet").shopList or {}
+    for _, e in ipairs(char and all[char] or {}) do
+        if e.id == id then
+            local have = { [id] = e.seen or 0 }
+            e.mail = Mail(e, have) + n
+            e.base = have[id]
+            return true
+        end
+    end
+    return false
+end
+
 -- (bought, wherever in Signet: off the list, or on its way for a part)
 function T.Bought(id, n)
     local e = Find(id)
@@ -134,6 +161,7 @@ end
 -- "buy", "none" (nobody sells it now), "unpriced", "merchant", "have"
 local function Work(e, have)
     local o = { e = e, need = Need(e), have = (have[e.id] or 0), mail = Mail(e, have) }
+    e.seen = o.have
     o.short = math.max(0, o.need - o.have - o.mail)
     o.buy = o.short
     if o.short == 0 then

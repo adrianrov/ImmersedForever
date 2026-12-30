@@ -12,6 +12,7 @@
 --   H.Sold(e) / H.Back(e, why)     an auction sold / came back (once each)
 --   H.Stats(id) -> { sold, back, unit, took, qty, lastBack, at } or nil
 --   H.Cancelled(id, within)        how many you took down
+--   H.Paid(o)                      the mail with a sale's gold (Satchel's mailbox)
 --   H.Items() -> the same, one an item, with its name and icon
 --   H.Forget(id)                   an item's history off the list
 local IMF = ImmersedForever
@@ -29,6 +30,7 @@ local RECENT = 30 * 86400    -- what prices: the last 30 days
 local PRICE_FROM = 10        -- the last this many sales of an item
 local POST_KEEP = 3 * 86400  -- a post never matched to an auction: dropped
 local POST_MAX = 60
+local EARLY = 3 * 86400      -- a sale known from its mail, and the auction it was
 
 local function S() return IMF.DB("signet") end
 local function RealmKey()
@@ -119,7 +121,55 @@ function H.Sold(e)
     if e.postedAt and (e.heardAt or (e.seenAt and e.seenUnsold and time() - e.seenAt <= 3600)) then
         took = math.max(0, at - e.postedAt)
     end
+    -- (its gold was taken from the mail first: that sale, now with its time)
+    for _, r in ipairs(Mine("salesLog")) do
+        if r.early and r.id == e.id and r.qty == (e.qty or 1) and math.abs(at - (r.at or 0)) <= EARLY then
+            r.early, e.logged = nil, true
+            r.took, r.link, r.icon, r.quality = took, r.link or e.link, r.icon or e.icon, r.quality or e.quality
+            return
+        end
+    end
     Add(e, "sold", at, took)
+end
+
+-- The mail with a sale's gold, as it's taken: o = { name, qty, unit, at }.
+-- The surest word there is of a sale: the price it really went for. It
+-- settles the sale already in the history; one it doesn't have yet is added
+-- when its item can be told from its name, and the next look at your
+-- auctions finds it there (H.Sold) instead of adding it again.
+local function SameName(a, b) return type(a) == "string" and type(b) == "string" and a:lower() == b:lower() end
+function H.Paid(o)
+    if not (o and o.name) then return nil end
+    local log = Mine("salesLog")
+    local qty = o.qty or 1
+    local function settle(r)
+        r.paid = true
+        if IMF.Number(o.unit) and o.unit > 0 then r.unit = o.unit end
+        return r
+    end
+    for i = #log, 1, -1 do
+        local r = log[i]
+        if r.how == "sold" and not r.paid and (r.qty or 1) == qty and SameName(r.name, o.name) then return settle(r) end
+    end
+    local id
+    for i = #log, 1, -1 do
+        if SameName(log[i].name, o.name) then id = log[i].id break end
+    end
+    if not id then
+        for _, e in pairs(Mine("auctionsSeen")) do
+            if SameName(e.name, o.name) then id = e.id break end
+        end
+    end
+    local info = not id and C_Item and C_Item.GetItemInfoInstant
+    if info then
+        local ok, found = pcall(info, o.name)
+        id = ok and IMF.Number(found) and found or nil
+    end
+    if not id then return nil end
+    Add({ id = id, name = o.name, qty = qty, unit = o.unit }, "sold", o.at)
+    local r = log[#log]
+    if r then r.paid, r.early = true, true end
+    return r
 end
 
 function H.Back(e, why)
