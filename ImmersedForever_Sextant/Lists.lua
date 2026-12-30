@@ -223,7 +223,7 @@ L.KINDS = KINDS
 function L.Glyph(key)
     local G = IMF.Glyphs
     if G and G.Markup then
-        local ok, m = pcall(G.Markup, key, 18)
+        local ok, m = pcall(G.Markup, key, 14)
         if ok and m then return m end
     end
     return "[" .. key .. "]"

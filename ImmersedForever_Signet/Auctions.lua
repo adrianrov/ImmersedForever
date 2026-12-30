@@ -51,7 +51,7 @@ local RED = { 1, 0.45, 0.4 }
 local GREEN = { 0.4, 1, 0.5 }
 local AMBER = { 1, 0.75, 0.2 }
 local function S() return IMF.DB("signet") end
-local function Glyph(key, size) return IMF.Glyphs.Markup(key, size or 20) end
+local function Glyph(key, text) return IMF.Glyphs.Markup(key, text or 15) end
 
 local owned = { list = {}, done = false, at = nil, asking = false }
 local market = {}            -- key string -> { lowest, mine, at, searching }
@@ -538,7 +538,7 @@ end
 function T.Summary()
     if view == "history" then
         local n = #HI.Items()
-        return ("Sales history: %d %s   %s Your auctions"):format(n, n == 1 and "item" or "items", Glyph("PAD4", 18))
+        return ("Sales history: %d %s   %s Your auctions"):format(n, n == 1 and "item" or "items", Glyph("PAD4", 13))
     end
     local n, under = 0, 0
     for _, a in ipairs(owned.list) do
@@ -549,7 +549,7 @@ function T.Summary()
     end
     local words = owned.done and ("%d listed%s"):format(n, under > 0 and (" · |cffff7366%d undercut|r"):format(under) or "")
         or "Your auctions"
-    return words .. "   " .. Glyph("PAD4", 18) .. " History"
+    return words .. "   " .. Glyph("PAD4", 13) .. " History"
 end
 
 ---------------------------------------------------------------------------

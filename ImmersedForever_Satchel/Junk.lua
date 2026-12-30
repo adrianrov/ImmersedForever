@@ -224,11 +224,11 @@ local function Parts(spec)
 end
 J.Parts = Parts
 
-function J.KeyText(size)
+function J.KeyText(text)
     local held, pressed = Parts(IMF.DB("satchel").markKey)
     if not pressed then return nil end
     local G = IMF.Glyphs
-    return held and (G.Markup(held, size) .. " + " .. G.Markup(pressed, size)) or G.Markup(pressed, size)
+    return held and (G.Markup(held, text) .. " + " .. G.Markup(pressed, text)) or G.Markup(pressed, text)
 end
 
 -- Improved Forever's Junk marks with a press of its own (the same by default)

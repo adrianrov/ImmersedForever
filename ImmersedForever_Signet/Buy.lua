@@ -32,7 +32,7 @@ local RECENT = 8
 local GREY = { 0.7, 0.7, 0.7 }
 local GOLD = { 1, 0.82, 0.2 }
 local function S() return IMF.DB("signet") end
-local function Glyph(key, size) return IMF.Glyphs.Markup(key, size or 20) end
+local function Glyph(key, text) return IMF.Glyphs.Markup(key, text or 15) end
 local function Tick() PlaySound(SOUNDKIT and SOUNDKIT.U_CHAT_SCROLL_BUTTON or 1115) end
 
 local view = "search"   -- "search" | "results" | "listings"
@@ -330,7 +330,7 @@ local function SearchRows()
     for _, r in ipairs(P.PageRows(T)) do rows[#rows + 1] = r end
     rows[#rows + 1] = { kind = "header", text = "Search" }
     rows[#rows + 1] = { kind = "option", id = "name", text = "Search by name",
-        right = ("%s Type a name"):format(Glyph("PAD3")), act = "type" }
+        right = ("%s Type a name"):format(Glyph("PAD3", 14)), act = "type" }
     if AH and AH.SearchForFavorites and (not AH.FavoritesAreAvailable or AH.FavoritesAreAvailable() ~= false) then
         rows[#rows + 1] = { kind = "option", id = "fav", text = "Your favorites", right = "Search", act = "favorites" }
     end
@@ -594,7 +594,7 @@ function T.Summary()
         local ok, pr = pcall(SG.Profile)
         if ok and pr then filters = filters .. " · upgrade for " .. (pr.label or "you") end
     end
-    return filters .. "   " .. Glyph("PADLSTICK", 18) .. " Filters"
+    return filters .. "   " .. Glyph("PADLSTICK", 13) .. " Filters"
 end
 
 ---------------------------------------------------------------------------
@@ -684,13 +684,13 @@ function T.DrawChips(on)
             bidBoxes:Set(l and l.bid or 0)
             bidBoxes:Dim(not (l and l.bid and l.bid > 0))
         end
-        bidLine.hint:SetText(editing and "Setting your bid" or (Glyph("PAD3", 22) .. " Bid"))
+        bidLine.hint:SetText(editing and "Setting your bid" or (Glyph("PAD3", bidLine.hint) .. " Bid"))
         return
     end
     if T.Typing() then
-        line.hint:SetText(Glyph("PAD1", 22) .. " Search  " .. Glyph("PAD2", 22) .. " Done")
+        line.hint:SetText(Glyph("PAD1", line.hint) .. " Search  " .. Glyph("PAD2", line.hint) .. " Done")
     else
-        line.hint:SetText(Glyph("PAD3", 22) .. " Type a name")
+        line.hint:SetText(Glyph("PAD3", line.hint) .. " Type a name")
     end
 end
 

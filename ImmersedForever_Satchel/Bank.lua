@@ -40,7 +40,7 @@ B.rows = { {}, {} }
 
 local open = false   -- (the bank is open)
 
-local function Glyph(k, size) return IMF.Glyphs.Markup(k, size or 18) end
+local function Glyph(k, text) return IMF.Glyphs.Markup(k, text or 13) end
 
 ---------------------------------------------------------------------------
 -- Where things are: the bank's bags, the bank type, free slots
@@ -621,13 +621,13 @@ local function DrawSlot(row, s, focused, r, g, b)
         row.icon:SetTexture(EMPTY_BAG)
         row.label:SetText("Empty bag slot")
         local spare = B.SpareBag()
-        row.why:SetText(spare and ("%s puts in your %s"):format(Glyph("PAD1", 13), spare.name) or "Carry an empty bag to put one in")
+        row.why:SetText(spare and ("%s puts in your %s"):format(Glyph("PAD1", 11), spare.name) or "Carry an empty bag to put one in")
     else
         if not Atlas(row.icon, "bankslot-icon-lock") then row.icon:SetTexture(LOCKED) end
         row.label:SetText("Buy a bag slot")
         local armed = B.armed == s.n
         if armed then
-            row.why:SetText(("%s again: buy it for %s"):format(Glyph("PAD1", 13), S.Money(s.cost or 0)))
+            row.why:SetText(("%s again: buy it for %s"):format(Glyph("PAD1", 11), S.Money(s.cost or 0)))
             row.why:SetTextColor(1, 0.35, 0.25)
         elseif s.canAfford == false then
             row.why:SetText(S.Money(s.cost or 0) .. " (not enough money)")
@@ -1032,7 +1032,7 @@ local function MakeSearch()
     searchBox:SetScript("OnEditFocusLost", function() edge:SetVertexColor(0.45, 0.4, 0.3, 1); B.Render() end)
     frame.searchHint = IMF.Text(frame, IMF.FONT_PLAIN, 12)
     frame.searchHint:SetPoint("RIGHT", edge, "LEFT", -6, 0)
-    frame.searchHint:SetText(Glyph("PADRSTICK", 14) .. " Search")
+    frame.searchHint:SetText(Glyph("PADRSTICK", 12) .. " Search")
     frame.searchHint:SetTextColor(0.75, 0.75, 0.75)
 end
 

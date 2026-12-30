@@ -46,7 +46,7 @@ local WHITE = { 0.9, 0.9, 0.9 }
 local GOLD = { 1, 0.82, 0.2 }
 local TIMES = { 1, 2, 3, 4, 5, 10, 15, 20 }
 local function S() return IMF.DB("signet") end
-local function Glyph(key, size) return IMF.Glyphs.Markup(key, size or 20) end
+local function Glyph(key, text) return IMF.Glyphs.Markup(key, text or 15) end
 local function Tick() PlaySound(SOUNDKIT and SOUNDKIT.U_CHAT_SCROLL_BUTTON or 1115) end
 
 ---------------------------------------------------------------------------
@@ -600,7 +600,7 @@ function T.Summary()
     for _, e in ipairs(entries) do have = have + (e.haveCrates > 0 and 1 or 0) end
     local favor = T.Favor()
     return ("%d crates · %d in your bags%s · %s   %s Filters"):format(#entries, have,
-        favor and (" · " .. favor .. " Favor") or "", SORT_NAMES[S().crateSort or "favor"], Glyph("PADLSTICK", 18))
+        favor and (" · " .. favor .. " Favor") or "", SORT_NAMES[S().crateSort or "favor"], Glyph("PADLSTICK", 13))
 end
 
 ---------------------------------------------------------------------------

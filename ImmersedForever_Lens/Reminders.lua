@@ -340,7 +340,7 @@ local function Look(parent)
     f.d.glow:SetVertexColor(GOLD[1], GOLD[2], GOLD[3])
     f.d.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     f.button = IMF.Text(f, IMF.FONT_PLAIN, 12, "OUTLINE")
-    f.button:SetPoint("BOTTOM", f, "BOTTOM", 0, 0)
+    f.button:SetPoint("BOTTOM", f, "BOTTOM", 0, 3)   -- (the glyph is taller than its line: not clipped)
     return f
 end
 
@@ -414,7 +414,7 @@ local function Dress(t, g)
     local words = ""
     if IMF.DB("reminders").showButton and i.offer and IMF.GamepadBar and IMF.GamepadBar.ButtonOf then
         local keys = IMF.GamepadBar.ButtonOf(function(id) return i.ids[id] and SpellName(id) == SpellName(i.offer) end)
-        for _, k in ipairs(keys or {}) do words = words .. IMF.Glyphs.Markup(k, 16) end
+        for _, k in ipairs(keys or {}) do words = words .. IMF.Glyphs.Markup(k, 12) end
     end
     for _, look in ipairs({ t.plain, t.drawn }) do
         if look then

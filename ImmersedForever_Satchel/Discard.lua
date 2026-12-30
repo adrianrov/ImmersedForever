@@ -94,7 +94,7 @@ local function Content()
     end
     if #D.list > 0 then
         lines[#lines + 1] = { lt = "Marked with a red cross in your bags.", lr = GREY[1], lg = GREY[2], lb = GREY[3] }
-        lines[#lines + 1] = { lt = IMF.Glyphs.Markup("PAD4", 14) .. " on one: Destroy, or sell it.",
+        lines[#lines + 1] = { lt = IMF.Glyphs.Markup("PAD4", IMF.DB("satchel").textSize) .. " on one: Destroy, or sell it.",
             lr = GREY[1], lg = GREY[2], lb = GREY[3] }
     else
         lines[#lines + 1] = { lt = "Nothing Satchel would throw away.", lr = GREY[1], lg = GREY[2], lb = GREY[3] }

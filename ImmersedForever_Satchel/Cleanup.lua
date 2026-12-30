@@ -93,7 +93,7 @@ local function DrawHint()
     if not (s.enabled and f and (s.hint or s.full)) then hint:Hide() return end
     local key = C.OtherSorts() and "PADLSTICK" or s.cleanupKey
     if (s.cleanup or C.OtherSorts()) and s.hint and key ~= "none" then
-        hint.text:SetText(IMF.Glyphs.Markup(key, 20) .. " Clean up")
+        hint.text:SetText(IMF.Glyphs.Markup(key, 15) .. " Clean up")
     else
         hint.text:SetText("")
     end

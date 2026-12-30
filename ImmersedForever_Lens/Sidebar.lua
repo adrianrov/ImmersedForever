@@ -586,9 +586,9 @@ local function Tab(s, hidden)
         local g = math.floor(math.max(size * 2, (IMF.DB("bar").glyphSize or 36) * 0.85) + 0.5)
         local how
         if chord == "view_hold" then how = "|cffffd173hold|r"
-        elseif chord == "view_menu" then how = "+ " .. IMF.Glyphs.Markup("PADFORWARD", g)
+        elseif chord == "view_menu" then how = "+ " .. IMF.Glyphs.Sized("PADFORWARD", g)
         else how = "|cffffd173x2|r" end
-        text = IMF.Glyphs.Markup("PADBACK", g) .. " " .. how .. "    " .. text
+        text = IMF.Glyphs.Sized("PADBACK", g) .. " " .. how .. "    " .. text
     else
         text = (hidden and "+  " or "-  ") .. text
     end

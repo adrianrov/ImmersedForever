@@ -38,7 +38,7 @@ local function Call(fn, ...)
     if not r[1] then return nil end
     return unpack(r, 2)
 end
-local function Glyph(key, size) return IMF.Glyphs and IMF.Glyphs.Markup(key, size or 16) or key end
+local function Glyph(key, text) return IMF.Glyphs and IMF.Glyphs.Markup(key, text) or key end
 
 ---------------------------------------------------------------------------
 -- State
@@ -323,12 +323,12 @@ end
 local function Sub(it, mode)
     local a = LC.armed
     if mode == "loot" and a and a.kind == "slot" and a.id == it.slot then
-        return ("Binds when picked up: %s again to take it"):format(Glyph("PAD1", 12)), RED
+        return ("Binds when picked up: %s again to take it"):format(Glyph("PAD1", 11)), RED
     end
     if mode == "roll" then
         if a and a.kind == "roll" and a.id == it.id then
             local key = a.how == NEED and "PAD1" or "PAD3"
-            return ("Binds when picked up: %s again to %s"):format(Glyph(key, 12), a.how == NEED and "Need" or "Greed"), RED
+            return ("Binds when picked up: %s again to %s"):format(Glyph(key, 11), a.how == NEED and "Need" or "Greed"), RED
         end
         local words = Clock(it.left or 0)
         if not it.canNeed then words = words .. " \194\183 can't Need" end
@@ -343,10 +343,10 @@ end
 local function Legend(mode, fight)
     if fight then return "In a fight: your key bindings, or the game's buttons" end
     if mode == "loot" then
-        return ("%s Take   %s Take all   %s Leave"):format(Glyph("PAD1", 16), Glyph("PAD3", 16), Glyph("PAD4", 16))
+        return ("%s Take   %s Take all   %s Leave"):format(Glyph("PAD1", 13), Glyph("PAD3", 13), Glyph("PAD4", 13))
     end
-    return ("%s Need   %s Greed   %s Pass   %s Later"):format(Glyph("PAD1", 16), Glyph("PAD3", 16),
-        Glyph("PAD4", 16), Glyph("PAD2", 16))
+    return ("%s Need   %s Greed   %s Pass   %s Later"):format(Glyph("PAD1", 13), Glyph("PAD3", 13),
+        Glyph("PAD4", 13), Glyph("PAD2", 13))
 end
 
 LC.shown = false

@@ -132,7 +132,7 @@ function R.Render()
                 row.icon:SetTexture(c.icon)
                 row.label:SetText((c.name or "?") .. (c.count > 1 and (" x" .. c.count) or ""))
                 row.label:SetTextColor(QualityColor(c.quality))
-                row.why:SetText(armed and ("%s again: destroy it"):format(IMF.Glyphs.Markup("PAD1", 13)) or (c.why or ""))
+                row.why:SetText(armed and ("%s again: destroy it"):format(IMF.Glyphs.Markup("PAD1", 11)) or (c.why or ""))
                 if armed then row.why:SetTextColor(RED[1], RED[2], RED[3]) else row.why:SetTextColor(0.7, 0.7, 0.7) end
                 row.value:SetText(S.Money(c.value or 0))
                 if armed then
@@ -162,8 +162,8 @@ function R.Render()
         frame.empty:Hide()
     end
     local g2 = IMF.Glyphs.Markup
-    frame.legend:SetText(#list > 0 and ("%s Destroy   %s Close"):format(g2("PAD1", 18), g2("PAD2", 18))
-        or ("%s Close"):format(g2("PAD2", 18)))
+    frame.legend:SetText(#list > 0 and ("%s Destroy   %s Close"):format(g2("PAD1", 13), g2("PAD2", 13))
+        or ("%s Close"):format(g2("PAD2", 13)))
     frame:SetHeight(PAD * 2 + HEAD + math.max(shown, 2) * ROW_H + 26)
 end
 

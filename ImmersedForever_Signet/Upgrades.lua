@@ -470,7 +470,7 @@ function T.Summary()
     if margin > 0 then parts[#parts + 1] = "from +" .. margin .. "%" end
     if s.valueBy == "cost" then parts[#parts + 1] = "value by what it costs you" end
     local text = table.concat(parts, " · ")
-    return text:sub(1, 1):upper() .. text:sub(2) .. "   " .. IMF.Glyphs.Markup("PADLSTICK", 20)
+    return text:sub(1, 1):upper() .. text:sub(2) .. "   " .. IMF.Glyphs.Markup("PADLSTICK", 13)
 end
 
 -- The filters (L3): { text, value, Change(dir) }
@@ -687,7 +687,7 @@ local function Look(c, after, none)
         c.price = best.buyout
         if after then after(best)
         else P.Banner("ok", ("%s: %s, the cheapest. Press %s to buy it."):format(c.name, SG.Money(best.buyout),
-            IMF.Glyphs.Markup("PAD1", 20)), 15) end
+            IMF.Glyphs.Markup("PAD1", 15)), 15) end
         P.Render()
     end)
 end
@@ -927,8 +927,8 @@ function T.DrawPane(row)
             r:Hide()
         end
     end
-    OW.hint:SetText(#options > 0 and ("%s%s pick an option   %s buy it"):format(IMF.Glyphs.Markup("PADDLEFT", 18),
-        IMF.Glyphs.Markup("PADDRIGHT", 18), IMF.Glyphs.Markup("PAD1", 18)) or "Nothing within your budget here.")
+    OW.hint:SetText(#options > 0 and ("%s%s pick an option   %s buy it"):format(IMF.Glyphs.Markup("PADDLEFT", OW.hint),
+        IMF.Glyphs.Markup("PADDRIGHT", OW.hint), IMF.Glyphs.Markup("PAD1", OW.hint)) or "Nothing within your budget here.")
 end
 
 -- (still coming in: the search, or the random-stats items' own listings)
