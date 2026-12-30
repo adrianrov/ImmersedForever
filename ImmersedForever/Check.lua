@@ -176,7 +176,8 @@ IMF.Needs("ImmersedForever_Handbook", "Handbook", {
     { "C_SuperTrack.SetSuperTrackedUserWaypoint", "show the way: following the pin" },
     { "GetNumTrainerServices", "remembering your class trainer" },
     { "SetOverrideBindingClick", "the buttons while it's open" },
-    { "event:TRADE_SKILL_SHOW", "L3 in the professions window" },
+    { "event:TRADE_SKILL_SHOW", "its tab in the professions window" },
+    { "C_Reputation.GetFactionDataByID", "recipes that ask for a standing", opt = true },
     { "event:TRAINER_SHOW", "L3 at a trainer" },
 })
 

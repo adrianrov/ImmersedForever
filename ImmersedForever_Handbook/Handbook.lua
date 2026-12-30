@@ -1,17 +1,18 @@
--- Immersed Forever: Handbook. A guide on the pad, in one window of three
--- pages (L1 / R1):
---   Now          what's worth doing: class spells ready to train, the next
---                rank of each profession, the next thing to make
---   Class        every spell your class trains, by level, with its cost
---   Professions  the way to level each one: what to make, about how many,
---                what it needs, what else would do, where to learn it
+-- Immersed Forever: Handbook. A guide on the pad, a tab in the game's own
+-- professions window and spellbook, or a window of its own. Its tabs, down
+-- the right side (L1 / R1):
+--   What to do now    spells and recipes ready to learn, what to make next
+--   your class        every spell your class trains, by level, with its cost
+--   each profession   the way to level it (what to make, about how many,
+--                     what it needs, what else would do, where to learn it)
+--                     and every recipe you could learn (L2 / R2 between them)
 -- X on anything with a place shows the way (your map pin, which Lens's arrow
 -- and compass follow); Y on something to make puts what's missing on
 -- Signet's shopping list.
 --   Handbook.lua   what the character has: professions, known spells, items
 --   Spells.lua    the class's spells        Places.lua  trainers, the way
 --   Route.lua     what to make to level     Pages.lua   the pages' rows
---   Window.lua    the window                Ways.lua    opening it
+--   Window.lua    the window                Ways.lua    opening it, its tab in the game's windows
 -- The class spells, the recipes' skills and costs and the trainers' places
 -- come from What's Training? (MIT, fusionpit and contributors); where a
 -- recipe turns yellow and grey, from the game's own tables. The route is
@@ -24,10 +25,10 @@ local A = IMF.Component({ key = "handbook", title = "Handbook", addon = "Immerse
 IMF.Handbook = A
 
 IMF.RegisterDefaults({
-    handbook = { enabled = true, professions = true, trainers = true, hint = true, tip = true, page = "now", ahead = 10, chars = {} },
+    handbook = { enabled = true, professions = true, trainers = true, spellbook = true, hint = true, tip = true, page = "now", view = "level", ahead = 10, chars = {} },
 })
 -- (each character's picks and trainers are data, not settings)
-if IMF.Profiles and IMF.Profiles.KeepOut then IMF.Profiles.KeepOut("handbook", { "chars", "page" }) end
+if IMF.Profiles and IMF.Profiles.KeepOut then IMF.Profiles.KeepOut("handbook", { "chars", "page", "view" }) end
 
 A.ICON = "Interface\\Icons\\INV_Misc_Book_09"
 
@@ -92,7 +93,11 @@ end
 function A.SpellRank(spell)
     return C_Spell and Words(Call(C_Spell.GetSpellSubtext, spell)) or nil
 end
+-- (a recipe by what it makes: the game gives every recipe of a profession
+-- the same picture)
 function A.SpellIcon(spell)
+    local recipe = IMF.Data.Recipes.recipes[spell]
+    if recipe and (recipe[2] or 0) > 0 then return A.ItemIcon(recipe[2]) end
     return C_Spell and Call(C_Spell.GetSpellTexture, spell) or 134400
 end
 function A.ItemName(id)
@@ -113,6 +118,13 @@ end
 ---------------------------------------------------------------------------
 A.GATHER = { [182] = true, [186] = true, [356] = true, [393] = true }   -- herbs, ore, fish, skins
 local ORDER = { [185] = 2, [129] = 2 }                                 -- (cooking, first aid: after the main ones)
+
+-- (a profession's picture, when its list didn't come with one)
+function A.LineIcon(line)
+    local ui = C_TradeSkillUI
+    local t = ui and A.Call(ui.GetTradeSkillTexture, line)
+    return (IMF.Number(t) or type(t) == "string") and t or A.ICON
+end
 
 function A.SkillLine(line)
     local info = C_SkillInfo and Call(C_SkillInfo.GetSkillLineInfoByID, line)

@@ -8,7 +8,7 @@ Like [Improved Forever](https://github.com/markgravity/ImprovedForever), it's a 
 |---|---|---|
 | **Immersed Forever** (core) | `ImmersedForever` | Settings window, button glyphs (PlayStation / Xbox / Switch / automatic), movers, gear scoring, game data (the game's recipes; quests from QuestieDB when installed), sources (which installed addon answers what), `/imf report`. Required; shows nothing by itself. |
 | **Immersed Forever: Lens** | `ImmersedForever_Lens` | The HUD: quest arrow, compass, cast bar, nameplates, target frame, player and pet frame, gamepad action bar, sidebar, loot and roll card. Inspired by (and partly adapted from) Improved Forever: Immersion. |
-| **Immersed Forever: Handbook** | `ImmersedForever_Handbook` | A guide on the pad: the class spells you can train and what they cost, what to make next to level each profession (about how many, what it needs, what else would do), and the way to the nearest trainer. |
+| **Immersed Forever: Handbook** | `ImmersedForever_Handbook` | A guide on the pad: the class spells and recipes you can learn and what they cost, what to make next to level each profession (about how many, what it needs, what else would do), and the way to the nearest trainer. A tab in the game's professions window and spellbook. |
 | **Immersed Forever: Creel** | `ImmersedForever_Creel` | Fishing made for the Deck: one button casts and hooks the bobber, your best lure on Y, your pole swapped in and your weapons back when you fight, a marker over the bobber, a thin strip with the cast's time, your skill and lure, a small stringer of your catches beside the minimap, and a calmer HUD while you fish. Steps aside for Improved Forever's Fishing, Better Fishing and Fishing Mode. |
 | **Immersed Forever: Quill** | `ImmersedForever_Quill` | The game's chat made for the Deck: placed and sized in the bottom-left corner, bigger text, fading when nothing is said, short channel names, alerts for whispers and your name, quick replies and scrolling from the pad. Steps aside for Prat, Chatter, Glass and ElvUI's chat. |
 | **Immersed Forever: Satchel** | `ImmersedForever_Satchel` | Additions to the game's own bags: upgrade arrows (from Pawn or its own scoring), clean-up on a stick press, junk sold and gear repaired at merchants, and a helper that picks what to throw away when the bags fill up. |
@@ -288,15 +288,22 @@ quest areas and tracking all keep working.
   report), `/imf sextant reset` puts it back in the corner.
 
 ## Handbook: what's in it
-- **Open it** from the quick menu (L3 + R3, **Handbook**), with L3 in the game's professions window or at a
-  trainer (straight to that profession or your class), "Open the Handbook" (Keybindings > AddOns), or
+- **A tab in the game's own windows**: the professions window and the spellbook get a Handbook tab at the
+  foot of their right side. L3 or a click opens it (in the professions window, R1 past the last tab too). It
+  takes that window's place, on the same profession or your class, and B gives the window back. At a trainer,
+  L3 opens it beside the trainer's window.
+- **Or from anywhere**: the quick menu (L3 + R3, **Handbook**), "Open the Handbook" (Keybindings > AddOns), or
   `/imf handbook`. Out of a fight only.
-- **Now**: class spells ready to train and their total against your gold, ranks ready to learn, the next
-  thing to make for each profession.
-- **Class**: every spell your trainer teaches, by level, with its cost; Y hides the ones you don't want.
-- **Professions** (L2 / R2 switch): the way to level it, worked out from the game's recipes and today's
-  prices. A step says about how many to make, what you have of what it needs and what else would do; A on
-  one of those makes it your pick. Gathering professions show their ranks only, for now.
+- **Tabs down the right side** (L1 / R1): what to do now, your class, and one for each profession by its
+  icon. The top always shows whose page it is, with your skill as a bar.
+- **What to do now**: for your class and each profession, the spells, ranks and recipes ready to learn, what
+  they cost, and the next thing to make.
+- **Your class**: every spell your trainer teaches, by level, with its cost; Y hides the ones you don't want.
+- **A profession** has two lists (L2 / R2). **Level it up** is the way to level it, worked out from the game's
+  recipes and today's prices: about how many to make, what you have of what it needs and what else would do
+  (A on one of those makes it your pick). **Recipes to learn** is every recipe you don't know: at a trainer
+  now, soon, from merchants, waiting on something else (a level, a specialization, a standing), later, and
+  those from quests and enemies that your skill reaches. Gathering professions show their ranks, for now.
 - **X shows the way** to the nearest trainer or merchant: a map pin, which Lens's arrow and compass follow.
   It comes off when you arrive. **Y** puts what's missing on Signet's shopping list.
 - Your class trainer's place is remembered when you visit one; with QuestieDB installed it's known before.
@@ -425,7 +432,7 @@ both use that press.
   points at and why), `/imf tooltip` (what showed the last buff tooltip).
 - Signet: `/imf signet` (show or hide its panel at the auction house).
 - Sextant: `/imf sextant` (show or hide the minimap), `/imf sextant probe`, `/imf sextant reset`.
-- Handbook: `/imf handbook` (`now`, `class`, `professions`; `stop` takes its map pin off), `/imf handbook probe`.
+- Handbook: `/imf handbook` (`now`, `class`, `professions`, `recipes`; `stop` takes its map pin off), `/imf handbook probe`.
 - Creel: `/imf fish` (start or stop fishing), `/imf fish probe`.
 - Quill: `/imf quill` (quick replies), `/imf quill phrase add <text>`, `/imf quill im`, `/imf quill probe`, `/imf quill reset`.
 - Satchel: `/imf satchel full` (what it would throw away), `/imf satchel sort`, `/imf satchel source`
