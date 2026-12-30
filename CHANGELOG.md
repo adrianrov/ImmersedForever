@@ -3,6 +3,15 @@
 From 1.0.0 the whole suite (the core and every component) has one version and one release.
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
+## 1.27.1
+- **Quit the game and start it again after this update.** A `/reload` isn't enough: the game only finds new files (Signet has one) when it starts.
+- **Handbook: spells to train can be left off the step card.** "Spells to train on the step card" in the Handbook's settings: off, the card on the sidebar shows only your professions' steps.
+- **Lens: shorter numbers on the target frame.** Health is now `1,240 · 62%` and mana `MP 540`, and they no longer run into each other. Settings, Lens, Target frame, Text: "Full" brings back `1,240 / 2,000`.
+- **Lens: Aggro and who your target is targeting swapped places.** Aggro is under the kind of creature, "Target: ..." at the right end.
+- **Signet: what sold no longer shows as cancelled or came back.** Signet never heard the game say an auction sold, so it guessed. It now goes by the game's own notice while you're online, by cancels you really asked for, and by the auction house's mail, read as you open a mailbox (Satchel isn't needed). An auction that's gone with no word yet is under "Ended" until your mail settles it.
+- **Signet: your characters' auctions are kept apart.** Looking at the auction house on one character no longer takes another's auctions for gone, and an auction house that doesn't answer no longer empties the list.
+- **Signet: older guesses are taken back.** What was listed as came back moves to "Ended", and old "expired" and "cancelled" entries no longer count in the sales history. Your recorded sales stay.
+
 ## 1.27.0
 - **Quit the game and start it again after this update.** A `/reload` isn't enough: the game only finds new files (the Handbook's weapon skills, the interact button over characters) when it starts.
 - **Handbook: a button you can see in the spellbook and the professions window.** The book, L3 and "Handbook" sit in the window's title bar. The tab on its side could be hidden behind the window's own pieces or What's Training?'s tab; it's drawn over them now and follows the window when it changes size.

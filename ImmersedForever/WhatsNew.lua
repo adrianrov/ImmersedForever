@@ -11,6 +11,16 @@ local N = {}
 IMF.WhatsNew = N
 
 N.entries = {
+    { version = "1.27.1", notes = {
+        { "Restart the game once after this update",
+            "If Signet's Auctions tab doesn't work right, quit the game and start it again. A /reload isn't enough for the game to find new files." },
+        { "Handbook: spells off the step card",
+            "A new setting keeps spells to train off the card on the sidebar. Your professions' steps still show, and the Handbook still lists the spells." },
+        { "Lens: shorter numbers for your target",
+            "Health and mana no longer overlap: `1,240 · 62%` and `MP 540`. Aggro is now beside the portrait and \"Target: ...\" at the right end. For the full health: Target frame, Text." },
+        { "Signet: sold means sold",
+            "Auctions that sold no longer show as cancelled or came back. When one is gone and it isn't known yet whether it sold, it waits under \"Ended\": open your mailbox and Signet reads which it was. Wrong entries from before no longer count in your sales history." },
+    } },
     { version = "1.27.0", notes = {
         { "Restart the game once after this update",
             "If the Handbook or the nameplates don't work right, quit the game and start it again. A /reload isn't enough for the game to find new files." },
