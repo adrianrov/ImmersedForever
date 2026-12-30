@@ -8,6 +8,8 @@
 --   next objective, "+N more" when they don't fit;
 --   (a note's the icon of a quest under way, the game's "?" only of one ready
 --   to turn in)
+-- * the Handbook's next step (what to train, learn or make), when it's
+--   installed;
 -- * the world tooltip (the unit or object under the cursor or your soft
 --   target), with its portrait and level, in place of the game's.
 -- By default: bottom right, growing up. Built on Improved Forever's
@@ -37,7 +39,8 @@ IMF.Movable(anchor, "sidebar", "Sidebar")
 local focusCard = Card.New("ImmersedForeverQuestCard", { seamless = true })
 local groupCard = Card.New("ImmersedForeverQuestGroup", { seamless = true, list = true })
 local tipCard = Card.New("ImmersedForeverTooltip", { seamless = true, grace = 0.15 })
-local cards = { focusCard, groupCard, tipCard }
+local stepCard = Card.New("ImmersedForeverStepCard", { seamless = true })
+local cards = { focusCard, groupCard, stepCard, tipCard }
 -- (the quest cards step back while Creel fishes)
 for _, c in ipairs(cards) do IMF.Hushable(c.panel) end
 
@@ -344,7 +347,10 @@ local function BuildQuests(s)
     Geo.Update()
     local watched, lead = {}, nil
     local n = C_QuestLog.GetNumQuestWatches and C_QuestLog.GetNumQuestWatches() or 0
-    local arrow = not focus and Geo.Quests()
+    local arrow, rest
+    if not focus then arrow, rest = Geo.Quests() end
+    -- (a pin or the Handbook's step has the arrow: the quest it had before)
+    if arrow and not arrow.quest then arrow = rest and rest[1] end
     for i = 1, n do
         local id = C_QuestLog.GetQuestIDForQuestWatchIndex(i)
         if IMF.Number(id) then
@@ -361,6 +367,33 @@ local function BuildQuests(s)
     if focus then focusContent = BuildFocus(focus, s) end
     if #others > 0 then groupContent = BuildGroup(others, s) end
     Flourish(s, focus, others)
+end
+
+---------------------------------------------------------------------------
+-- The Handbook's next step
+---------------------------------------------------------------------------
+local stepContent
+local function BuildStep()
+    stepContent = nil
+    if not IMF.NextStep then return end
+    local ok, step = pcall(IMF.NextStep)
+    if not (ok and step) then return end
+    local lines, sig = { { lt = step.title, lr = GOLD[1], lg = GOLD[2], lb = GOLD[3] } }, { step.key, step.title }
+    local function Add(l)
+        lines[#lines + 1] = l
+        sig[#sig + 1] = l.lt .. "|" .. (l.rt or "")
+    end
+    local pl = step.place
+    if pl then
+        Add({ lt = pl.name, lr = 1, lg = 1, lb = 1, rt = step.yards and IMF.Distance(step.yards) or step.zone,
+            rr = DIST[1], rg = DIST[2], rb = DIST[3] })
+    end
+    for _, w in ipairs(step.words or {}) do Add({ lt = w, lr = CREAM[1], lg = CREAM[2], lb = CREAM[3] }) end
+    for _, n in ipairs(step.needs or {}) do
+        Add({ lt = n.text, rt = n.right, rr = n.color[1], rg = n.color[2], rb = n.color[3] })
+    end
+    stepContent = { key = step.key, sig = table.concat(sig, "|"), lines = lines, tint = DIST,
+        portrait = function(icon) Card.Icon(icon, step.icon) end }
 end
 
 ---------------------------------------------------------------------------
@@ -504,8 +537,8 @@ end
 local function Order(s)
     local up = s.grow ~= "down"
     local tipFirst = (s.tooltipAt == "bottom") == up
-    if tipFirst then return { tipCard, focusCard, groupCard } end
-    return { focusCard, groupCard, tipCard }
+    if tipFirst then return { tipCard, focusCard, groupCard, stepCard } end
+    return { focusCard, groupCard, stepCard, tipCard }
 end
 
 local stackKey
@@ -666,6 +699,7 @@ local function Tick(elapsed)
     if since >= QUEST_STEP then
         since = 0
         BuildQuests(s)
+        BuildStep()
         if IMF.unlocked and not focusContent then
             local d = Demo()
             focusContent, groupContent = d[1], d[2]
@@ -684,6 +718,7 @@ local function Tick(elapsed)
     local tip = TipContent(s, hidden and not s.tooltipWhenCollapsed)
     focusCard:Update(elapsed, not hidden and focusContent or nil)
     groupCard:Update(elapsed, not hidden and groupContent or nil)
+    stepCard:Update(elapsed, not hidden and stepContent or nil)
     tipCard:Update(elapsed, tip)
     FadeGameTracker(s.quests and s.hideGameTracker and true or false)
     Share(s)

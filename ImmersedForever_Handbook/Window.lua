@@ -241,6 +241,9 @@ function A.OptionLines()
         out[#out + 1] = { text = "Show every hidden spell again", run = function() wipe(A.Char().hidden) end }
     end
     if IMF.WayName() then out[#out + 1] = { text = "Take the map pin off", run = A.Way.Stop } end
+    if IMF.Sidebar then
+        out[#out + 1] = { text = "Next step on screen: " .. A.Step.Following(), run = A.Step.Turn }
+    end
     out[#out + 1] = { text = S().tip and "Tooltip: on" or "Tooltip: off", run = function() S().tip = not S().tip end }
     out[#out + 1] = { text = "Settings", run = function() A.Close(); if IMF.Menu then IMF.Menu.Open() end end }
     return out
@@ -814,7 +817,10 @@ function A.Open(page, line, view)
     return true
 end
 function A.Close()
-    if frame and frame:IsShown() then frame:Hide() end
+    if frame and frame:IsShown() then
+        frame:Hide()
+        A.Step.Soon()    -- (what you hid or picked there)
+    end
 end
 function A.Toggle(page)
     if A.IsOpen() and not page then return A.Close() end

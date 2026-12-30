@@ -243,6 +243,7 @@ local plans = {}
 --   { kind = "learn", spell, skill, price, trainers, vendors, ready }
 --   { kind = "rank", ... A.NextRank's fields }
 --   { kind = "gap", from, to }: nothing you could learn raises it there
+function R.Planned(line) return plans[line] ~= nil end
 function R.Plan(line)
     if plans[line] then return plans[line] end
     local p = A.Profession(line)
