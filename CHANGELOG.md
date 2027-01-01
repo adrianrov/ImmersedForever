@@ -3,6 +3,9 @@
 From 1.0.0 the whole suite (the core and every component) has one version and one release.
 Before that, `## Core x.y.z` and `## Lens x.y.z` were released apart; entries before 0.9.0 are from when everything was one addon.
 
+## 1.27.2
+- **Satchel: View no longer opens the mailbox away from one.** The pad's mailbox kept the View button after the mailbox had closed, so pressing View for anything else brought it up. It now gives View, B and R3 back as soon as the game's mailbox window goes, and during a fight; the bank gives its buttons back for a fight too.
+
 ## 1.27.1
 - **Quit the game and start it again after this update.** A `/reload` isn't enough: the game only finds new files (Signet has one) when it starts.
 - **Handbook: spells to train can be left off the step card.** "Spells to train on the step card" in the Handbook's settings: off, the card on the sidebar shows only your professions' steps.

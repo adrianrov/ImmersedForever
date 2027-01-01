@@ -2,7 +2,7 @@
 ## Title: Immersed Forever: Handbook
 ## Notes: A guide on the pad: the class spells you can train and what they cost, what to make next to level a profession with what it needs and what else would do, and the way to the right trainer.
 ## Author: adrianrov
-## Version: 1.27.1
+## Version: 1.27.2
 ## Dependencies: ImmersedForever
 ## OptionalDeps: ImmersedForever_Lens, ImmersedForever_Signet, QuestieDB
 ## X-License: MIT

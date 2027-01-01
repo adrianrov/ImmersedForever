@@ -11,6 +11,10 @@ local N = {}
 IMF.WhatsNew = N
 
 N.entries = {
+    { version = "1.27.2", notes = {
+        { "Satchel: the View button is yours again",
+            "The mailbox no longer pops up when you press View away from a mailbox." },
+    } },
     { version = "1.27.1", notes = {
         { "Restart the game once after this update",
             "If Signet's Auctions tab doesn't work right, quit the game and start it again. A /reload isn't enough for the game to find new files." },
