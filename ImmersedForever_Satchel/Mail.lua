@@ -292,17 +292,19 @@ end
 
 M.Bind = Bind
 
+-- (the mailbox closed, however that was heard: MailWindow.lua)
+function M.Closed()
+    atMail = false
+    Bind(false)
+    if run then Finish("Stopped: the mailbox closed.") end
+end
+
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("MAIL_SHOW")
 ev:RegisterEvent("MAIL_CLOSED")
 ev:RegisterEvent("MAIL_INBOX_UPDATE")
 ev:SetScript("OnEvent", function(_, event)
-    if event == "MAIL_CLOSED" then
-        atMail = false
-        Bind(false)
-        if run then Finish("Stopped: the mailbox closed.") end
-        return
-    end
+    if event == "MAIL_CLOSED" then return M.Closed() end
     atMail = atMail or event == "MAIL_SHOW"
     if not IMF.DB("satchel").mailTake then return end
     if event == "MAIL_SHOW" then

@@ -1018,10 +1018,11 @@ local closer = CreateFrame("Button", "ImmersedForeverSatchelBankClose", UIParent
 closer:SetSize(1, 1)
 closer:RegisterForClicks("AnyDown")
 closer:SetScript("OnClick", function() B.CloseBank() end)
+local fight = false
 local function Opener()
     if InCombatLockdown() then return end
     ClearOverrideBindings(opener)
-    if open and S.On() and IMF.DB("satchel").bank and not B.IsOpen() then
+    if open and not fight and S.On() and IMF.DB("satchel").bank and not B.IsOpen() then
         SetOverrideBindingClick(opener, true, "PADBACK", opener:GetName())
         SetOverrideBindingClick(opener, true, "PAD2", closer:GetName())
     end
@@ -1086,7 +1087,7 @@ end
 local ev = CreateFrame("Frame")
 for _, event in ipairs({ "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW",
     "PLAYER_INTERACTION_MANAGER_FRAME_HIDE", "BAG_UPDATE_DELAYED", "PLAYERBANKSLOTS_CHANGED",
-    "BANK_TABS_CHANGED", "BAG_CONTAINER_UPDATE", "PLAYER_MONEY", "PLAYER_REGEN_DISABLED",
+    "BANK_TABS_CHANGED", "BAG_CONTAINER_UPDATE", "PLAYER_MONEY", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
     "GET_ITEM_INFO_RECEIVED" }) do
     pcall(ev.RegisterEvent, ev, event)
 end
@@ -1101,6 +1102,12 @@ ev:SetScript("OnEvent", function(_, event, a1)
     elseif event == "PLAYER_REGEN_DISABLED" then
         if B.IsOpen() then frame:Hide(); Fade(false) end
         if #queue > 0 then Finish("Stopped: a fight began.") end
+        -- (the buttons can't be given back in a fight: before it starts)
+        fight = true
+        Opener()
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        fight = false
+        Opener()
     elseif B.IsOpen() and not refreshSoon then
         -- (many bag updates in a row: one redraw)
         refreshSoon = true
