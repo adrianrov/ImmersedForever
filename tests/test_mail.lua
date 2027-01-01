@@ -389,6 +389,41 @@ Test("what the mail won't take stops before anything is sent", nil, function()
     T.ok(W0.message:find("won't mail Gladius", 1, true), "said")
 end)
 
+Test("View is only ours while the mailbox is on the screen, however it closed", nil, function()
+    local set, clear, view = _G.SetOverrideBindingClick, _G.ClearOverrideBindings, nil
+    local shown, hide = true, nil
+    _G.SetOverrideBindingClick = function(f, _, key) if f == _G.ImmersedForeverSatchelMailOpen and key == "PADBACK" then view = true end end
+    _G.ClearOverrideBindings = function(f) if f == _G.ImmersedForeverSatchelMailOpen then view = nil end end
+    _G.MailFrame.IsShown = function() return shown end
+    _G.MailFrame.HookScript = function(_, _, f) hide = f end
+    _G.Enum.PlayerInteractionType = { MailInfo = 17, Banker = 8 }
+    local ok, err = pcall(function()
+        local function At() shown = true; W.Fire("MAIL_SHOW"); W0.Opener() end
+        At()
+        T.ok(view, "at the mailbox")
+        W.Fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", 8)
+        T.ok(view, "something else closing")
+        W.Fire("PLAYER_INTERACTION_MANAGER_FRAME_HIDE", 17)
+        T.ok(not view, "closed by the interaction")
+        At()
+        hide()
+        T.ok(not view, "closed by the game's window going")
+        At()
+        W.Fire("PLAYER_REGEN_DISABLED")
+        T.ok(not view, "given back as a fight begins")
+        W.Fire("PLAYER_REGEN_ENABLED")
+        T.ok(view, "ours again after it")
+        -- (no event at all)
+        shown = false
+        _G.ImmersedForeverSatchelMailOpen:GetScript("OnClick")()
+        T.ok(not view, "given back at the press")
+        T.ok(not W0.Open(), "and nothing opens")
+    end)
+    W.Fire("PLAYER_REGEN_ENABLED")
+    _G.SetOverrideBindingClick, _G.ClearOverrideBindings = set, clear
+    if not ok then error(err, 0) end
+end)
+
 Test("the mailbox closing stops it", nil, function()
     W.bags[0] = { Stack(ORE, 20) }
     D.letter.to = D.Match("Mira Vale")

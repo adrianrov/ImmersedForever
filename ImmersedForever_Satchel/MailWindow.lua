@@ -42,7 +42,7 @@ W.search = ""
 W.over = nil       -- (a small window over it: a list, an amount, words)
 W.armed = nil      -- (what A was pressed on once: the next A does it)
 
-local atMail, aside = false, false
+local atMail, aside, fight = false, false, false
 local frame, over, edit
 local cols, buttons = {}, {}
 local first = { inbox = { 1, 1 }, send = { 1, 1 } }
@@ -1111,7 +1111,16 @@ end
 local opener = CreateFrame("Button", "ImmersedForeverSatchelMailOpen", UIParent)
 opener:SetSize(1, 1)
 opener:RegisterForClicks("AnyDown")
-opener:SetScript("OnClick", function() W.Open() end)
+-- View (and B) are only ours while the game's mailbox is on the screen. Its
+-- window is asked too, not only the events: a close that was never heard
+-- would leave View opening the mailbox anywhere
+local function Here()
+    local f = _G.MailFrame
+    return atMail and not (f and f.IsShown and not f:IsShown())
+end
+opener:SetScript("OnClick", function()
+    if Here() then W.Open() else W.OnClosed() end
+end)
 local closer = CreateFrame("Button", "ImmersedForeverSatchelMailClose", UIParent)
 closer:SetSize(1, 1)
 closer:RegisterForClicks("AnyDown")
@@ -1119,7 +1128,7 @@ closer:SetScript("OnClick", function() W.CloseMail() end)
 local function Opener()
     if InCombatLockdown() then return end
     ClearOverrideBindings(opener)
-    if atMail and S.On() and DB().mail and not W.IsOpen() then
+    if Here() and not fight and S.On() and DB().mail and not W.IsOpen() then
         SetOverrideBindingClick(opener, true, "PADBACK", opener:GetName())
         -- (the game's own pad controls close it with B themselves; and B
         -- answers the game's question while it asks one)
@@ -1190,8 +1199,15 @@ end
 ---------------------------------------------------------------------------
 -- When
 ---------------------------------------------------------------------------
+local hooked
 function W.OnMail()
     atMail, aside = true, false
+    -- (the game's window going away is the mailbox closing, always)
+    local f = _G.MailFrame
+    if f and f.HookScript and hooked ~= f then
+        hooked = f
+        f:HookScript("OnHide", function() if atMail then W.OnClosed() end end)
+    end
     D.Note()
     if not (S.On() and DB().mail) then return end
     W.page, W.side, W.message, W.search = "inbox", 1, nil, ""
@@ -1200,20 +1216,36 @@ function W.OnMail()
 end
 function W.OnClosed()
     atMail, aside = false, false
+    M.Closed()
+    D.Stop("Stopped: the mailbox closed.")
     Away()
+end
+local function MailType()
+    return Enum and type(Enum.PlayerInteractionType) == "table" and Enum.PlayerInteractionType.MailInfo or nil
 end
 
 local ev = CreateFrame("Frame")
 for _, event in ipairs({ "MAIL_SHOW", "MAIL_CLOSED", "MAIL_INBOX_UPDATE", "BAG_UPDATE_DELAYED", "PLAYER_MONEY", "MAIL_SUCCESS",
-    "GET_ITEM_INFO_RECEIVED", "PLAYER_REGEN_DISABLED", "SECURE_TRANSFER_CONFIRM_TAKE_MAIL_MONEY", "SECURE_TRANSFER_CANCEL" }) do
+    "GET_ITEM_INFO_RECEIVED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_INTERACTION_MANAGER_FRAME_HIDE",
+    "SECURE_TRANSFER_CONFIRM_TAKE_MAIL_MONEY", "SECURE_TRANSFER_CANCEL" }) do
     pcall(ev.RegisterEvent, ev, event)
 end
 local soon = false
-ev:SetScript("OnEvent", function(_, event)
+ev:SetScript("OnEvent", function(_, event, a1)
     if event == "MAIL_SHOW" then W.OnMail()
     elseif event == "MAIL_CLOSED" then W.OnClosed()
+    elseif event == "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" then
+        if a1 ~= nil and a1 == MailType() then W.OnClosed() end
+    elseif event == "PLAYER_REGEN_DISABLED" then
+        -- (the buttons can't be given back in a fight: before it starts)
+        fight = true
+        M.Bind(false)
+        Away()
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        fight = false
+        Opener()
+        M.Bind(true)
     elseif not atMail then return
-    elseif event == "PLAYER_REGEN_DISABLED" then Away()
     elseif event == "SECURE_TRANSFER_CONFIRM_TAKE_MAIL_MONEY" then
         if W.IsOpen() then
             M.Stop("The game asks you about that one first.")
